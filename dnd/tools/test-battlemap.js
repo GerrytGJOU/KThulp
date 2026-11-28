@@ -63,11 +63,17 @@ t("afbeeldingen: elk bestand bestaat, ondergrond en decor gecontroleerd", () => 
   const m = B.model(s), th = B.things(m); eq(B.ground(m, 2, 1), "sneeuw"); eq(th.filter(o => o.x === 2 && o.y === 1).map(o => o.name), ["dodeboom"]); ok(th.every(o => B.PROPS[o.name]), "onbekend voorwerp");
   s.battle.floor = "lava"; s.battle.decor = { Z99: "draak" }; eq(B.check(s).errors.length, 3);
 });
+t("draaien van decor", () => {
+  eq([B.prop("brughout"), B.prop("hek:90"), B.prop("hek:45"), B.prop("draak"), B.prop("hek:90:1")], [{ name: "brughout", rot: 0 }, { name: "hek", rot: 90 }, null, null, null]);
+  const s = stand(); s.battle.decor = { A1: "brughout:90" }; eq(B.check(s).errors, []); eq(B.things(B.model(s)).find(o => o.x === 0 && o.y === 0).rot, 90);
+});
 t("vijandportret op naam", () => {
   const f = n => (/v-(\w+)/.exec(B.foeArt(n)) || [, ""])[1];
   eq(["Orc 1", "Orc-boogschutter 2", "Orc-kapitein", "Uruk", "Goblin A", "Warg", "Warg-ruiter", "Wolf 3", "Trol", "Reuzenspin", "Struikrover"].map(f), ["ork", "orkboog", "orkhoofd", "orkzwaar", "goblin", "warg", "wargruiter", "wolf", "trol", "spin", "rover"]);
   ["Orc 1", "Skelet", "Grafgeest", "Oosterling", "Vleermuizen", "Gestalte"].forEach(n => ok(has(B.foeArt(n)), n));
-  eq(["Wulfgrim", "Tharon", "Mereth", "Spinner"].map(f), ["", "", "", ""]);
+  eq(["Bruine beer", "Pakpony", "Rijpaard", "Poortwachter 2", "Ruiter", "Jager", "Everzwijn", "Zwarte hond", "Heuvelman", "Dorpeling"].map(f), ["beer", "pony", "paard", "wachter", "ruiter", "jager", "zwijn", "hond", "heuvelman", "dorpeling"]);
+  ["Beer", "Pony", "Paard", "Hert", "Heuvelman", "Huurling", "Wachter", "Dorpeling", "Reiziger", "Ruiter", "Jager", "Smid", "Raaf", "Zwijn", "Slang", "Hond"].forEach(n => ok(f(n) && has(B.foeArt(n)), n));
+  eq(["Wulfgrim", "Tharon", "Mereth", "Spinner", "Beorn"].map(f), ["", "", "", "", ""]);
 });
 t("tekstkaart voor de DM", () => { const a = B.ascii(stand(), { Wulfgrim: 30 }); ok(/ABCDEFGHIJ/.test(a) && /1 = Wulfgrim \[pc\] B2/.test(a) && /Orc 1 20 ft/.test(a), a); });
 console.log(pass + " geslaagd, " + fail + " mislukt"); process.exit(fail ? 1 : 0);

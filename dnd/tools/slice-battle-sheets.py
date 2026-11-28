@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Snijdt de vier kaartbladen (dnd/_prive/kaartbladen/, niet in git) tot losse webp's in dnd/assets/battle/.
+"""Snijdt de kaartbladen (dnd/_prive/kaartbladen/, niet in git) tot losse webp's in dnd/assets/battle/.
 Bladen en prompt: dnd/tools/PROMPT_KAARTTOKENS.md. Verhoog na opnieuw snijden ARTV in battlemap.js. Gebruik: python dnd/tools/slice-battle-sheets.py"""
 import os
 from PIL import Image, ImageChops
@@ -13,7 +13,20 @@ NAMES = {
     "kamp-en-ruine": "kampvuur tent slaaprol kist ton kratten tafel kar zuil muurstuk puin sokkel put vuurkorf altaar deur",
     "grond": "gras bos aarde karrenpad keien plavuis grot planken water diepwater sneeuw zand moeras puingrond muur rotswand",
     "vijanden": "ork orkboog orkhoofd orkzwaar goblin warg wolf wargruiter trol spin grafgeest skelet rover oosterling vleermuizen gestalte",
+    # blad 5-7: "-" = schuin getekend, vervangen door de correctiebladen
+    "interieur": "bed - - - - - kleed - - - - - drinkbak kaarttafel - wenteltrap",
+    "bouwwerken": "brugsteen brughout brugkapot - haag - - trap - - vlot roeiboot steiger - - -",
+    "grot-en-wildernis": "- - - kei - steenkring - botten spinnenweb nest hulst - - - sneeuwhoop bron",
+    "figuren": "beer paard pony hert heuvelman huurling wachter dorpeling reiziger ruiter jager smid raaf zwijn slang hond",
+    "correctie-1": "stoel boekenkast haard toonbank kandelaar aambeeld wapenrek zakken bijenkorf palissade stapelmuur hek poort opendeur wegwijzer standbeeld",
+    # tafel t/m vuurkorf vervangen de schuine versies van blad 2 (volgorde hierboven: later wint)
+    "correctie-2": "rondezuil stalagmieten grotopening afgrond staandesteen grafsteen els eik sneeuwden tafel kist ton kratten vuurkorf bank hooibaal",
 }
+PORTRAITS = {"vijanden", "figuren"}
+# stukken die van rand tot rand op elkaar aansluiten (op de kaart precies 1 vak breed)
+SEGMENTS = {"palissade", "stapelmuur", "hek", "haag", "poort", "opendeur"}
+# brugdekken vullen het hele vak, ook in de hoogte
+DECKS = {"brugsteen", "brughout", "brugkapot", "steiger"}
 # deze texturen hebben rechte voegen; overvloeien zou daar dubbele lijnen geven
 HARD_EDGES = {"plavuis", "planken", "muur"}
 
@@ -48,6 +61,16 @@ def square(im, size):
     return s.resize((size, size), Image.LANCZOS), edge
 
 
+def segment(im, size, fill):
+    """snijdt links en rechts strak af, zodat stukken naast elkaar doorlopen"""
+    im = im.crop(im.getchannel("A").point(lambda a: 255 if a > 40 else 0).getbbox())
+    if fill:
+        return im.resize((size, size), Image.LANCZOS)
+    s = Image.new("RGBA", (im.width, im.width))
+    s.paste(im, (0, (im.width - im.height) // 2))
+    return s.resize((size, size), Image.LANCZOS)
+
+
 def seamless(im):
     """vloeit de randen over in een half verschoven kopie, zodat de tegel naadloos herhaalt"""
     w, h = im.size
@@ -63,6 +86,8 @@ def main():
     for sheet, names in NAMES.items():
         im = Image.open(os.path.join(SRC, sheet + ".png")).convert("RGB")
         for i, name in enumerate(names.split()):
+            if name == "-":
+                continue
             if sheet == "grond":
                 tile = cell(im, i, 4)
                 if name == "muur":  # het blad toont een muurstrook: alleen de bovenste stenen gebruiken
@@ -71,8 +96,10 @@ def main():
                 if name not in HARD_EDGES:
                     tile = seamless(tile)
                 tile.save(os.path.join(OUT, "g-" + name + ".webp"), quality=82)
-            elif sheet == "vijanden":
+            elif sheet in PORTRAITS:
                 cell(im, i, 6).resize((192, 192), Image.LANCZOS).save(os.path.join(OUT, "v-" + name + ".webp"), quality=84)
+            elif name in SEGMENTS or name in DECKS:
+                segment(cutout(cell(im, i)), 192, name in DECKS).save(os.path.join(OUT, "o-" + name + ".webp"), quality=86)
             else:
                 s, edge = square(cutout(cell(im, i)), 192)
                 if edge:

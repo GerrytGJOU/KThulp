@@ -11,20 +11,29 @@
   const MAXW = 30, MAXH = 24;
 
   /* ---------- afbeeldingen (gesneden door tools/slice-battle-sheets.py) ---------- */
-  const ART = "assets/battle/", ARTV = "?v=1";
+  const ART = "assets/battle/", ARTV = "?v=2";
   const art = f => ART + f + ".webp" + ARTV;
   /* battle.floor = ondergrond onder "." en onder voorwerpen */
   const FLOORS = { gras: "gras", bos: "bos", aarde: "aarde", keien: "keien", plavuis: "plavuis", grot: "grot", planken: "planken", sneeuw: "sneeuw", zand: "zand", moeras: "moeras", puin: "puingrond" };
   /* battle.decor = {"C4":"tent"}; de waarde is de schaal ten opzichte van een vak */
   const PROPS = { loofboom: 1.5, den: 1.5, dodeboom: 1.5, stronk: 1.1, rots: 1.2, rotsblokken: 1.1, struik: 1.15, doornstruik: 1.15, boomstam: 1.5, riet: 1.1, waterlelies: 1, paddenstoelen: .9, varens: 1.15, wortels: 1.15, brandhout: 1, graspol: 1,
-    kampvuur: 1.15, tent: 1.6, slaaprol: 1, kist: .95, ton: .95, kratten: 1.05, tafel: 1.15, kar: 1.5, zuil: 1.4, muurstuk: 1.3, puin: 1.15, sokkel: 1.05, put: 1.2, vuurkorf: 1, altaar: 1.2, deur: 1 };
+    kampvuur: 1.15, tent: 1.6, slaaprol: 1, kist: .95, ton: .95, kratten: 1.05, tafel: 1.15, kar: 1.5, zuil: 1.4, muurstuk: 1.3, puin: 1.15, sokkel: 1.05, put: 1.2, vuurkorf: 1, altaar: 1.2, deur: 1,
+    bed: 1.5, stoel: .8, bank: 1.2, boekenkast: 1.15, haard: 1.4, toonbank: 1.6, kleed: 1.7, kandelaar: .7, aambeeld: .95, wapenrek: 1.1, zakken: 1, hooibaal: 1.1, drinkbak: 1.1, kaarttafel: 1.35, bijenkorf: .85, wenteltrap: 1.6,
+    brugsteen: 1, brughout: 1, brugkapot: 1, steiger: 1, palissade: 1, stapelmuur: 1, hek: 1, haag: 1, poort: 1, opendeur: 1, trap: 1.4, vlot: 1.6, roeiboot: 1.8, wegwijzer: 1.1, rondezuil: 1, standbeeld: 1.2,
+    stalagmieten: 1.2, grotopening: 1.7, afgrond: 1.4, kei: 1.5, staandesteen: 1.1, steenkring: 1.8, grafsteen: 1.05, botten: 1, spinnenweb: 1.5, nest: 1.5, hulst: 1.15, els: 1.5, eik: 2, sneeuwden: 1.5, sneeuwhoop: 1.2, bron: 1.5 };
+  /* plat op de grond: zonder slagschaduw */
+  const NOSHADOW = "waterlelies deur kleed brugsteen brughout brugkapot steiger palissade stapelmuur hek haag poort opendeur trap wenteltrap grotopening afgrond steenkring spinnenweb botten vlot roeiboot bron grafsteen".split(" ");
+  /* "brughout" of gedraaid "brughout:90" */
+  function prop(v) { const [name, a, more] = String(v).split(":"), rot = a === undefined ? 0 : Number(a); return !more && Object.prototype.hasOwnProperty.call(PROPS, name) && [0, 90, 180, 270].indexOf(rot) >= 0 ? { name, rot } : null; }
   /* standaardvoorwerp per terreinteken */
   const THING = { T: ["loofboom", "den"], R: ["rots", "rots", "rotsblokken"], b: ["struik", "struik", "varens", "doornstruik"], x: ["kratten", "ton", "kist"], C: ["kampvuur"] };
-  /* portret voor een vijand zonder eigen portret, op naam; eerste treffer telt */
+  /* portret voor een niet-speler zonder eigen portret, op naam; eerste treffer telt */
   const FOES = [[/warg.*(ruiter|rider|berijder)|(ruiter|rider).*warg/, "wargruiter"], [/\bwarg/, "warg"], [/\b(wolf|wolven)\b/, "wolf"], [/goblin|snaga/, "goblin"],
     [/\bor[ck].*(boog|schutter|archer)/, "orkboog"], [/\bor[ck].*(hoofd|aanvoerder|kapitein|captain|leider)/, "orkhoofd"], [/\buruk|\bor[ck].*(zwaar|grote?\b|gepantserd)|(zware|grote) or[ck]/, "orkzwaar"], [/\b(orcs?|ork(s|en)?)\b/, "ork"],
     [/\btroll?(en)?\b/, "trol"], [/\b(reuzen)?spin(nen)?\b|spider/, "spin"], [/grafgeest|wight|wraith/, "grafgeest"], [/skelet|skeleton/, "skelet"], [/rover|bandiet|bandit/, "rover"],
-    [/oosterling|easterling|haradrim|southron/, "oosterling"], [/vleermui[sz]|\bbats\b/, "vleermuizen"], [/gestalte|onbekende/, "gestalte"]];
+    [/oosterling|easterling|haradrim|southron/, "oosterling"], [/vleermui[sz]|\bbats\b/, "vleermuizen"], [/gestalte|onbekende/, "gestalte"],
+    [/\b(bruine )?(beer|beren)\b/, "beer"], [/pony|\bezel|muildier|lastdier/, "pony"], [/paard|hengst|merrie/, "paard"], [/\b(hert|ree)\b/, "hert"], [/heuvelman|dunlending/, "heuvelman"], [/huurling/, "huurling"], [/wachter|schildwacht|\bwacht\b/, "wachter"],
+    [/dorpeling|\bboer(in)?\b|herbergier/, "dorpeling"], [/reiziger|pelgrim/, "reiziger"], [/ruiter|rider/, "ruiter"], [/jager|boogschutter/, "jager"], [/\bsmid\b/, "smid"], [/\b(raaf|raven|kraai)\b/, "raaf"], [/zwijn/, "zwijn"], [/slang|\badder\b/, "slang"], [/hond/, "hond"]];
   const foeArt = name => { const f = FOES.find(x => x[0].test(String(name).toLowerCase())); return f ? art("v-" + f[1]) : ""; };
 
   /* ---------- vakjes ---------- */
@@ -121,7 +130,7 @@
     Object.entries(b.decor || {}).forEach(([at, n]) => {
       const p = parse(at);
       if (!p || p[0] >= w || p[1] < 0 || p[1] >= b.grid.length) errors.push("battle.decor: vakje \"" + at + "\" ligt niet op de kaart");
-      if (!Object.prototype.hasOwnProperty.call(PROPS, n)) errors.push("battle.decor: onbekend voorwerp \"" + n + "\" (kies uit: " + Object.keys(PROPS).join(", ") + ")");
+      if (!prop(n)) errors.push("battle.decor: onbekend voorwerp \"" + n + "\" (kies uit: " + Object.keys(PROPS).join(", ") + "; draaien met :90, :180 of :270)");
     });
     Object.entries(b.pos || {}).forEach(([n, at]) => { if (!parse(at)) { errors.push(n + ": ongeldig vakje \"" + at + "\""); bad.push(n); } });
     const m = model(state); const names = order(state).map(o => o.name);
@@ -188,8 +197,10 @@
   function things(m) {
     const at = {};
     for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) { const l = THING[terrain(m, x, y)]; if (l) at[x + "," + y] = { x, y, name: l[((((x + 1) * 73856093) ^ ((y + 1) * 19349663)) >>> 4) % l.length] }; }
-    Object.entries(m.decor || {}).forEach(([k, name]) => { const p = parse(k); if (p && PROPS[name] && p[0] < m.W && p[1] >= 0 && p[1] < m.H) at[p[0] + "," + p[1]] = { x: p[0], y: p[1], name }; });
-    return Object.values(at).sort((a, b) => a.y - b.y || a.x - b.x);
+    Object.entries(m.decor || {}).forEach(([k, v]) => { const p = parse(k), d = prop(v); if (p && d && p[0] < m.W && p[1] >= 0 && p[1] < m.H) at[p[0] + "," + p[1]] = { x: p[0], y: p[1], name: d.name, rot: d.rot }; });
+    /* platte stukken eerst, zodat bomen en rotsen er overheen vallen */
+    const flat = o => NOSHADOW.indexOf(o.name) >= 0 ? 0 : 1;
+    return Object.values(at).sort((a, b) => flat(a) - flat(b) || a.y - b.y || a.x - b.x);
   }
   /* tegel van het pad: kale aarde, of keien als de ondergrond zelf al aarde of zand is */
   const pathTile = m => ["aarde", "zand", "puin"].includes(m.floor) ? "keien" : "aarde";
@@ -247,8 +258,9 @@
     /* voorwerpen bovenop, zodat ze over de vakrand mogen steken */
     things(m).forEach(o => {
       const d = S * PROPS[o.name], cx = o.x * S + S / 2, cy = o.y * S + S / 2;
-      if (o.name !== "waterlelies" && o.name !== "deur") el("ellipse", { cx: cx + 5, cy: cy + 8, rx: d * .38, ry: d * .3, fill: "#000", opacity: .22 }, g);
-      el("image", { href: art("o-" + o.name), x: cx - d / 2, y: cy - d / 2, width: d, height: d }, g);
+      if (NOSHADOW.indexOf(o.name) < 0) el("ellipse", { cx: cx + 5, cy: cy + 8, rx: d * .38, ry: d * .3, fill: "#000", opacity: .22 }, g);
+      const img = el("image", { href: art("o-" + o.name), x: cx - d / 2, y: cy - d / 2, width: d, height: d }, g);
+      if (o.rot) img.setAttribute("transform", "rotate(" + o.rot + " " + cx + " " + cy + ")");
     });
     const lines = el("g", { stroke: "#3c2f1c", "stroke-width": 1, opacity: .28 }, svg);
     for (let x = 0; x <= m.W; x++) el("line", { x1: x * S, y1: 0, x2: x * S, y2: m.H * S }, lines);
@@ -313,5 +325,5 @@
   /* vakje onder de muis of vinger */
   function cellAt(svg, ev) { const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); return [Math.floor(q.x / S), Math.floor(q.y / S)]; }
 
-  return { BLOCK, HARD, OPEN, FLOORS, PROPS, S, art, foeArt, ground, things, col, sq, parse, order, hasGrid, active, model, terrain, wall, cells, occ, foes, dist, routes, canStop, pathOf, opportunity, cover, moveTag, parseMoves, check, advance, ascii, render, cellAt };
+  return { BLOCK, HARD, OPEN, FLOORS, PROPS, S, prop, art, foeArt, ground, things, col, sq, parse, order, hasGrid, active, model, terrain, wall, cells, occ, foes, dist, routes, canStop, pathOf, opportunity, cover, moveTag, parseMoves, check, advance, ascii, render, cellAt };
 });

@@ -36,3 +36,10 @@ BLAD 8 (figuren.png): portretten voor ronde speelstukken, zoals blad 4: hoofd en
 5 ruige heuvelman met speer, 6 huurling in versleten maliën, 7 poortwachter met helm, 8 dorpeling,
 9 reiziger met kap, 10 ruiter met helm en paardenstaartpluim, 11 jager met boog, 12 smid,
 13 grote raaf, 14 everzwijn, 15 slang, 16 zwarte hond
+
+---
+
+Later toegevoegd in hetzelfde gesprek: `interieur.png`, `bouwwerken.png`, `grot-en-wildernis.png`, `figuren.png` en de
+correctiebladen `correctie-1.png` en `correctie-2.png`. Wat in welke cel staat: `NAMES` in `slice-battle-sheets.py`.
+Les: vraag voor voorwerpen expliciet "orthografisch, de camera hangt loodrecht erboven, alleen bovenkanten" en beschrijf
+per voorwerp wat je van bovenaf ziet; anders tekent het model veel voorwerpen van voren.

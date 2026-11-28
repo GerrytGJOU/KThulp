@@ -9,7 +9,7 @@ const BMUI = (function () {
   function pic(name, side) {
     let n = npcs[slug(name)]; if (n && n.img) return n.img;
     const p = String(name).split(" "); if (p.length > 1 && /^(\d+|[A-Z])$/.test(p[p.length - 1])) n = npcs[slug(p.slice(0, -1).join(" "))];
-    return n && n.img ? n.img : side === "foe" || side === "neutral" ? BattleMap.foeArt(name) : "";
+    return n && n.img ? n.img : side !== "pc" ? BattleMap.foeArt(name) : "";
   }
   const myPend = () => me && turn && pending[me.uid] && pending[me.uid].round === turn.round ? pending[me.uid] : null;
 
