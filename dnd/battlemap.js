@@ -108,6 +108,37 @@
     return null;
   }
 
+  /* ---------- afstand meten en spreukgebieden ---------- */
+  /* [naam, vorm, voet] */
+  const AREAS = [["Cirkel, straal 5 ft", "circle", 5], ["Cirkel, straal 10 ft", "circle", 10], ["Cirkel, straal 15 ft", "circle", 15], ["Cirkel, straal 20 ft (bv. Fog Cloud)", "circle", 20],
+    ["Kegel 15 ft", "cone", 15], ["Kegel 30 ft", "cone", 30], ["Lijn 30 ft", "line", 30], ["Lijn 60 ft", "line", 60], ["Kubus 10 ft", "cube", 10], ["Kubus 15 ft", "cube", 15], ["Kubus 20 ft (bv. Entangle)", "cube", 20]];
+  const feet = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) * 5;
+  const fromToken = shape => shape === "cone" || shape === "line";
+  /* vakjes in een gebied. area = {shape, ft, at:[x,y]}; kegel en lijn beginnen bij "from" (een token) en wijzen naar "at". Muren houden niets tegen. */
+  function areaCells(m, area, from) {
+    const r = area.ft / 5, at = area.at, out = [];
+    if (area.shape === "cube") { const n = Math.max(1, Math.round(r)), sx = at[0] - Math.floor((n - 1) / 2), sy = at[1] - Math.floor((n - 1) / 2); for (let y = sy; y < sy + n; y++) for (let x = sx; x < sx + n; x++) if (x >= 0 && y >= 0 && x < m.W && y < m.H) out.push([x, y]); return out; }
+    let ox, oy, ux = 0, uy = 0, reach = r;
+    if (fromToken(area.shape)) {
+      if (!from) return out; ox = from.x + from.size / 2; oy = from.y + from.size / 2; const dx = at[0] + .5 - ox, dy = at[1] + .5 - oy, len = Math.hypot(dx, dy); if (len < .3) return out; ux = dx / len; uy = dy / len; reach = r + (from.size - 1) / 2;
+    }
+    const own = from && fromToken(area.shape) ? cells(from).map(c => c.join(",")) : [];
+    for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) {
+      if (area.shape === "circle") { if (Math.hypot(x - at[0], y - at[1]) <= r + .01) out.push([x, y]); continue; }
+      if (own.indexOf(x + "," + y) >= 0) continue;
+      const vx = x + .5 - ox, vy = y + .5 - oy, along = vx * ux + vy * uy, side = Math.abs(vx * uy - vy * ux);
+      /* de lengte telt in vakjes zoals op het raster: schuin is even ver als recht */
+      if (along <= 0 || Math.max(Math.abs(vx), Math.abs(vy)) > reach + .01) continue;
+      if (area.shape === "cone" ? side <= along * .5 + .3 : side <= .51) out.push([x, y]);
+    }
+    return out;
+  }
+  const areaTokens = (m, list) => { const set = new Set(list.map(c => c.join(","))); return m.tokens.filter(t => !t.out && cells(t).some(c => set.has(c.join(",")))).map(t => t.name); };
+  function areaTag(m, area, from) {
+    const a = AREAS.find(x => x[1] === area.shape && x[2] === area.ft), hit = areaTokens(m, areaCells(m, area, from));
+    return (a ? a[0].replace(/ \(.*\)$/, "") : area.shape + " " + area.ft + " ft") + (fromToken(area.shape) && from ? " vanaf " + sq(from.x, from.y) + " richting " : " op ") + sq(area.at[0], area.at[1]) + ": raakt " + (hit.length ? hit.join(", ") : "niemand");
+  }
+
   /* ---------- zetten van spelers ---------- */
   function moveTag(mv) { return mv.name + " " + mv.from + ">" + mv.to + ", " + mv.ft + " ft" + (mv.dash ? ", Dash" : "") + (mv.disengage ? ", Disengage" : "") + (mv.oa && mv.oa.length ? ", lokt Opportunity Attack uit van " + mv.oa.join(" en ") : ""); }
   function parseMoves(text) {
@@ -317,6 +348,14 @@
         mk.forEach((x, i) => { const cx = d - 8 - i * 15, g = el("g", {}, o.mg); el("title", {}, g).textContent = x.label; el("circle", { cx, cy: 8, r: 8.5, fill: x.color, stroke: "#f2e4c0", "stroke-width": 1.2 }, g); el("text", { x: cx, y: 11.5, "text-anchor": "middle", "font-size": x.t.length > 1 ? 9 : 12, fill: "#fff" }, g).textContent = x.t; }); }
     });
     Object.keys(svg._tok).forEach(n => { if (!seen[n]) { svg._tok[n].g.remove(); delete svg._tok[n]; } });
+    (view.areas || []).forEach(a => a.cells.forEach(([x, y]) => el("rect", { x: x * S + 1, y: y * S + 1, width: S - 2, height: S - 2, rx: 5, fill: a.color, "fill-opacity": .28, stroke: a.color, "stroke-opacity": .9, "stroke-width": 2 }, over)));
+    (view.pins || []).forEach(p => { const [cx, cy] = mid(p.x, p.y, 1);
+      el("circle", { cx, cy, r: S / 2 - 3, fill: "none", stroke: p.color, "stroke-width": 5, class: "bmpulse" }, over); el("circle", { cx, cy, r: 7, fill: p.color, stroke: "#fff", "stroke-width": 2 }, over);
+      el("text", { x: cx, y: cy - S / 2 - 2, "text-anchor": "middle", "font-size": 15, fill: "#fff", stroke: "#000", "stroke-width": 4, "paint-order": "stroke" }, over).textContent = "📍 " + p.label; });
+    if (view.measure) { const a = mid(view.measure.a[0], view.measure.a[1], 1), b = view.measure.b ? mid(view.measure.b[0], view.measure.b[1], 1) : null;
+      el("circle", { cx: a[0], cy: a[1], r: 9, fill: "#fff4c4", stroke: "#000", "stroke-width": 2 }, over);
+      if (b) { el("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: "#fff4c4", "stroke-width": 4, "stroke-linecap": "round" }, over); el("circle", { cx: b[0], cy: b[1], r: 9, fill: "#fff4c4", stroke: "#000", "stroke-width": 2 }, over);
+        el("text", { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 - 8, "text-anchor": "middle", "font-size": 22, fill: "#fff", stroke: "#000", "stroke-width": 5, "paint-order": "stroke" }, over).textContent = feet(view.measure.a, view.measure.b) + " ft"; } }
     if (view.path) { el("polyline", { points: view.path.map(([x, y]) => mid(x, y, view.mover.size).join(",")).join(" "), fill: "none", stroke: "#fff4c4", "stroke-width": 5, "stroke-dasharray": "10 7", "stroke-linecap": "round", "stroke-linejoin": "round" }, over);
       const l = view.path[view.path.length - 1], p = mid(l[0], l[1], view.mover.size); el("circle", { cx: p[0], cy: p[1], r: view.mover.size * S / 2 - 5, fill: "#fff4c4", "fill-opacity": .35, stroke: "#fff4c4", "stroke-width": 3 }, over); }
     if (view.target) {
@@ -330,5 +369,5 @@
   /* vakje onder de muis of vinger */
   function cellAt(svg, ev) { const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); return [Math.floor(q.x / S), Math.floor(q.y / S)]; }
 
-  return { BLOCK, HARD, OPEN, FLOORS, PROPS, S, prop, art, foeArt, ground, things, col, sq, parse, order, hasGrid, active, model, terrain, wall, cells, occ, foes, dist, routes, canStop, pathOf, opportunity, cover, moveTag, parseMoves, check, advance, ascii, render, cellAt };
+  return { AREAS, feet, fromToken, areaCells, areaTokens, areaTag, BLOCK, HARD, OPEN, FLOORS, PROPS, S, prop, art, foeArt, ground, things, col, sq, parse, order, hasGrid, active, model, terrain, wall, cells, occ, foes, dist, routes, canStop, pathOf, opportunity, cover, moveTag, parseMoves, check, advance, ascii, render, cellAt };
 });

@@ -76,4 +76,17 @@ t("vijandportret op naam", () => {
   eq(["Wulfgrim", "Tharon", "Mereth", "Spinner", "Beorn"].map(f), ["", "", "", "", ""]);
 });
 t("tekstkaart voor de DM", () => { const a = B.ascii(stand(), { Wulfgrim: 30 }); ok(/ABCDEFGHIJ/.test(a) && /1 = Wulfgrim \[pc\] B2/.test(a) && /Orc 1 20 ft/.test(a), a); });
+t("meten en spreukgebieden", () => {
+  eq(B.feet([0, 0], [3, 1]), 15);
+  const m = B.model(stand()), w = at(m, "Wulfgrim"), has = (l, x, y) => l.some(c => c[0] === x && c[1] === y);
+  eq(B.areaCells(m, { shape: "circle", ft: 5, at: [4, 4] }).length, 5);
+  eq(B.areaCells(m, { shape: "cube", ft: 15, at: [4, 3] }).length, 9);
+  eq(B.areaCells(m, { shape: "cube", ft: 15, at: [0, 0] }).length, 4);
+  const line = B.areaCells(m, { shape: "line", ft: 15, at: [8, 1] }, w); eq(line, [[2, 1], [3, 1], [4, 1]]);
+  const cone = B.areaCells(m, { shape: "cone", ft: 15, at: [6, 1] }, w); ok(has(cone, 2, 1) && has(cone, 4, 0) && has(cone, 4, 2) && !has(cone, 1, 1) && !has(cone, 5, 1) && !has(cone, 2, 4), JSON.stringify(cone));
+  const diag = B.areaCells(m, { shape: "line", ft: 15, at: [4, 4] }, w); eq(diag, [[2, 2], [3, 3], [4, 4]]);
+  eq(B.areaCells(m, { shape: "cone", ft: 15, at: [1, 1] }, w), []);
+  ok(/Cirkel, straal 20 ft op F2: raakt .*Orc 1/.test(B.areaTag(m, { shape: "circle", ft: 20, at: [5, 1] })));
+  ok(/Lijn 30 ft vanaf B2 richting I2: raakt Orc 1/.test(B.areaTag(m, { shape: "line", ft: 30, at: [8, 1] }, w)));
+});
 console.log(pass + " geslaagd, " + fail + " mislukt"); process.exit(fail ? 1 : 0);
