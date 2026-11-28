@@ -382,6 +382,7 @@ function cmdApply(cid, file, flags) {
   const adv = BattleMap.advance(state, pend, out.statePatch, deepMerge), newState = adv.state;
   const guard = Tracker.guard(state, newState, vals(chars));
   if (guard.errors.length && !flags.force) throw new Error("onmogelijke waarden in statePatch:\n- " + guard.errors.map(e => e.replace(/ \([^()]*\)$/, "")).join("\n- ") + "\nCorrigeer het JSON-bestand en probeer opnieuw (niets is opgeslagen). Klopt het toch, gebruik --force.");
+  if (world) guard.warnings.push(...World.deadCheck(Object.assign({}, world.npcs, wplan && wplan.npcs), state, newState));
   guard.warnings.forEach(w => console.log("let op (stand):", w));
   Tracker.settle(newState);
   const newDocs = Archive.stamp(state, newState, round + 1);
@@ -511,7 +512,7 @@ function cmdStatePatch(cid, file, flags) {
   const merged = JSON.stringify(mergedState);
   { const g = Tracker.guard(JSON.parse(typeof stateStr === "string" ? stateStr : JSON.stringify(stateStr)), mergedState, vals(get("/dnd/characters")));
     if (g.errors.length && !flags.force) throw new Error("onmogelijke waarden:\n- " + g.errors.map(e => e.replace(/ \([^()]*\)$/, "")).join("\n- ") + "\nNiets is opgeslagen. Klopt het toch, gebruik --force.");
-    g.warnings.forEach(w => console.log("let op (stand):", w)); }
+    g.warnings.concat(World.deadCheck(get("/dnd/" + cp(cid, "world/npcs")), JSON.parse(typeof stateStr === "string" ? stateStr : JSON.stringify(stateStr)), mergedState)).forEach(w => console.log("let op (stand):", w)); }
   const kn = World.knowledgeNote(World.knowledgeCheck(mergedState));
   const up = { [cp(cid, "state")]: merged, [cp(cid, "dmnotes/kenniscontrole")]: kn };
   if (kn) console.log("let op:", kn);

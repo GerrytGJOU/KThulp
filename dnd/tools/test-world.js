@@ -736,5 +736,18 @@ t("overledenen en vrije ID's vallen nooit uit een volle context", () => {
   });
 });
 
+t("deadCheck waarschuwt als de Stand een overleden personage levend noemt", () => {
+  const npcs = { "NPC-1": { id: "NPC-1", name: "Oude Bram", status: "deceased" }, "NPC-2": { id: "NPC-2", name: "Mara", status: "named" } };
+  const prev = { npcs: { "Oude Bram": { status: "dood", location: "kelder" }, Mara: { status: "leeft" } } };
+  const run = next => W.deadCheck(npcs, prev, next);
+  const w = run({ npcs: { "Oude Bram": { status: "springlevend", location: "kelder" }, Mara: { status: "boos" } } }); eq(w.length, 1); yes(/Oude Bram/.test(w[0]) && /springlevend/.test(w[0]), w[0]);
+  eq(run(prev).length, 0, "ongewijzigd");
+  eq(run({ npcs: { "Oude Bram": { status: "begraven bij de beek" } } }).length, 0);
+  eq(run({ npcs: {} }).length, 0, "verwijderd");
+  eq(run({ npcs: { bram: { name: "oude bram", attitude: "vriendelijk" } } }).length, 1, "naam in het veld name");
+  eq(run({ companions: { "Oude Bram": { location: "bij de party" } } }).length, 1, "als metgezel");
+  eq(W.deadCheck(undefined, prev, { npcs: { Mara: {} } }).length, 0);
+});
+
 console.log(pass + " geslaagd, " + fail + " mislukt");
 process.exit(fail ? 1 : 0);

@@ -281,6 +281,18 @@ function retellClaudeDm() {
   assert.deepStrictEqual(after, expect, "retell veranderde meer dan de tekst");
 }
 
+/* ---------- overleden personages ---------- */
+const alive = { narration: "Iemand zwaait.", statePatch: { npcs: { Wim: { status: "springlevend" } } }, nextTurn: { awaiting: ["Anna"] } };
+const dead = data => { camp(data).world.npcs = { "NPC-1": { id: "NPC-1", name: "Wim", status: "deceased" } }; return data; };
+function deadClaude() {
+  const r = runApply(dead(seed("claude")), null, alive);
+  assert.strictEqual(r.code, 0, r.out); assert(/Wim is overleden/.test(r.camp.dmnotes.standcontrole), "geen melding in de DM-notities");
+}
+async function deadApp() {
+  const data = dead(seed("resolving")); await device(data, async () => ({ txt: JSON.stringify(alive), usage: {} })).resolve(false);
+  assert(/Wim is overleden/.test(camp(data).dmnotes.standcontrole), "geen melding in de DM-notities");
+}
+
 (async () => {
   let pass = 0, fail = 0;
   for (const [name, fn] of [["claude-dm.js apply schrijft de beurt weg", viaClaudeDm], ["apply wijkt als de app de beurt intussen overneemt", claudeDmYields], ["resolve() in de app schrijft de beurt en de kaart weg", viaApp],
@@ -289,7 +301,8 @@ function retellClaudeDm() {
     ["samenvoegen bij Terug", mergeUnit], ["Terug herstelt alles", undoRestoresAll], ["Terug behoudt en noemt latere wijzigingen", undoKeepsLater], ["Terug afbreken verandert niets", undoCancelled],
     ["Terug wacht als de volgende beurt loopt", undoStale], ["Terug na een Claude-beurt met latere state-patch", undoAfterClaudeDm], ["Terug met een oud record", undoOldRecord], ["Opnieuw schrijft de beurt weer volledig", undoThenRegen],
     ["apply weigert onmogelijke waarden", wildClaude], ["de app begrenst onmogelijke waarden en meldt ze", wildApp],
-    ["Anders vertellen stelt alleen een tekst voor", retellProposesOnly], ["Anders vertellen waarschuwt bij verdwenen getallen", retellWarnsNumbers], ["Anders vertellen bij een fout verandert niets", retellFails], ["claude-dm retell wijzigt alleen de tekst", retellClaudeDm]]) {
+    ["Anders vertellen stelt alleen een tekst voor", retellProposesOnly], ["Anders vertellen waarschuwt bij verdwenen getallen", retellWarnsNumbers], ["Anders vertellen bij een fout verandert niets", retellFails], ["claude-dm retell wijzigt alleen de tekst", retellClaudeDm],
+    ["apply meldt een levende dode", deadClaude], ["de app meldt een levende dode", deadApp]]) {
     try { await fn(); pass++; } catch (e) { fail++; console.log("FAIL:", name, "\n   ", e.message.split("\n").slice(0, 4).join(" ")); }
   }
   console.log(pass + " geslaagd, " + fail + " mislukt");

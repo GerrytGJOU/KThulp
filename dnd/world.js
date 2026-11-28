@@ -800,6 +800,21 @@
     return res;
   }
 
+  /* De losse Stand mag een overleden personage niet weer tot leven praten: meld wat deze beurt aan zo iemand veranderde
+     zonder dat uit status, plek of houding blijkt dat hij dood is. (Alleen een melding; het register zelf bewaakt validateDelta.) */
+  const DEATH_RE = /dood|doden|gedood|overleden|gestorven|gesneuveld|omgekomen|vermoord|begraven|gevallen|stoffelijk|dead|deceased|slain/i;
+  function deadCheck(npcs, prev, next) {
+    const dead = {}; Object.values(npcs || {}).forEach(n => { if (n && n.status === "deceased" && n.name) dead[String(n.name).toLowerCase()] = n.name; });
+    const out = [];
+    ["npcs", "companions"].forEach(kind => Object.entries((next && next[kind]) || {}).forEach(([key, v]) => {
+      const name = dead[String((v && v.name) || key).toLowerCase()]; if (!name) return;
+      if (JSON.stringify(v) === JSON.stringify(((prev && prev[kind]) || {})[key])) return;
+      const text = typeof v === "string" ? v : ["status", "location", "attitude"].map(k => (v || {})[k]).filter(x => typeof x === "string").join(", ");
+      if (!DEATH_RE.test(text)) out.push(name + " is overleden, maar de Stand zegt: " + (text.slice(0, 80) || "(geen status)"));
+    }));
+    return out;
+  }
+
   /* ---------- compacte wereldcontext voor de DM ---------- */
   function worldContext(world, opts) {
     opts = opts || {};
@@ -988,5 +1003,5 @@
       list.slice(-8).map(x => x.pc + ": \"" + x.text.slice(0, 80) + "\"").join("; ") + (list.length > 8 ? "; en " + (list.length - 8) + " eerdere" : "") + ". De spelers zien deze notitie niet.";
   }
 
-  return { companionLevelUp: companionLevelUp, companionTarget: companionTarget, partyLevel: partyLevel, companionSheets: companionSheets, syncStandCompanions: syncStandCompanions, knowledgeCheck: knowledgeCheck, knowledgeNote: knowledgeNote, NPC_STATUS: NPC_STATUS, QUEST_STATUS: QUEST_STATUS, QUEST_NEXT: QUEST_NEXT, ID_RE: ID_RE, TRAVEL: TRAVEL, FELLOWSHIP: FELLOWSHIP, configure: configure, validateDelta: validateDelta, echoCheck: echoCheck, fixAwaiting: fixAwaiting, checkSpeakers: checkSpeakers, gateOk: gateOk, gateText: gateText, evaluateEndings: evaluateEndings, tickAgendas: tickAgendas, AGENDA_STATUS: AGENDA_STATUS, JOB_TYPES: JOB_TYPES, JOB_STATUS: JOB_STATUS, JOB_NEXT: JOB_NEXT, JOB_MAX_ATTEMPTS: JOB_MAX_ATTEMPTS, jobId: jobId, jobTransition: jobTransition, pendingJobs: pendingJobs, companionDue: companionDue, COMPANION_MODES: COMPANION_MODES, auditWorld: auditWorld, commitPaths: commitPaths, worldContext: worldContext, travelDays: travelDays, regionOf: regionOf, dateCmp: dateCmp, dateOk: dateOk };
+  return { deadCheck: deadCheck, companionLevelUp: companionLevelUp, companionTarget: companionTarget, partyLevel: partyLevel, companionSheets: companionSheets, syncStandCompanions: syncStandCompanions, knowledgeCheck: knowledgeCheck, knowledgeNote: knowledgeNote, NPC_STATUS: NPC_STATUS, QUEST_STATUS: QUEST_STATUS, QUEST_NEXT: QUEST_NEXT, ID_RE: ID_RE, TRAVEL: TRAVEL, FELLOWSHIP: FELLOWSHIP, configure: configure, validateDelta: validateDelta, echoCheck: echoCheck, fixAwaiting: fixAwaiting, checkSpeakers: checkSpeakers, gateOk: gateOk, gateText: gateText, evaluateEndings: evaluateEndings, tickAgendas: tickAgendas, AGENDA_STATUS: AGENDA_STATUS, JOB_TYPES: JOB_TYPES, JOB_STATUS: JOB_STATUS, JOB_NEXT: JOB_NEXT, JOB_MAX_ATTEMPTS: JOB_MAX_ATTEMPTS, jobId: jobId, jobTransition: jobTransition, pendingJobs: pendingJobs, companionDue: companionDue, COMPANION_MODES: COMPANION_MODES, auditWorld: auditWorld, commitPaths: commitPaths, worldContext: worldContext, travelDays: travelDays, regionOf: regionOf, dateCmp: dateCmp, dateOk: dateOk };
 });
