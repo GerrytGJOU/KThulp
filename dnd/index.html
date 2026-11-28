@@ -717,6 +717,7 @@ function newStoryForm(){
   const ids=Object.keys(index).sort((a,b)=>(index[b].lastPlayed||0)-(index[a].lastPlayed||0));
   const pl=playerNames();
   const opt=n=>{const cs=allChars().filter(c=>c.player===n), first=cs.find(c=>!c.dead); return '<option value="">➕ nog te maken</option>'+cs.map(c=>'<option value="'+esc(c.k)+'"'+(first&&first.k===c.k?' selected':'')+'>'+esc(c.name)+(c.dead?' (inactief)':'')+'</option>').join('')};
+  const preOpts=set=>'<optgroup label="Voorgemaakt (meteen speelbaar)">'+premadeList(set).map(p=>'<option value="pre:'+esc(p.id)+'">'+esc(p.label)+'</option>').join('')+'</optgroup>';
   f.innerHTML='<br><input type="text" id="ntitle" placeholder="Naam van het nieuwe verhaal">'+
    '<br><br><label><small><b>Spelers in dit verhaal</b> (1 tot 6; kies per speler een bestaand personage, of laat die zelf een nieuw personage maken)</small></label><div id="nparty">'+
    pl.map(n=>'<div class="row" style="margin:4px 0;flex-wrap:nowrap"><label style="flex:none;min-width:90px"><input type="checkbox" data-pn="'+esc(n)+'"'+(me&&n===me.name?' checked':'')+'> '+esc(n)+'</label><select data-pc="'+esc(n)+'" aria-label="Personage van '+esc(n)+'" style="flex:1;min-width:0">'+opt(n)+'</select></div>').join('')+'</div>'+
@@ -729,7 +730,7 @@ function newStoryForm(){
    '<div id="nstartwrap" style="display:none"><br><br><label><small><b>Startsituatie</b> (optioneel; laat leeg, dan kiest de DM die bij de opening)</small></label><textarea id="nstart" rows="3" placeholder="Bv. Jullie arriveren na een lange reis bij een dorp waar iets mis is met de oogst..."></textarea></div><br><br><label><small><input type="checkbox" id="nclaude" checked> Opening door Claude Code (aanbevolen: die heeft alle informatie voor een thematisch sterke start; Gemini speelt daarna verder)</small></label>'+
    '<br><br><button class="b" id="ncreate">Verhaal aanmaken</button>';
   if(ids.length) $('#ncopy').value='__tpl__';
-  const nsync=()=>{const mid=$('#nset').value==='middenaarde', nw=!mid||$('#nwm').value==='nieuw'; $('#nwl').style.display=$('#nwm').style.display=mid?'':'none'; $('#nold').style.display=nw?'none':''; $('#nstartwrap').style.display=nw?'':'none'; if(nw) $('#nclaude').checked=true; { const rs0=(DNDSettings.get($('#nset').value).ruleset)||'dnd2024'; document.querySelectorAll('[data-pc]').forEach(x=>{ const n=x.dataset.pc, cs=allChars().filter(c=>c.player===n&&(c.ruleset||'dnd2024')===rs0), first=cs.find(c=>!c.dead); x.innerHTML='<option value="">➕ nog te maken</option>'+cs.map(c=>'<option value="'+esc(c.k)+'">'+esc(c.name)+(c.dead?' (inactief)':'')+'</option>').join(''); x.value=(mid&&first)?first.k:''; }); } const si=DNDSettings.list().find(s=>s.id===$('#nset').value); $('#nsetinfo').textContent=si?si.blurb:''};
+  const nsync=()=>{const mid=$('#nset').value==='middenaarde', nw=!mid||$('#nwm').value==='nieuw'; $('#nwl').style.display=$('#nwm').style.display=mid?'':'none'; $('#nold').style.display=nw?'none':''; $('#nstartwrap').style.display=nw?'':'none'; if(nw) $('#nclaude').checked=true; { const rs0=(DNDSettings.get($('#nset').value).ruleset)||'dnd2024'; document.querySelectorAll('[data-pc]').forEach(x=>{ const n=x.dataset.pc, cs=allChars().filter(c=>c.player===n&&(c.ruleset||'dnd2024')===rs0), first=cs.find(c=>!c.dead); x.innerHTML='<option value="">➕ nog te maken</option>'+cs.map(c=>'<option value="'+esc(c.k)+'">'+esc(c.name)+(c.dead?' (inactief)':'')+'</option>').join('')+preOpts($('#nset').value); x.value=(mid&&first)?first.k:''; }); } const si=DNDSettings.list().find(s=>s.id===$('#nset').value); $('#nsetinfo').textContent=si?si.blurb:''};
   $('#nwm').onchange=nsync; $('#nset').onchange=nsync; nsync();
   $('#naddpl').onclick=async()=>{
     const v=(prompt('Naam van de nieuwe speler (zoals die in het spel heet):')||'').trim(); if(!v) return;
@@ -751,6 +752,8 @@ function newStoryForm(){
     const setId=$('#nset').value, mid=setId==='middenaarde', nieuw=!mid||$('#nwm').value==='nieuw';
     const copy=(!nieuw&&$('#ncopy'))?$('#ncopy').value:'';
     const id=db.ref('dnd/campaignIndex').push().key, now=Date.now(), up={};
+    /* gekozen voorgemaakte personages als nieuw blad opslaan, onder een vrije sleutel */
+    { const taken=Object.assign({},chars); Object.entries(party).forEach(([n,v])=>{ if(String(v).indexOf('pre:')!==0) return; const rec=premadeRecord(setId,v.slice(4),n); if(!rec){ party[n]=''; return; } const k=premadeKey(rec.name,taken); if(k!==rec.name.toLowerCase()) rec.name=rec.name+' '+k.split('_').pop(); taken[k]=rec; up['dnd/characters/'+k]=rec; party[n]=k; }); }
     up['dnd/campaignIndex/'+id]={title:t,created:now,lastPlayed:now,round:0,party:party,ownTables:true,settingId:setId,snap:true};
     if(nieuw||($('#nclaude')&&$('#nclaude').checked)){ up['dnd/campaignIndex/'+id].openingBy='claude'; up[cp('turn',id)]={round:0,status:'claude',awaiting:null,handoff:{to:'claude',reason:'Openingsbeurt van het verhaal'}}; }
     if(!mid){
@@ -2889,6 +2892,57 @@ function ccRecord(s,R){
     concept:s.concept,createdBy:'creator',t:Date.now()});
   return c;
 }
+
+/* ---------- voorgemaakte personages ---------- */
+/* D&D: dezelfde berekening als de personagemaker, met de keuzes automatisch ingevuld. Andere spelsystemen: een basisblad met beroep. */
+const PRE_DND=[
+  {id:'krijger',name:'Doran',label:'Krijger',cls:'Fighter',bg:'Soldier',ab:['str','con','dex','wis','cha','int'],sk:['athletics','perception','survival','intimidation','insight']},
+  {id:'verkenner',name:'Sela',label:'Verkenner',cls:'Rogue',bg:'Criminal',ab:['dex','con','wis','int','cha','str'],sk:['perception','stealth','investigation','acrobatics','deception','insight']},
+  {id:'heler',name:'Tobin',label:'Heler',cls:'Cleric',bg:'Acolyte',ab:['wis','con','str','dex','cha','int'],sk:['medicine','persuasion','history','insight','religion']},
+  {id:'jager',name:'Mira',label:'Boogschutter',cls:'Ranger',bg:'Guide',ab:['dex','wis','con','str','int','cha'],sk:['perception','nature','investigation','athletics','stealth','survival','insight']}
+];
+const PRE_NAMES=['Doran','Sela','Tobin'];
+function premadeRuleset(setId){ return DNDSettings.get(setId).ruleset||'dnd2024'; }
+function premadeList(setId){
+  const rs=premadeRuleset(setId);
+  if(rs==='dnd2024') return PRE_DND.map(p=>({id:p.id,label:p.name+' · '+p.label+' ('+p.cls+')'}));
+  const sh=DNDRulesets.get(rs).sheet;
+  return (sh.professions||[]).slice(0,3).map((p,i)=>({id:'p'+i,label:PRE_NAMES[i]+' · '+p}));
+}
+function premadeState(setId,id,player){
+  const p=PRE_DND.find(x=>x.id===id); if(!p) return null;
+  const old=cc, s=Object.assign(ccDefault(),{setting:setId,name:p.name,player:player,cls:p.cls,bg:p.bg,level:3,abMethod:'array'});
+  cc=s; /* ccCalc leest de setting via cc */
+  try{
+    const creator=ccSetting().creator, cls=CC_CLASSES[p.cls], bg=CC_BG[p.bg];
+    s.species=['Human','Halfling','Dwarf','Elf'].find(x=>creator.species[x])||Object.keys(creator.species)[0];
+    p.ab.forEach((k,i)=>s.arr[k]=CC_ARRAY[i]);
+    const best=p.ab.filter(k=>bg.ab.indexOf(k)>=0); s.bgP2=best[0]; s.bgP1=best[1];
+    const taken=bg.sk.concat(s.species==='Elf'?[s.elfSkill]:[]), pick=(list,n)=>{const r=p.sk.concat(list).filter((k,i,a)=>list.indexOf(k)>=0&&taken.indexOf(k)<0&&a.indexOf(k)===i).slice(0,n); taken.push(...r); return r;};
+    if(s.species==='Human'){ s.versFeat='Tough'; }
+    s.skills=pick(cls.skills||SKILLS.map(x=>x[0]),ccSkillN(s,3));
+    if(s.species==='Human') s.humanSkill=pick(SKILLS.map(x=>x[0]),1)[0];
+    s.expertise=s.skills.slice(0,ccExpN(p.cls,3));
+    const inv=ccInventory(s), prof=CC_W.filter(w=>ccWeaponProf(p.cls,s,w)), eigen=prof.filter(w=>inv.some(x=>ccWeaponRe(w).test(x)));
+    s.masteries=eigen.concat(prof.filter(w=>eigen.indexOf(w)<0)).slice(0,ccMasteryN(p.cls,3)).map(w=>w[0]);
+    if(cls.choice){ if(cls.choice.styles) s.style=p.cls==='Ranger'?'Archery':'Defense'; else s.choice=cls.choice.opts[0][0]; }
+    const safe=cls.subs.find(x=>!/DM-check|DM-goedkeuring|riskant/i.test(x[1])); s.sub=safe?safe[0]:'';
+    s.concept='Voorgemaakt personage: '+p.label.toLowerCase()+'.';
+    return s;
+  } finally { cc=old; }
+}
+function premadeRecord(setId,id,player){
+  const rs=premadeRuleset(setId);
+  if(rs==='dnd2024'){
+    const s=premadeState(setId,id,player); if(!s) return null;
+    const old=cc; cc=s; try{ return Object.assign(ccRecord(s,ccCalc(s)),{createdBy:'voorgemaakt'}); } finally { cc=old; }
+  }
+  const Rs=DNDRulesets.get(rs), i=Number(String(id).slice(1)), prof=(Rs.sheet.professions||[])[i]; if(prof===undefined) return null;
+  const c=DNDGenSheet.blank(Rs,player); c.name=PRE_NAMES[i]; c.profession=prof; c.stats=DNDGenSheet.rollStats(Rs,c); c.createdBy='voorgemaakt'; c.t=Date.now();
+  return c;
+}
+/* een vrije sleutel: "mira", en als die bestaat "mira_2", ... */
+function premadeKey(name,taken){ const base=String(name).toLowerCase().replace(/[^a-z0-9]+/g,'_'); let k=base, n=1; while(taken[k]) k=base+'_'+(++n); return k; }
 
 /* ---------- Character Creator: scherm ---------- */
 const ccIn=(f,l,v,t,ph)=>'<label><small>'+l+'</small><input type="'+(t||'text')+'" data-f="'+f+'" value="'+esc(v==null?'':v)+'"'+(ph?' placeholder="'+esc(ph)+'"':'')+'></label>';
