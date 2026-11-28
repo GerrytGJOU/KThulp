@@ -12,6 +12,12 @@
   /* [id, categorie, trefwoorden (regex-bron), bestand, uniek?] */
   var GROUPS = [
     /* --- unieke voorwerpen met een eigen naam --- */
+    { id: "ring-aldric",   cat: "clothing", re: "aldric ring|aldrics ring|ring van aldric", file: "ring-aldric.webp", unique: true },
+    { id: "miruvor-flask", cat: "drink",    re: "miruvor", file: "miruvor-flask.webp", unique: true },
+    { id: "ointment-lirien", cat: "container", re: "zalf van lirien|lirien.{0,3}(ointment|salve)|(ointment|salve) of lirien", file: "ointment-lirien.webp", unique: true },
+    { id: "arrows-dwarf",  cat: "weapon",   re: "dwarf.?punten|dwarf.?pointed arrows|armou?r.?piercing arrows", file: "arrows-dwarf.webp", unique: true },
+    { id: "rations-pimpernel", cat: "food", re: "proviand van pimpernel|pimpernel.{0,12}(provisions|rations|food)", file: "rations-pimpernel.webp", unique: true },
+    { id: "bow-hunting",   cat: "weapon",   re: "jagersboog|hunting bow", file: "bow-hunting.webp", unique: true },
     { id: "tent-cloth",    cat: "tool",     re: "tentdoek|waxed canvas|tent canvas|\btarp\b", file: "tent-cloth.webp", unique: true },
     { id: "saddlebags",    cat: "container",re: "zadeltas|saddle.?bags?", file: "saddlebags.webp", unique: true },
     { id: "rain-hood",     cat: "clothing", re: "regenkap|rain.?hood|oiled hood", file: "rain-hood.webp", unique: true },
@@ -47,7 +53,7 @@
     { id: "quiver-arrows", cat: "weapon",   re: "arrows?|pijlen|pijl\\b|bolts?|quiver|koker|ammunition|munitie", file: "quiver-arrows.webp" },
     { id: "crossbow",      cat: "weapon",   re: "crossbow|kruisboog", file: "crossbow.webp" },
     { id: "bow-long",      cat: "weapon",   re: "long.?bow|lange boog|langboog", file: "bow-long.webp" },
-    { id: "bow-short",     cat: "weapon",   re: "jagersboog|hunting bow|short.?bow|korte boog|\\bbow\\b|\\bboog\\b|\\bbogen\\b", file: "bow-short.webp" },
+    { id: "bow-short",     cat: "weapon",   re: "short.?bow|korte boog|\\bbow\\b|\\bboog\\b|\\bbogen\\b", file: "bow-short.webp" },
     { id: "sling",         cat: "weapon",   re: "\\bsling\\b|slinger|katapult", file: "sling.webp" },
     { id: "sword-long",    cat: "weapon",   re: "long.?sword|langzwaard|bastard sword|greatsword|great sword|tweehander|claymore", file: "sword-long.webp" },
     { id: "dagger",        cat: "weapon",   re: "dagger|dolk|adarion|knife|\\bmes\\b|stiletto|\\bdirk\\b", file: "dagger.webp" },
