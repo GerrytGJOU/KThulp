@@ -278,7 +278,10 @@ input[type=file]{max-width:220px;color:var(--mute);font-size:13px}
 .doc{background:radial-gradient(ellipse at 30% 20%,#efd9a4,#d9b878 75%,#c79f5c);color:#2b2012;border:2px solid #7a5a2a;border-radius:8px;padding:8px 14px;margin-bottom:8px}
 .doc summary,.doc summary b,.doc summary small,.doc .doctext,.doc .doctext b,.doc .doctext strong,.doc .doctext em{color:#2b2012}.doc summary{cursor:pointer}.doc summary b{font-size:17px}.doc summary small{display:block;opacity:.75;font-size:12px}.docmeta{display:block;margin-top:6px;font-style:italic;opacity:.85}
 .doc .doctext{margin-top:8px;line-height:1.55;white-space:normal}#zq{font:inherit;background:#100d0b;color:#f3e9d2;border:1px solid #4a3d30;border-radius:6px;padding:8px 10px}
-.docimg{display:block;max-width:100%;max-height:70vh;margin:10px auto 0;border-radius:6px;border:1px solid #7a5a2a}.docico{float:right;width:52px;height:52px;object-fit:contain;border-radius:6px;background:#fff;margin:0 0 6px 8px}
+.docimg{display:block;max-width:100%;max-height:70vh;margin:10px auto 0;border-radius:6px;border:1px solid #7a5a2a}.docico{width:44px;height:44px;object-fit:contain;border-radius:6px;background:#fff;flex:none}
+.docsec{margin-bottom:12px}.docsec>summary{cursor:pointer;color:var(--gold);font-size:19px;font-weight:bold;padding:6px 0;border-bottom:1px solid rgba(200,162,74,.35);margin-bottom:8px}.docsec>summary small{color:var(--mute);font-weight:normal;font-size:14px}
+.docitem{padding-top:6px;padding-bottom:6px}.docitem summary{cursor:pointer;display:flex;align-items:center;gap:10px;list-style:none}.docitem summary::-webkit-details-marker{display:none}
+.docitem summary span{flex:1;min-width:0}.docitem summary small{display:block;color:var(--mute);font-size:12px}.docitem summary::after{content:"▸";color:var(--gold)}.docitem[open] summary::after{content:"▾"}.docitem[open] summary{margin-bottom:6px}
 .zhit summary{cursor:pointer}.zhit mark{background:#c8a24a;color:#1b1408;border-radius:2px;padding:0 1px}.zhit .doctext{border-top:1px solid #4a3d30;margin-top:8px;padding-top:6px}
 .doccard{display:block;width:100%;text-align:left;font:inherit;cursor:pointer;background:rgba(120,92,40,.35);border:1px solid var(--gold);color:inherit}
 @media(max-width:600px){
@@ -1470,7 +1473,7 @@ function renderInit(){
 function threadClick(e){
   const b=e.target.closest('[data-act]'); if(!b) return;
   const a=b.dataset.act, k=b.dataset.k;
-  if(a==='doc'){ openDocs.add(k); diaryTab='stuk'; setTab('diary'); const d=[...document.querySelectorAll('details[data-doc]')].find(x=>x.dataset.doc===k); if(d) d.scrollIntoView({block:'start'}); }
+  if(a==='doc'){ openDocs.add(k); closedSecs.delete('stukken'); diaryTab='stuk'; setTab('diary'); const d=[...document.querySelectorAll('details[data-doc]')].find(x=>x.dataset.doc===k); if(d) d.scrollIntoView({block:'start'}); }
   else if(a==='older'){const th=$('#thread'), h0=th.scrollHeight, t0=th.scrollTop; threadShow+=20; renderGame(); th.scrollTop=t0+(th.scrollHeight-h0);}
   else if(a==='edit'){const m=msgs.find(x=>x._k===k); if(!m)return; editKey=k; editDraft=m.text||''; renderGame();}
   else if(a==='editcancel'){editKey=null; renderGame();}
@@ -1787,11 +1790,15 @@ function diaryQuestsHtml(S){
 const openDocs=new Set(); let searchQ='', searchData=null;
 const myName=()=>{const c=myChar(); return c&&c.name};
 function docIcon(x){ if(!window.DNDItems) return ''; try{const m=DNDItems.match((x.magic?'[magisch] ':'')+x.name); return '<img class="docico" src="'+m.src+'" alt="" loading="lazy" onerror="this.remove()">';}catch(e){return ''} }
+/* twee inklapbare rubrieken, en daarbinnen elk stuk en voorwerp apart; dichtgeklapte rubrieken worden onthouden */
+const closedSecs=new Set((function(){try{return JSON.parse(localStorage.getItem('dnd_stukken_dicht')||'[]')}catch(e){return []}})());
 function docsHtml(S){
   const docs=Archive.documents(S,myName()), its=Archive.items(S), none=t=>'<small style="color:var(--mute)">'+t+'</small>';
   const meta=d=>[d.from&&'Van: '+d.from,d.date,d.found&&'Gevonden: '+d.found].filter(Boolean).map(esc).join(' · ');
-  return '<h2>📜 Brieven en vondsten</h2>'+(docs.map(d=>'<details class="doc" data-doc="'+esc(d.key)+'"'+(openDocs.has(d.key)?' open':'')+'><summary><b>'+esc(d.title)+'</b><small>'+esc(Archive.KINDS[d.kind]||'📜 Stuk')+(d.round?' · ronde '+esc(d.round):'')+(d.for?' · alleen voor jou':'')+'</small></summary>'+(meta(d)?'<small class="docmeta">'+meta(d)+'</small>':'')+(Archive.image(d)?'<img class="docimg" src="'+Archive.image(d)+'" alt="'+esc(d.title)+'" loading="lazy" onerror="this.remove()">':'')+'<div class="doctext">'+md(String(d.text||''))+'</div></details>').join('')||none('Nog niets bewaard. Wat jullie vinden of ontvangen komt hier te staan.'))+
-    '<h2>💎 Bijzondere voorwerpen</h2>'+(its.map(x=>'<div class="card">'+docIcon(x)+'<b>'+(x.magic?'✨ ':'')+esc(x.name)+'</b> <small style="color:var(--mute)">bij '+esc(x.owner)+'</small>'+(x.origin?'<br><small>'+esc(x.origin)+'</small>':'')+(x.rules?'<br>'+esc(x.rules):'')+'</div>').join('')||none('Nog geen bijzondere voorwerpen.'));
+  const sec=(id,title,n,body)=>'<details class="docsec" data-sec="'+id+'"'+(closedSecs.has(id)?'':' open')+'><summary>'+title+' <small>('+n+')</small></summary>'+body+'</details>';
+  const docList=docs.map(d=>'<details class="doc" data-doc="'+esc(d.key)+'"'+(openDocs.has(d.key)?' open':'')+'><summary><b>'+esc(d.title)+'</b><small>'+esc(Archive.KINDS[d.kind]||'📜 Stuk')+(d.round?' · ronde '+esc(d.round):'')+(d.for?' · alleen voor jou':'')+'</small></summary>'+(meta(d)?'<small class="docmeta">'+meta(d)+'</small>':'')+(Archive.image(d)?'<img class="docimg" src="'+Archive.image(d)+'" alt="'+esc(d.title)+'" loading="lazy" onerror="this.remove()">':'')+'<div class="doctext">'+md(String(d.text||''))+'</div></details>').join('')||none('Nog niets bewaard. Wat jullie vinden of ontvangen komt hier te staan.');
+  const itemList=its.map(x=>{const k='it:'+x.owner+':'+x.name; return '<details class="card docitem" data-doc="'+esc(k)+'"'+(openDocs.has(k)?' open':'')+'><summary>'+docIcon(x)+'<span><b>'+(x.magic?'✨ ':'')+esc(x.name)+'</b><small>bij '+esc(x.owner)+'</small></span></summary>'+(x.origin?'<small>'+esc(x.origin)+'</small>':'')+'<div>'+(x.rules?esc(x.rules):(x.origin?'':none('Geen bijzonderheden bekend.')))+'</div></details>'}).join('')||none('Nog geen bijzondere voorwerpen.');
+  return sec('stukken','📜 Brieven en vondsten',docs.length,docList)+sec('voorwerpen','💎 Bijzondere voorwerpen',its.length,itemList);
 }
 function searchHtml(){
   return '<div class="row"><input type="search" id="zq" placeholder="Zoek in het verhaal, de stukken en het logboek" aria-label="Zoeken" value="'+esc(searchQ)+'" style="flex:1;min-width:0"></div><div id="zres"><small style="color:var(--mute)">Laden…</small></div>';
@@ -1850,7 +1857,8 @@ async function renderDiary(){
   box.querySelectorAll('[data-qs]').forEach(b=>b.onclick=()=>{diaryQSub=b.dataset.qs; try{localStorage.setItem('dnd_qsub',diaryQSub)}catch(e){} renderDiary()});
   box.querySelectorAll('details[data-q]').forEach(d=>d.ontoggle=()=>{d.open?diaryOpenQ.add(d.dataset.q):diaryOpenQ.delete(d.dataset.q)});
   if(dt==='weet') loadMemories(C);
-  if(dt==='stuk') box.querySelectorAll('details[data-doc]').forEach(d=>d.ontoggle=()=>{d.open?openDocs.add(d.dataset.doc):openDocs.delete(d.dataset.doc)});
+  if(dt==='stuk'){ box.querySelectorAll('details[data-doc]').forEach(d=>d.ontoggle=()=>{d.open?openDocs.add(d.dataset.doc):openDocs.delete(d.dataset.doc)});
+    box.querySelectorAll('details[data-sec]').forEach(d=>d.ontoggle=()=>{d.open?closedSecs.delete(d.dataset.sec):closedSecs.add(d.dataset.sec); try{localStorage.setItem('dnd_stukken_dicht',JSON.stringify([...closedSecs]))}catch(e){}}); }
   if(dt==='zoek'){ const i=$('#zq'); i.dataset.c=C; i.oninput=()=>{searchQ=i.value; showHits()}; loadSearch(C,true); }
   if(dt==='sum') db.ref(cp('summaries',C)).get().then(ss=>{
     const arr=[]; ss.forEach(c=>{arr.push(c.val())}); arr.reverse();
