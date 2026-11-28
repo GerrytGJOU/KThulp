@@ -1225,17 +1225,29 @@ function parseDM(txt,names){
   return o;
 }
 let resolving=false;
+/* Eén beurt, één verteller: wie de beurt oplost zet eerst zijn eigen teken (turn.claim) in een transactie en schrijft alleen weg als dat teken er nog staat.
+   Vrij is een beurt zonder teken, of een waarvan de wachttijd (LEASE_MS) verlopen is; bij opnieuw proberen ook na een fout (of, met Gemini, een Claude-beurt). */
+function canClaim(t,round,retry,force){
+  if(t.round!==round) return false;
+  if(t.status==='resolving') return !t.claim||Date.now()-(t.resolvingSince||0)>LEASE_MS;
+  return !!retry&&(t.status==='error'||(!!force&&t.status==='claude'));
+}
 async function resolve(retry,forceGemini){
   if(resolving) return; resolving=true;
   const C=cid; const big=bigNext; bigNext=false;
+  const claim=Date.now().toString(36)+Math.random().toString(36).slice(2,8); let startRound=null;
+  /* wijzig de beurt alleen als test(t) klopt; een lege lokale cache (null) laat Firebase opnieuw proberen met de serverwaarde */
+  const turnIf=(test,change)=>db.ref(cp('turn',C)).transaction(x=>{ if(x===null) return x; if(!test(x)) return; change(x); return x; });
   try{
+    const tt0=(await db.ref(cp('turn',C)).get()).val(); if(!tt0) return; startRound=tt0.round;
     if(!forceGemini){
-      const dm=(await db.ref('dnd/config/dmMode').get()).val(), tt0=(await db.ref(cp('turn',C)).get()).val()||{};
-      if(tt0.dmChoice==='claude'||(!tt0.dmChoice&&dm==='claude')){ await db.ref(cp('turn',C)).update({status:'claude',resolvingSince:null,lastError:null,busy:null}); return; }
+      const dm=(await db.ref('dnd/config/dmMode').get()).val();
+      if(tt0.dmChoice==='claude'||(!tt0.dmChoice&&dm==='claude')){ await turnIf(x=>canClaim(x,startRound,retry,false),x=>{x.status='claude';x.resolvingSince=null;x.lastError=null;x.busy=null;x.claim=null}); return; }
     }
-    if(retry) await db.ref(cp('turn',C)).update({status:'resolving',resolvingSince:Date.now(),lastError:null});
+    const got=await turnIf(x=>canClaim(x,startRound,retry,forceGemini),x=>{x.status='resolving';x.resolvingSince=Date.now();x.lastError=null;x.claim=claim});
     const t=(await db.ref(cp('turn',C)).get()).val();
-    const round=t.round;
+    if(!got.committed||!t||t.claim!==claim) return; /* een ander is al bezig of de beurt is al verwerkt */
+    const round=t.round, tUndo=Object.assign({},t); delete tUndo.claim;
     curDM=(t.dmChoice==='anthropic'||t.dmChoice==='gemini')?t.dmChoice:null;
     const [pS,sS,cS,mS,lS,smS,meS,dnS,woS,cfS]=await Promise.all(['pending','state','canon','messages','log','summaries','memories','dmnotes','world'].map(k=>{let r=db.ref(cp(k,C)); if(k==='messages'||k==='log') r=r.limitToLast(40); return r.get();}).concat([db.ref('dnd/config').get()]));
     cfg=cfS.val()||cfg;
@@ -1333,7 +1345,7 @@ ${compTxt?'# COMPANION-LEVEL (actieve companions zijn altijd van het level van d
     if(worldRejected) console.warn('wereldcontrole:',worldRejected);
     const sj=JSON.stringify(newState), rk=String(round+1).padStart(5,'0');
     up[cp('state',C)]=sj;
-    up[cp('stands/'+rk,C)]={json:sj,round:round+1,t:now,undo:{mapPrev:mapPrev,worldPrev:worldPrev,prevNotes:Object.keys(notes).length?notes:null,prevState:sS.val()||'{}',turn:t,pend:pendE.map(([k,p])=>({uid:k,...p})),msgs:msgKeys,logs:logKeys}};
+    up[cp('stands/'+rk,C)]={json:sj,round:round+1,t:now,undo:{mapPrev:mapPrev,worldPrev:worldPrev,prevNotes:Object.keys(notes).length?notes:null,prevState:sS.val()||'{}',turn:tUndo,pend:pendE.map(([k,p])=>({uid:k,...p})),msgs:msgKeys,logs:logKeys}};
     up[cp('usage/'+rk,C)]={prompt:usage.promptTokenCount||0,cached:usage.cachedContentTokenCount||0,out:usage.candidatesTokenCount||0,model:usedModel||'?'};
     up[cp('pending',C)]=null;
     up['dnd/campaignIndex/'+C+'/lastPlayed']=now;
@@ -1342,12 +1354,17 @@ ${compTxt?'# COMPANION-LEVEL (actieve companions zijn altijd van het level van d
     const mj=(out._wp&&out._wp.plan&&out._wp.plan.major)||[];
     const hand=out.nextTurn.handoff||(mj.length?{to:'claude',reason:'Na een groot moment: '+mj.slice(0,3).join('; '),auto:true}:null);
     up[cp('turn',C)]={round:round+1,status:'waiting',awaiting:aw,prompt:out.nextTurn.prompt,blind:out.nextTurn.blind,checks:out.nextTurn.checks||null,mode:out.nextTurn.awaiting.length>1?'all':'single',handoff:hand};
+    /* vlak voor het schrijven: is de beurt nog van ons? Zo ja, dan loopt de wachttijd opnieuw, zodat niemand tussendoor overneemt */
+    const mine=await turnIf(x=>x.round===round&&x.status==='resolving'&&x.claim===claim,x=>{x.resolvingSince=Date.now()});
+    const nu=(await db.ref(cp('turn',C)).get()).val();
+    if(!mine.committed||!nu||nu.claim!==claim){ console.warn('beurt intussen overgenomen; dit antwoord is niet opgeslagen'); return; }
     await db.ref().update(up);
     if(Object.keys(mapUp).length){ try{ await db.ref().update(mapUp) }catch(e){ console.warn('kaart niet opgeslagen (regels?)',e) } }
     if(cfg.summaryBy!=='claude') summarize(C,round+1,false).catch(e=>console.warn('samenvatting mislukt',e));
   }catch(e){
     console.error(e);
-    await db.ref(cp('turn',C)).update({status:'error',lastError:String(e.message||e),resolvingSince:null});
+    /* alleen de eigen (of nog niet geclaimde) beurt op fout zetten; nooit die van een ander */
+    await turnIf(x=>x.status==='resolving'&&(x.claim?x.claim===claim:startRound===null||x.round===startRound),x=>{x.status='error';x.lastError=String(e.message||e);x.resolvingSince=null;x.claim=null});
   }finally{ resolving=false; curDM=null; }
 }
 

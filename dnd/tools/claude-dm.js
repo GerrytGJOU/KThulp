@@ -339,7 +339,7 @@ function partyFilter(chars, party) { if (!party) return chars; const keys = Obje
 function cmdApply(cid, file, flags) {
   useSetting(cid);
   const turn = get("/dnd/" + cp(cid, "turn"));
-  if (turn) delete turn.busy; /* niet bewaren in het terugdraairecord */
+  if (turn) { delete turn.busy; delete turn.claim; } /* niet bewaren in het terugdraairecord */
   if (!turn) throw new Error("Verhaal niet gestart.");
   if (turn.status !== "claude" && !flags.force) throw new Error("Status is '" + turn.status + "', niet 'claude'. Gebruik --force om toch te schrijven.");
   const round = turn.round, now = Date.now();
@@ -411,6 +411,8 @@ function cmdApply(cid, file, flags) {
   const major = (wplan && wplan.major) || [];
   const hand = out.nextTurn.handoff || (major.length ? { to: "claude", reason: "Na een groot moment: " + major.slice(0, 3).join("; "), auto: true } : null);
   up[cp(cid, "turn")] = { handoff: hand, round: round + 1, status: "waiting", awaiting: aw, prompt: out.nextTurn.prompt, blind: out.nextTurn.blind, checks: out.nextTurn.checks || null, mode: out.nextTurn.awaiting.length > 1 ? "all" : "single" };
+  /* vlak voor het schrijven opnieuw kijken: heeft de app de beurt intussen overgenomen of is hij al verwerkt? */
+  { const nu = get("/dnd/" + cp(cid, "turn")); if (!nu || nu.round !== round || (!flags.force && nu.status !== "claude")) throw new Error("De beurt is intussen veranderd (ronde " + (nu && nu.round) + ", status " + (nu && nu.status) + "); niets is opgeslagen."); }
   update(up);
   console.log("Beurt geschreven: ronde " + (round + 1) + ", aan zet: " + out.nextTurn.awaiting.join(", ") + " (" + out.nextTurn.prompt + ")");
   if ((round + 1) % 10 === 0) console.log("Tip: maak nu een samenvatting (summary-opdracht); er zijn 10 tot 15 rondes sinds de vorige.");
