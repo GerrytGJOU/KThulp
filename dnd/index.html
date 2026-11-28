@@ -309,11 +309,13 @@ header{padding-top:5px;padding-bottom:4px}header h1{font-size:15px}
 nav button{padding:7px 2px;font-size:13px}
 footer{padding-top:2px;padding-bottom:2px;font-size:10px}
 }
+#netbar{background:#5a3a0c;color:#ffe9b0;border-bottom:1px solid var(--gold);padding:6px 12px;font-size:14px;text-align:center}#netbar:empty{display:none}
 </style>
 </head>
 <body>
 <button class="portal-back" id="topback" aria-label="Terug" style="display:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
 <header><h1>⚔ Verhalenvuur <small>TTRPG</small></h1><span><small id="who"></small></span></header>
+<div id="netbar" role="status" aria-live="polite"></div>
 <main id="main"><div class="center" id="boot">Laden…</div></main>
 <footer>Verhalenvuur TTRPG · &copy; Gerben de Jong · 2026</footer>
 
@@ -511,6 +513,7 @@ function showNoAccess(u,extra){
 let started=false;
 function startApp(){
   if(started) return; started=true;
+  db.ref('.info/connected').on('value',s=>setOnline(s.val()===true));
   DNDSettings.lockBuiltins(); /* ingebouwde settings zijn de scripts settings-*.js; eigen settings komen uit dnd/settings */
   db.ref('dnd/settings').on('value',s=>{ const v=s.val()||{}; DNDSettings.list().filter(x=>x.custom&&!v[x.id]).forEach(x=>DNDSettings.unregister(x.id));
     Object.keys(v).forEach(k=>{ try{ const o=JSON.parse(v[k].json); o.id=k; DNDSettings.registerCustom(o) }catch(e){ console.warn('setting '+k+' onleesbaar',e) } });
@@ -532,7 +535,7 @@ function latestId(){
   const ids=Object.keys(index); if(!ids.length) return null;
   return ids.sort((a,b)=>(index[b].lastPlayed||0)-(index[a].lastPlayed||0))[0];
 }
-function leaveCampaign(){campSet=null; standShown=''; undoRound=null; retold=''; setTimeout(ctxChanged,0); /* na de wissel van cid: titel, kop en footer volgen de setting van de campagne */
+function leaveCampaign(){campSet=null; composeRound=null; standShown=''; undoRound=null; retold=''; setTimeout(ctxChanged,0); /* na de wissel van cid: titel, kop en footer volgen de setting van de campagne */
   listeners.forEach(([r,e,f])=>r.off(e,f));listeners=[];
   cid=null;turn=null;canon={};mapData=null;mapSel=null;mapView={s:1,x:0,y:0,init:false,map:null};sceneKey='';editKey=null;threadShow=10;seenNarr=null;msgs=[];oocs=[];pending={};stateStr="{}";draft="";rollDraft="";
 }
@@ -835,6 +838,7 @@ function enterCampaign(id){
   <section class="tab" id="t-set"><div class="scroll" id="setbox"></div></section>
   <nav><button data-t="game">Spel</button><button data-t="diary">Dagboek</button><button data-t="sheet">Karakter</button><button data-t="map">Kaart</button><button data-t="more">Meer</button></nav>`;
   document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>setTab(b.dataset.t));
+  ['input','change','click'].forEach(ev=>$('#compose').addEventListener(ev,saveDraft));
   $('#oocsend').onclick=sendOoc;
   $('#thread').addEventListener('click',threadClick);
   $('#oocin').onkeydown=e=>{if(e.key==='Enter')sendOoc()};
@@ -962,7 +966,7 @@ function renderGame(){
   } else if(atBottom) th.scrollTop=th.scrollHeight;
 
   const sb=$('#statusbar'), cpz=$('#compose');
-  const roundChanged=!!(turn&&composeRound!==turn.round); if(roundChanged){draft='';rollDraft='';rollKey=null;rollNat='';rollO={};rollReset();BMUI.draw()}
+  const roundChanged=!!(turn&&composeRound!==turn.round); if(roundChanged){draft='';rollDraft='';rollKey=null;rollNat='';rollO={};rollReset();loadDraft();BMUI.draw()}
   const cEl=$('#compose'); const keepDraft=!roundChanged&&!!(cEl&&document.activeElement&&cEl!==document.activeElement&&cEl.contains(document.activeElement));
   if(!turn){
     sb.innerHTML='Nog geen campagne gestart.';
@@ -1040,16 +1044,49 @@ function renderGame(){
     }
   }
 }
+/* ---------- verbinding, concept en versturen ---------- */
+let offline=false, netTimer=null, sending=false;
+const SEND_WAIT=12000;
+function netNote(t){ const b=$('#netbar'); if(b) b.textContent=t||''; }
+/* Firebase meldt via .info/connected; pas na een paar tellen melden, zodat een korte hapering niet opvalt */
+function setOnline(on){ clearTimeout(netTimer); if(on){ offline=false; netNote(''); } else netTimer=setTimeout(()=>{ offline=true; netNote('⚠ Geen verbinding met de server. Wat je typt blijft op dit apparaat bewaard.'); },4000); }
+/* wat je typt en invult blijft per verhaal en ronde op dit apparaat staan, ook na herladen */
+const draftKey=()=>'dnd_concept_'+cid+'_'+(me&&me.uid);
+function saveDraft(){
+  if(!cid||!turn||!me) return;
+  try{
+    const d={round:turn.round,draft,rollDraft,rollKey,rollNat,rollNat2,rollAdv,rollExtras,rollFree,rollDmg,rollDmgX,rollTgt,rollCleave,rollHew,rollRage};
+    if(draft||rollNat||rollExtras.length||rollFree||rollDmg) localStorage.setItem(draftKey(),JSON.stringify(d)); else localStorage.removeItem(draftKey());
+  }catch(e){}
+}
+function loadDraft(){
+  try{
+    const d=JSON.parse(localStorage.getItem(draftKey())||'null'); if(!d||!turn||d.round!==turn.round) return;
+    draft=d.draft||''; rollDraft=d.rollDraft||''; rollKey=d.rollKey||null; rollNat=d.rollNat||''; rollNat2=d.rollNat2||''; rollAdv=d.rollAdv||''; rollExtras=Array.isArray(d.rollExtras)?d.rollExtras:[];
+    rollFree=d.rollFree||''; rollDmg=d.rollDmg||''; rollDmgX=d.rollDmgX||''; rollTgt=d.rollTgt||''; rollCleave=!!d.rollCleave; rollHew=!!d.rollHew; rollRage=!!d.rollRage;
+  }catch(e){}
+}
+const within=(p,ms)=>new Promise((ok,nok)=>{ const t=setTimeout(()=>nok(new Error('geen antwoord van de server')),ms); p.then(v=>{clearTimeout(t);ok(v)},e=>{clearTimeout(t);nok(e)}); });
+function lockSend(on){ ['#send','#pass'].forEach(x=>{ const b=$(x); if(b) b.disabled=on; }); }
 async function submit(pass){
+  if(sending) return; /* dubbele klik */
   const walk=pass?'':BMUI.tags(); if(walk===null) return;
   const text=pass?'(past / wacht af)':(draft.trim()||(walk?'Ik verplaats me.':''));
   if(!text){alert('Typ eerst een actie.');return}
   if(!pass&&$('#rsel')&&!rollDraft.trim()&&(rollKey||String(rollNat).trim())&&!confirm('Je worp is nog niet compleet ('+(rollKey?'je dobbelworp ontbreekt':'je hebt geen worp gekozen')+'), dus hij wordt NIET meegestuurd. Toch versturen zonder worp?')) return;
   const round=turn.round, full=text+(pass?'':walk+rollTags(rollAll()));
-  await db.ref(cp('pending/'+me.uid)).set({round,name:me.name,text:full,pass:!!pass,t:Date.now()});
+  saveDraft();
+  if(offline){ netNote('⚠ Geen verbinding: je actie is niet verstuurd. Hij blijft hier staan; probeer het opnieuw zodra de verbinding terug is.'); return; }
+  sending=true; lockSend(true); let ok;
+  try{
+    await within(db.ref(cp('pending/'+me.uid)).set({round,name:me.name,text:full,pass:!!pass,t:Date.now()}),SEND_WAIT);
+    await within(saveDmChoice(),SEND_WAIT);
+    ok=await within(removeAwaiting(me.name,round),SEND_WAIT);
+  }catch(e){ netNote('⚠ Versturen is niet gelukt ('+e.message+'). Je tekst blijft bewaard. Staat je actie niet bij "Ingediend", verstuur hem dan opnieuw.'); return; }
+  finally{ sending=false; lockSend(false); }
+  netNote('');
   draft="";rollDraft="";rollKey=null;rollNat="";rollO={};rollReset(); BMUI.sent(); { const ta=$('#act'); if(ta) ta.value=''; }
-  await saveDmChoice();
-  const ok=await removeAwaiting(me.name,round);
+  saveDraft();
   if(ok==='resolve') resolve(false);
   else if(ok==='late') alert('Te laat: de ronde is al afgehandeld. Ververs de pagina.');
   else{ $('#compose').innerHTML=''; renderGame(); }
