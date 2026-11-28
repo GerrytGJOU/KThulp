@@ -29,6 +29,7 @@ const { spawnSync } = require("child_process");
 const fs = require("fs"), os = require("os"), path = require("path"), crypto = require("crypto");
 const PROJECT = "kthulp-certamen";
 const World = require("../world.js");
+const Archive = require("../archive.js"); /* stukken: nieuwe markeren, lange tekst inkorten */
 const Tracker = require("../tracker.js"); /* hulpbronnen, concentratie, death saves */
 const BattleMap = require("../battlemap.js"); /* gevechtskaart: controle en tekstweergave */
 const MapData = require("../map-data.js"), MapLib = require("../map-lib.js");
@@ -291,7 +292,7 @@ function cmdContext(cid, flags) {
   const visN = vals(npcs).filter(n => !n.forPlayer && n.visual && n.name && hayV.includes(String(n.name).toLowerCase()));
   out.push("# UITERLIJK VAN NPC'S IN BEELD (veld visual; beschrijf uiterlijk altijd hiernaar, verzin geen kleur, leeftijd of kleding die ermee botst; bij twijfel niets noemen)\n" + (visN.map(n => "- " + n.name + ": " + String(n.visual).replace(/\n+/g, " ").slice(0, 320)).join("\n") || "(geen)"));
   out.push("# LOGBOEK (laatste 40)\n" + (sortedVals(logs).map(l => "- [" + (l.inGameDate || "") + "] " + l.fact).join("\n") || "(leeg)"));
-  out.push("# ACTUELE STAND\n" + JSON.stringify(state));
+  out.push("# ACTUELE STAND\n" + JSON.stringify(Archive.compact(state)));
   { const rp = Tracker.report(state); if (rp) out.push("# BIJHOUDEN DOOR DE SPELERS\n" + rp); }
   { const speeds = {}; vals(allChars).forEach(c => { if (c.name) speeds[c.name] = Number(c.speed) || 30; });
     if (BattleMap.active(state)) { const na = BattleMap.advance(state, pend, {}, deepMerge).state, mv = pend.flatMap(p => BattleMap.parseMoves(p.text));
@@ -360,6 +361,7 @@ function cmdApply(cid, file, flags) {
   pend.forEach((p, i) => { const k = pushId(); msgKeys.push(k); up[cp(cid, "messages/" + k)] = { type: p.pass ? "pass" : "action", author: p.name, text: p.text, round, t: now + i }; });
   const nm = { type: "narration", author: "dm", dm: "claude", text: out.narration, round: round + 1, t: now + pend.length + 1 };
   if (out.speakers.length) nm.speakers = out.speakers;
+  if (newDocs.length) nm.docs = newDocs;
   if (out.rolls.length) nm.rolls = out.rolls;
   const nk = pushId(); msgKeys.push(nk);
   out.logEntries.forEach(l => { if (l && l.fact) { const k = pushId(); logKeys.push(k); up[cp(cid, "log/" + k)] = { fact: String(l.fact), inGameDate: String(l.inGameDate || ""), round: round + 1, t: now }; } });
@@ -377,6 +379,7 @@ function cmdApply(cid, file, flags) {
   }
   const adv = BattleMap.advance(state, pend, out.statePatch, deepMerge), newState = adv.state;
   Tracker.settle(newState);
+  const newDocs = Archive.stamp(state, newState, round + 1);
   if (adv.errors.length && !flags.force) throw new Error("gevechtskaart ongeldig:\n- " + adv.errors.join("\n- ") + "\nCorrigeer statePatch.battle en probeer opnieuw (niets is opgeslagen).");
   adv.warnings.forEach(w => console.log("let op (kaart):", w));
   if (BattleMap.order(newState).length && !newState.battle) console.log("let op: gevecht zonder gevechtskaart (statePatch.battle ontbreekt).");
