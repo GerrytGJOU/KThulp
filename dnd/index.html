@@ -846,6 +846,7 @@ async function saveNewNpc(){
 /* ============================ CAMPAGNE ============================ */
 function enterCampaign(id){
   leaveCampaign(); cid=id; screen='camp'; tab='game'; updateBack();
+  sheetKey=''; sheetEdit=false; sheetRoll=''; /* elk verhaal begint op het blad van je eigen personage */
   main.innerHTML=`
   <section class="tab" id="t-game"><div id="gamewrap"><div id="gamemain"><div id="scenebar"></div><div id="partybar"></div><div id="initbar"></div><div id="bmtabs"></div><div id="battlecol"></div><div class="scroll" id="thread"></div><div id="statusbar" class="status"></div><div id="compose" class="compose"></div></div><aside id="side"><div id="sidemain"></div><div id="partyside"></div></aside></div></section>
   <section class="tab" id="t-ooc"><div class="scroll" id="oocthread"></div><div class="compose"><div class="row"><input type="text" id="oocin" placeholder="Praat met je medespelers (de DM leest dit niet)" style="flex:1"><button class="b" id="oocsend">Stuur</button></div></div></section>
