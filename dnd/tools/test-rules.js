@@ -2,8 +2,10 @@
 /* Test van de Realtime Database-regels voor dnd/ zonder emulator (die vraagt Java): een kleine simulator van de regeltaal
    (data, newData, root, auth, $-variabelen, .write-cascade, .validate in de geschreven deelboom) draait echte schrijfacties
    (de uitvoer van world.js commitPaths, ook de herstelgegevens van Terug) en bewust foute schrijfacties tegen de regels.
-   Gebruik: node dnd/tools/test-rules.js [--rules=certamen/database.rules.proposed.json] [--dump=dnd-dump.json]
-   Zonder --dump wordt /dnd (leesbaar voor jou) via de Firebase CLI opgehaald. Geen geheimen in dit bestand. */
+   Gebruik: node dnd/tools/test-rules.js [--rules=certamen/database.rules.proposed.json] [--dump=dnd-dump.json | --live]
+   Standaard draait de test zonder netwerk op de verzonnen gegevens in tools/fixtures/dnd-testdump.json.
+   Met --live wordt /dnd via de Firebase CLI opgehaald (alleen lezen); beurttests kunnen dan falen op een verhaal dat al ver gevorderd is.
+   Geen geheimen in dit bestand. */
 "use strict";
 const fs = require("fs"), path = require("path"), { spawnSync } = require("child_process");
 const World = require("../world.js");
@@ -78,7 +80,7 @@ function check(oldTree, update, auth) {
 
 /* ---------- gegevens ---------- */
 function loadDump() {
-  if (typeof flags.dump === "string") return JSON.parse(fs.readFileSync(flags.dump, "utf8"));
+  if (typeof flags.dump === "string" || !flags.live) return JSON.parse(fs.readFileSync(typeof flags.dump === "string" ? flags.dump : path.join(__dirname, "fixtures", "dnd-testdump.json"), "utf8"));
   const r = spawnSync("firebase database:get /dnd --project kthulp-certamen", { shell: true, encoding: "utf8", maxBuffer: 1 << 28, env: { ...process.env, MSYS_NO_PATHCONV: "1" } });
   if (r.status !== 0) throw new Error("ophalen mislukt: " + r.stderr.slice(0, 200)); return JSON.parse(r.stdout);
 }

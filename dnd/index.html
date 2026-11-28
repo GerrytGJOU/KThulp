@@ -315,6 +315,7 @@ button.b.sm,label.b.sm,.compose .b,#trk button.b,.dtabs button,.ccstep{min-heigh
 #bmsvg:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
 /* de ronde terugknop mag niet over de locatieregel vallen */
 @media(max-width:999px){header{min-height:46px;box-sizing:border-box}}
+.edited{display:block;margin-top:6px;font-size:12px;opacity:.75}.newrec{margin:4px 0;color:var(--gold);font-size:13px}
 </style>
 </head>
 <body>
@@ -387,6 +388,7 @@ let diaryTab=(function(){try{return localStorage.getItem('dnd_diarytab')||'sum'}
 let cfg={}, npcs={}, locs={}, chars={}, index={}; let sceneKey='', editKey=null, editDraft='', lastSide='';              // globaal
 let wQuests={}, wCal=null, wBack={}, wNpcs={}, wLocs={}, mapData=null, mapSel=null, mapView={s:1,x:0,y:0,init:false,map:null};
 let turn=null, canon={}, msgs=[], oocs=[], pending={}, stateStr="{}"; // per campagne
+let libCid=null, libWant; /* Portretten & locaties: van welk verhaal (null = de gedeelde bibliotheek) */
 let ptData=null, luOpen=false, standShown=''; /* ruwe Stand: pas na bevestiging, per bezoek aan het verhaal */
 let undoRound=null; /* ronde van de beurt die nog terug kan (null = geen) */
 let retelling=false, retold=''; /* "Anders vertellen": bezig, en het bericht waarvoor een nieuwe tekst klaarstaat */
@@ -395,8 +397,8 @@ let listeners=[];
 const LEASE_MS=3*60*1000;
 /* actieve setting: die van de campagne (index[cid].settingId) of de standaard (Midden-aarde); bestaande campagnes hebben geen settingId en blijven dus ongewijzigd */
 /* NPC- en locatietabellen: oude campagnes delen de globale tabellen (dnd/npcs, dnd/locations); een campagne met ownTables:true in campaignIndex heeft eigen tabellen onder dnd/campaigns/{cid}/. Buiten een campagne (menu) geldt het globale pad. */
-function ownT(C){const c=C||cid; return !!(c&&index&&index[c]&&index[c].ownTables)}
-function tblPath(kind,C){return ownT(C)?cp(kind,C||cid):'dnd/'+kind}
+function ownT(C){const c=C||cid||libCid; return !!(c&&index&&index[c]&&index[c].ownTables)}
+function tblPath(kind,C){return ownT(C)?cp(kind,C||cid||libCid):'dnd/'+kind}
 let tblBound={npcs:null,locations:null};
 function rebindTables(){
   [['npcs',v=>{npcs=v}],['locations',v=>{locs=v}]].forEach(([kind,set])=>{
@@ -413,7 +415,7 @@ function uiName(){return cid?curSetting().ui.name:APPNAME}
 function applyUi(){const n=uiName(); titleBase=n; if(!pingTimer) document.title=n; const mb=document.querySelector('nav button[data-t="map"]'); if(mb) mb.style.display=mapOn()?'':'none'; const h=document.querySelector("header h1"); if(h) h.innerHTML=cid?"⚔ "+esc(n):"⚔ Verhalenvuur <small>TTRPG</small>"; const f=document.querySelector("footer"); if(f) f.innerHTML=APPNAME+" · &copy; Gerben de Jong · 2026"}
 function mapOn(){return !!MapL()}
 let campSet=null; /* snapshot van de setting van de open campagne (campaigns/{cid}/setting), bij het aanmaken bewaard zodat latere aanpassingen haar niet raken */
-function curSetting(){ if(cid&&campSet) return DNDSettings.resolve(campSet); return DNDSettings.get((index&&cid&&index[cid]&&index[cid].settingId)||DNDSettings.DEFAULT_ID)}
+function curSetting(){ if(cid&&campSet) return DNDSettings.resolve(campSet); return DNDSettings.get((index&&(cid||libCid)&&index[cid||libCid]&&index[cid||libCid].settingId)||DNDSettings.DEFAULT_ID)}
 const cp=(p,C)=>'dnd/campaigns/'+(C||cid)+'/'+p;
 
 /* ---------- helpers ---------- */
@@ -541,7 +543,7 @@ function latestId(){
   const ids=Object.keys(index); if(!ids.length) return null;
   return ids.sort((a,b)=>(index[b].lastPlayed||0)-(index[a].lastPlayed||0))[0];
 }
-function leaveCampaign(){campSet=null; composeRound=null; standShown=''; undoRound=null; retold=''; setTimeout(ctxChanged,0); /* na de wissel van cid: titel, kop en footer volgen de setting van de campagne */
+function leaveCampaign(){campSet=null; libCid=null; composeRound=null; standShown=''; undoRound=null; retold=''; setTimeout(ctxChanged,0); /* na de wissel van cid: titel, kop en footer volgen de setting van de campagne */
   listeners.forEach(([r,e,f])=>r.off(e,f));listeners=[];
   cid=null;turn=null;canon={};mapData=null;mapSel=null;mapView={s:1,x:0,y:0,init:false,map:null};sceneKey='';editKey=null;threadShow=10;seenNarr=null;msgs=[];oocs=[];pending={};stateStr="{}";draft="";rollDraft="";
 }
@@ -640,6 +642,7 @@ function renderSettingsMenu(){
 
 function menuNpcs(){
   main.innerHTML=`<div class="scroll">${backBar("Portretten &amp; locaties")}
+  <label for="libsel"><small>Voor welk verhaal?</small></label><select id="libsel" style="margin-bottom:8px"></select>
   <div class="row" style="margin-bottom:8px"><button class="b" id="copyall">Kopieer alle ontbrekende prompts</button></div>
   <details class="card"><summary>＋ Nieuwe NPC / speler toevoegen</summary>
     <input type="text" id="nname" placeholder="Naam (exact zoals in het verhaal)"><br><br>
@@ -651,6 +654,12 @@ function menuNpcs(){
   <h2 id="npctitle">NPC's &amp; spelers</h2><div id="npcbox"></div>
   <h2 id="loctitle">Locaties</h2><div id="locbox"></div></div>`;
   $('#back').onclick=()=>showMenu('home');
+  /* standaard het gevraagde of laatst gespeelde verhaal; verhalen zonder eigen tabellen delen één bibliotheek */
+  { const own=Object.keys(index||{}).filter(i=>index[i].ownTables).sort((a,b)=>(index[b].lastPlayed||0)-(index[a].lastPlayed||0)), want=libWant!==undefined?libWant:latestId(); libWant=undefined;
+    libCid=own.indexOf(want)>=0?want:null;
+    $('#libsel').innerHTML=own.map(i=>'<option value="'+esc(i)+'">'+esc(index[i].title)+'</option>').join('')+'<option value="">Gedeelde bibliotheek'+(own.length<Object.keys(index||{}).length?' ('+esc(Object.keys(index).filter(i=>!index[i].ownTables).map(i=>index[i].title).join(', '))+')':'')+'</option>';
+    $('#libsel').value=libCid||''; $('#libsel').onchange=e=>{ libCid=e.target.value||null; window._nimg=null; ctxChanged(); renderNpcs(); };
+    ctxChanged(); }
   $('#nfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{window._nimg=await resizeImage(f);$('#nfileinfo').textContent='✓ '+f.name}catch(err){alert(err.message)}};
   $('#nsave').onclick=saveNewNpc;
   $('#copyall').onclick=e=>{
@@ -670,6 +679,7 @@ function menuNpcs(){
       const b=e.target.closest('button[data-a]'); if(!b) return;
       const loc=b.dataset.kind==='loc', k=b.dataset.k, n=(loc?locs:npcs)[k], base=tblPath(loc?'locations':'npcs')+'/'; if(!n) return;
       if(b.dataset.a==='copy') copyText(loc?makeLocPrompt(n):makePrompt(n),b);
+      if(b.dataset.a==='seen'||b.dataset.a==='edit') if(isNewRec(n)) db.ref(base+k+'/seen').set(true);
       if(b.dataset.a==='edit'){
         const v=prompt('Uiterlijk (Engels, concreet) voor '+n.name+':',n.visual||''); if(v!==null) db.ref(base+k+'/visual').set(v);
         if(loc){const d=prompt('Korte Nederlandse beschrijving:',n.desc||''); if(d!==null) db.ref(base+k+'/desc').set(d);}
@@ -792,7 +802,7 @@ function libCard(kind,n){
   const loc=kind==='loc', k=n.k, z=loc?'loc:'+k:k;
   return '<div class="card npc">'+
     (n.img?'<img class="th" src="'+n.img+'" data-zoom="'+z+'" alt="">':'<div class="th">geen plaatje</div>')+
-    '<div class="info"><h3 style="margin-bottom:2px">'+esc(n.name)+(n.forPlayer?' <small>· speler '+esc(n.forPlayer)+'</small>':'')+'</h3>'+
+    '<div class="info"><h3 style="margin-bottom:2px">'+esc(n.name)+(n.forPlayer?' <small>· speler '+esc(n.forPlayer)+'</small>':'')+'</h3>'+(isNewRec(n)?'<div class="newrec">🆕 Nieuw van de DM (ronde '+esc(n.round)+'): kijk het na <button class="b alt sm" data-a="seen" data-kind="'+kind+'" data-k="'+k+'">Gezien</button></div>':'')+
     '<small>'+esc(((loc&&n.desc)?n.desc+' — ':'')+(n.visual||'(geen uiterlijk)').slice(0,150))+'</small>'+
     '<details><summary>Prompt voor ChatGPT</summary><textarea readonly rows="7" onclick="this.select()">'+esc(loc?makeLocPrompt(n):makePrompt(n))+'</textarea></details>'+
     '<div class="row"><button class="b sm" data-a="copy" data-kind="'+kind+'" data-k="'+k+'">Kopieer prompt</button>'+
@@ -801,9 +811,11 @@ function libCard(kind,n){
     (n.img?'<button class="b alt sm" data-a="delimg" data-kind="'+kind+'" data-k="'+k+'">Plaatje wis</button>':'')+
     '<button class="b red sm" data-a="del" data-kind="'+kind+'" data-k="'+k+'">Wis</button></div></div></div>';
 }
+/* door de DM toegevoegd en nog niet nagekeken */
+function isNewRec(n){ return !!(n&&n.from&&n.round&&!n.seen); }
 const doneOpen={npc:false,loc:false};
 function libGroups(kind,list){
-  const incomplete=n=>!n.img||!n.visual||(kind==='loc'&&!n.desc);
+  const incomplete=n=>isNewRec(n)||!n.img||!n.visual||(kind==='loc'&&!n.desc);
   const todo=list.filter(incomplete), done=list.filter(n=>!incomplete(n));
   return (todo.map(n=>libCard(kind,n)).join('')||'<small style="color:var(--mute)">Alles compleet ✓</small>')+
     (done.length?'<details class="card" data-done="'+kind+'"'+(doneOpen[kind]?' open':'')+'><summary>✔ Compleet ('+done.length+') — opgeborgen</summary>'+done.map(n=>libCard(kind,n)).join('')+'</details>':'');
@@ -886,7 +898,8 @@ function renderTable(){
 function renderMore(){
   if(screen!=='camp') return;
   const ptOn=ptData&&ptData.open&&window.PartyTable, ptDot=ptOn&&me&&PartyTable.needsMe(ptData,me.name,playerNames())?' ●':'';
-  $('#morebox').innerHTML=(ptOn?'<button class="b alt more-btn" data-goto="table">🧵 Tafel der Draden'+ptDot+'</button>':'')+'<button class="b alt more-btn" data-goto="stand">📜 Stand en versies</button><button class="b alt more-btn" data-goto="canon">📚 Canon (documenten)</button><button class="b alt more-btn" data-goto="set">⚙ Instellingen en verbruik</button>';
+  $('#morebox').innerHTML=(ptOn?'<button class="b alt more-btn" data-goto="table">🧵 Tafel der Draden'+ptDot+'</button>':'')+'<button class="b alt more-btn" data-goto="stand">📜 Stand en versies</button><button class="b alt more-btn" data-goto="canon">📚 Canon (documenten)</button><button class="b alt more-btn" id="tolib">🖼 Portretten &amp; locaties van dit verhaal</button><button class="b alt more-btn" data-goto="set">⚙ Instellingen en verbruik</button>';
+  $('#tolib').onclick=()=>{ libWant=cid; showMenu('npcs'); };
 }
 
 /* ---------- spel ---------- */
@@ -957,7 +970,8 @@ function renderGame(){
       if(editKey===m._k) inner=(retold===m._k?'<small>Nieuwe versie van de DM. Kijk hem na en kies Opslaan, of Annuleer om de oude tekst te houden. Worpen en Stand veranderen niet.</small>':'')+'<textarea id="editta" style="min-height:160px;color:#2b2012;background:#fff8e6">'+esc(editDraft)+'</textarea><div class="acts"><button data-act="editsave" data-k="'+m._k+'">Opslaan</button><button data-act="editcancel">Annuleer</button></div>';
       else acts='<div class="acts"><button data-act="edit" data-k="'+m._k+'">✎ Bewerk</button>'+(m._k===lastNarr&&canAct&&retellProvider()?'<button data-act="retell" data-k="'+m._k+'"'+(retelling?' disabled':'')+'>'+(retelling?'✍ Bezig…':'✍ Anders vertellen')+'</button>':'')+(m._k===lastNarr&&canAct&&undoRound!==null&&undoRound===m.round?'<button data-act="regen">↻ Beurt opnieuw</button>'+(bigModelName()?'<button data-act="regenbig">↻ Sterker model</button>':'')+'<button data-act="undo">↶ Terug</button>':'')+'</div>';
     }
-    let out='<div class="msg '+cls+'">'+(who?'<div class="who">'+who+'</div>':'')+inner+acts+'</div>';
+    const bew=m.edited&&editKey!==m._k?'<small class="edited">✎ aangepast door '+esc(m.edited.by||'?')+' (ronde '+esc(m.edited.round)+')</small>':'';
+    let out='<div class="msg '+cls+'">'+(who?'<div class="who">'+who+'</div>':'')+inner+bew+acts+'</div>';
     (m.docs||[]).forEach(k=>{const d=Archive.documents(getState(),myName()).find(x=>x.key===k); if(d) out+='<button type="button" class="msg doccard" data-act="doc" data-k="'+esc(k)+'">📜 <b>Nieuw stuk: '+esc(d.title)+'</b><br><small>Tik om te lezen; je vindt het terug in Dagboek, Stukken.</small></button>'});
     if(m.newLoc&&locs[m.newLoc]){const l=locs[m.newLoc]; out+='<div class="msg loc">'+(l.img?'<img src="'+l.img+'" data-zoom="loc:'+m.newLoc+'" alt="">':'')+'<div><b>📍 Nieuw gebied: '+esc(l.name)+'</b><br><small>'+esc(l.desc||'')+'</small></div></div>';}
     return out;
@@ -1386,9 +1400,9 @@ ${compTxt?'# COMPANION-LEVEL (actieve companions zijn altijd van het level van d
     { const ch=Tracker.changes(state,newState); if(ch.length) nm.changes=ch; }
     msgKeys.push(nk); up[cp('messages/'+nk,C)]=nm;
     out.logEntries.forEach(l=>{if(l&&l.fact){const k=db.ref(cp('log',C)).push().key;logKeys.push(k);up[cp('log/'+k,C)]={fact:String(l.fact),inGameDate:String(l.inGameDate||''),round:round+1,t:now}}});
-    out.newNpcs.forEach(n=>{const k=slug(n.name); if(!npcs[k]){ created.push('npcs/'+k); up[tblPath('npcs',C)+'/'+k]={name:n.name.trim(),visual:String(n.visual||'').slice(0,1500),t:now,from:C}}});
-    if(out.location){const lk=slug(out.location.name); sceneUndo={from:scenePrev,to:lk}; if(!locs[lk]){created.push('locations/'+lk); up[tblPath('locations',C)+'/'+lk]={name:out.location.name,desc:out.location.description,visual:out.location.visual,t:now,from:C}; nm.newLoc=lk;} else nm.loc=lk; up[cp('scene',C)]=lk;}
-    out.extraLocations.forEach(x=>{const xk=slug(x.name); if(xk&&!locs[xk]&&!up[tblPath('locations',C)+'/'+xk]){ created.push('locations/'+xk); up[tblPath('locations',C)+'/'+xk]={name:x.name,desc:x.description,visual:x.visual,t:now,from:C}}});
+    out.newNpcs.forEach(n=>{const k=slug(n.name); if(!npcs[k]){ created.push('npcs/'+k); up[tblPath('npcs',C)+'/'+k]={name:n.name.trim(),visual:String(n.visual||'').slice(0,1500),t:now,from:C,round:round+1}}});
+    if(out.location){const lk=slug(out.location.name); sceneUndo={from:scenePrev,to:lk}; if(!locs[lk]){created.push('locations/'+lk); up[tblPath('locations',C)+'/'+lk]={name:out.location.name,desc:out.location.description,visual:out.location.visual,t:now,from:C,round:round+1}; nm.newLoc=lk;} else nm.loc=lk; up[cp('scene',C)]=lk;}
+    out.extraLocations.forEach(x=>{const xk=slug(x.name); if(xk&&!locs[xk]&&!up[tblPath('locations',C)+'/'+xk]){ created.push('locations/'+xk); up[tblPath('locations',C)+'/'+xk]={name:x.name,desc:x.description,visual:x.visual,t:now,from:C,round:round+1}}});
     let mapPrev=[]; const mapUp={};
     if(mapOn()){
       try{
@@ -1565,7 +1579,7 @@ function threadClick(e){
   else if(a==='retell') retell(k);
   else if(a==='edit'){const m=msgs.find(x=>x._k===k); if(!m)return; retold=''; editKey=k; editDraft=m.text||''; renderGame();}
   else if(a==='editcancel'){editKey=null; retold=''; renderGame();}
-  else if(a==='editsave'){const C=cid; db.ref(cp('messages/'+editKey+'/text',C)).set(editDraft); editKey=null; retold=''; renderGame();}
+  else if(a==='editsave'){const C=cid; const k0=editKey, m0=msgs.find(x=>x._k===k0); if(!m0||m0.text!==editDraft){ db.ref(cp('messages/'+k0+'/text',C)).set(editDraft); db.ref(cp('messages/'+k0+'/edited',C)).set({by:me.name,round:turn?turn.round:0,t:Date.now()}); } editKey=null; retold=''; renderGame();}
   else if(a==='regen') undoLast('regen');
   else if(a==='regenbig') undoLast('regen',true);
   else if(a==='undo') undoLast('back');
@@ -3121,7 +3135,8 @@ async function renderStand(){
   else $('#stedit').value=pretty;
   if(open) $('#stsave').onclick=async()=>{
     try{const nu=JSON.parse((await db.ref(cp('state',C)).get()).val()||'{}'), o=Archive.restoreHidden(JSON.parse($('#stedit').value),nu,myName());await db.ref(cp('state',C)).set(JSON.stringify(o));
-      await db.ref(cp('messages',C)).push(sysMsg(me.name+' heeft de Stand handmatig aangepast.'));alert('Opgeslagen.')}catch(e){alert('Ongeldige JSON: '+e.message)}
+      const waar=Undo.merge(nu,nu,o).kept;
+      await db.ref(cp('messages',C)).push(sysMsg(me.name+' heeft de Stand handmatig aangepast (ronde '+(turn?turn.round:'?')+')'+(waar.length?': '+waar.slice(0,6).join(', ')+(waar.length>6?' en meer':''):'')+'.'));alert('Opgeslagen.')}catch(e){alert('Ongeldige JSON: '+e.message)}
   };
   const vs=await db.ref(cp('stands',C)).orderByKey().limitToLast(15).get();
   const arr=[];vs.forEach(c=>{arr.push({k:c.key,...c.val()})});arr.reverse();
@@ -3130,7 +3145,7 @@ async function renderStand(){
   $('#vers').querySelectorAll('button').forEach(b=>b.onclick=async()=>{
     const v=arr.find(x=>x.k===b.dataset.k); if(!confirm('Stand terugzetten naar na ronde '+v.round+'?'))return;
     await db.ref(cp('state',C)).set(v.json);
-    await db.ref(cp('messages',C)).push(sysMsg(me.name+' zette de Stand terug naar na ronde '+v.round+'.'));
+    await db.ref(cp('messages',C)).push(sysMsg(me.name+' zette in ronde '+(turn?turn.round:'?')+' de Stand terug naar na ronde '+v.round+'.'));
   });
 }
 

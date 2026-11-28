@@ -1,0 +1,530 @@
+{
+ "campaigns": {
+  "c1": {
+   "world": {
+    "calendar": {
+     "y": 3018,
+     "m": 10,
+     "d": 24
+    },
+    "lastRound": 0,
+    "locations": {
+     "LOC-RIV": {
+      "id": "LOC-RIV",
+      "name": "Testhal",
+      "region": "REG-RIVENDELL"
+     },
+     "LOC-E01": {
+      "id": "LOC-E01",
+      "name": "Testhuis",
+      "region": "REG-ERIADOR"
+     }
+    },
+    "npcs": {
+     "NPC-E01": {
+      "id": "NPC-E01",
+      "name": "Testpersoon Een",
+      "status": "named",
+      "canon": "V",
+      "location": "LOC-E01",
+      "locationSince": {
+       "y": 3018,
+       "m": 10,
+       "d": 20
+      }
+     },
+     "NPC-E02": {
+      "id": "NPC-E02",
+      "name": "Testpersoon Twee",
+      "status": "named",
+      "canon": "V",
+      "location": "REG-ERIADOR",
+      "locationSince": {
+       "y": 3018,
+       "m": 10,
+       "d": 20
+      }
+     },
+     "CMP-R01": {
+      "id": "CMP-R01",
+      "name": "Testgezel A",
+      "status": "companion_candidate",
+      "canon": "V",
+      "location": "LOC-RIV",
+      "locationSince": {
+       "y": 3018,
+       "m": 10,
+       "d": 20
+      },
+      "introduced": true
+     },
+     "CMP-R03": {
+      "id": "CMP-R03",
+      "name": "Testgezel B",
+      "status": "companion_candidate",
+      "canon": "V",
+      "location": "LOC-RIV",
+      "locationSince": {
+       "y": 3018,
+       "m": 10,
+       "d": 20
+      },
+      "introduced": true
+     }
+    },
+    "quests": {
+     "MAIN-A1": {
+      "id": "MAIN-A1",
+      "title": "Hoofdopdracht",
+      "kind": "main",
+      "status": "active",
+      "region": "REG-RIVENDELL",
+      "open": true,
+      "canon": "V",
+      "history": []
+     },
+     "SQ-05": {
+      "id": "SQ-05",
+      "title": "Zijopdracht vijf",
+      "kind": "side",
+      "status": "dormant",
+      "region": "REG-ERIADOR",
+      "open": true,
+      "canon": "V",
+      "history": []
+     },
+     "SQ-06": {
+      "id": "SQ-06",
+      "title": "Zijopdracht zes",
+      "kind": "side",
+      "status": "dormant",
+      "region": "REG-ERIADOR",
+      "open": true,
+      "canon": "V",
+      "history": []
+     }
+    },
+    "clocks": {
+     "CLK-A": {
+      "id": "CLK-A",
+      "value": 0,
+      "max": 6,
+      "label": "Klok A"
+     },
+     "CLK-B": {
+      "id": "CLK-B",
+      "value": 0,
+      "max": 6,
+      "label": "Klok B"
+     }
+    },
+    "factions": {
+     "FAC-SILENT-NET": {
+      "id": "FAC-SILENT-NET",
+      "name": "Testfactie"
+     }
+    },
+    "companions": {
+     "CMP-R01": {
+      "id": "CMP-R01",
+      "stage": "candidate",
+      "hp": {
+       "cur": 24,
+       "max": 24
+      },
+      "resources": {
+       "Hulp": {
+        "cur": 3,
+        "max": 3,
+        "rest": "long"
+       }
+      },
+      "conditions": [],
+      "evidence": []
+     },
+     "CMP-R03": {
+      "id": "CMP-R03",
+      "stage": "candidate",
+      "hp": {
+       "cur": 33,
+       "max": 33
+      },
+      "resources": {
+       "Kracht": {
+        "cur": 1,
+        "max": 1,
+        "rest": "short"
+       }
+      },
+      "conditions": [],
+      "evidence": []
+     }
+    },
+    "agendas": {
+     "AG-NET-1": {
+      "id": "AG-NET-1",
+      "owner": "FAC-SILENT-NET",
+      "title": "Testagenda",
+      "status": "active",
+      "canon": "V",
+      "stepIdx": 0,
+      "nextAt": {
+       "y": 3018,
+       "m": 11,
+       "d": 3
+      },
+      "history": [],
+      "ifUnopposed": "Er gebeurt iets",
+      "thwartedBy": [
+       "SQ-06"
+      ],
+      "steps": [
+       {
+        "text": "Stap een",
+        "afterDays": 10,
+        "clock": [
+         {
+          "id": "CLK-A",
+          "delta": 1
+         }
+        ]
+       },
+       {
+        "text": "Stap twee",
+        "afterDays": 14,
+        "clock": [
+         {
+          "id": "CLK-A",
+          "delta": 1
+         }
+        ],
+        "quest": {
+         "id": "SQ-05",
+         "to": "available"
+        }
+       },
+       {
+        "text": "Stap drie",
+        "afterDays": 21,
+        "clock": [
+         {
+          "id": "CLK-A",
+          "delta": 2
+         }
+        ]
+       }
+      ]
+     },
+     "AG-ORE-1": {
+      "id": "AG-ORE-1",
+      "owner": "NPC-E02",
+      "title": "Testtocht",
+      "status": "active",
+      "canon": "V",
+      "stepIdx": 0,
+      "nextAt": {
+       "y": 3018,
+       "m": 10,
+       "d": 27
+      },
+      "history": [],
+      "steps": [
+       {
+        "text": "Aankomst",
+        "afterDays": 3,
+        "moves": [
+         {
+          "id": "NPC-E02",
+          "to": "REG-RIVENDELL"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "backstories": {
+     "BS-1": {
+      "id": "BS-1",
+      "npc": "CMP-R03",
+      "role": "test",
+      "layers": [
+       {
+        "n": 1,
+        "title": "Laag",
+        "text": "Tekst",
+        "know": "Weetje",
+        "gate": {}
+       }
+      ]
+     }
+    }
+   },
+   "turn": {
+    "round": 0,
+    "status": "waiting"
+   }
+  }
+ },
+ "worldTemplate": {
+  "world": {
+   "calendar": {
+    "y": 3018,
+    "m": 10,
+    "d": 24
+   },
+   "locations": {
+    "LOC-RIV": {
+     "id": "LOC-RIV",
+     "name": "Testhal",
+     "region": "REG-RIVENDELL"
+    },
+    "LOC-E01": {
+     "id": "LOC-E01",
+     "name": "Testhuis",
+     "region": "REG-ERIADOR"
+    }
+   },
+   "npcs": {
+    "NPC-E01": {
+     "id": "NPC-E01",
+     "name": "Testpersoon Een",
+     "status": "named",
+     "canon": "V",
+     "location": "LOC-E01",
+     "locationSince": {
+      "y": 3018,
+      "m": 10,
+      "d": 20
+     }
+    },
+    "NPC-E02": {
+     "id": "NPC-E02",
+     "name": "Testpersoon Twee",
+     "status": "named",
+     "canon": "V",
+     "location": "REG-ERIADOR",
+     "locationSince": {
+      "y": 3018,
+      "m": 10,
+      "d": 20
+     }
+    },
+    "CMP-R01": {
+     "id": "CMP-R01",
+     "name": "Testgezel A",
+     "status": "companion_candidate",
+     "canon": "V",
+     "location": "LOC-RIV",
+     "locationSince": {
+      "y": 3018,
+      "m": 10,
+      "d": 20
+     },
+     "introduced": true
+    },
+    "CMP-R03": {
+     "id": "CMP-R03",
+     "name": "Testgezel B",
+     "status": "companion_candidate",
+     "canon": "V",
+     "location": "LOC-RIV",
+     "locationSince": {
+      "y": 3018,
+      "m": 10,
+      "d": 20
+     },
+     "introduced": true
+    }
+   },
+   "quests": {
+    "MAIN-A1": {
+     "id": "MAIN-A1",
+     "title": "Hoofdopdracht",
+     "kind": "main",
+     "status": "active",
+     "region": "REG-RIVENDELL",
+     "open": true,
+     "canon": "V",
+     "history": []
+    },
+    "SQ-05": {
+     "id": "SQ-05",
+     "title": "Zijopdracht vijf",
+     "kind": "side",
+     "status": "dormant",
+     "region": "REG-ERIADOR",
+     "open": true,
+     "canon": "V",
+     "history": []
+    },
+    "SQ-06": {
+     "id": "SQ-06",
+     "title": "Zijopdracht zes",
+     "kind": "side",
+     "status": "dormant",
+     "region": "REG-ERIADOR",
+     "open": true,
+     "canon": "V",
+     "history": []
+    }
+   },
+   "clocks": {
+    "CLK-A": {
+     "id": "CLK-A",
+     "value": 0,
+     "max": 6,
+     "label": "Klok A"
+    },
+    "CLK-B": {
+     "id": "CLK-B",
+     "value": 0,
+     "max": 6,
+     "label": "Klok B"
+    }
+   },
+   "factions": {
+    "FAC-SILENT-NET": {
+     "id": "FAC-SILENT-NET",
+     "name": "Testfactie"
+    }
+   },
+   "companions": {
+    "CMP-R01": {
+     "id": "CMP-R01",
+     "stage": "candidate",
+     "hp": {
+      "cur": 24,
+      "max": 24
+     },
+     "resources": {
+      "Hulp": {
+       "cur": 3,
+       "max": 3,
+       "rest": "long"
+      }
+     },
+     "conditions": [],
+     "evidence": []
+    },
+    "CMP-R03": {
+     "id": "CMP-R03",
+     "stage": "candidate",
+     "hp": {
+      "cur": 33,
+      "max": 33
+     },
+     "resources": {
+      "Kracht": {
+       "cur": 1,
+       "max": 1,
+       "rest": "short"
+      }
+     },
+     "conditions": [],
+     "evidence": []
+    }
+   },
+   "agendas": {
+    "AG-NET-1": {
+     "id": "AG-NET-1",
+     "owner": "FAC-SILENT-NET",
+     "title": "Testagenda",
+     "status": "active",
+     "canon": "V",
+     "stepIdx": 0,
+     "nextAt": {
+      "y": 3018,
+      "m": 11,
+      "d": 3
+     },
+     "history": [],
+     "ifUnopposed": "Er gebeurt iets",
+     "thwartedBy": [
+      "SQ-06"
+     ],
+     "steps": [
+      {
+       "text": "Stap een",
+       "afterDays": 10,
+       "clock": [
+        {
+         "id": "CLK-A",
+         "delta": 1
+        }
+       ]
+      },
+      {
+       "text": "Stap twee",
+       "afterDays": 14,
+       "clock": [
+        {
+         "id": "CLK-A",
+         "delta": 1
+        }
+       ],
+       "quest": {
+        "id": "SQ-05",
+        "to": "available"
+       }
+      },
+      {
+       "text": "Stap drie",
+       "afterDays": 21,
+       "clock": [
+        {
+         "id": "CLK-A",
+         "delta": 2
+        }
+       ]
+      }
+     ]
+    },
+    "AG-ORE-1": {
+     "id": "AG-ORE-1",
+     "owner": "NPC-E02",
+     "title": "Testtocht",
+     "status": "active",
+     "canon": "V",
+     "stepIdx": 0,
+     "nextAt": {
+      "y": 3018,
+      "m": 10,
+      "d": 27
+     },
+     "history": [],
+     "steps": [
+      {
+       "text": "Aankomst",
+       "afterDays": 3,
+       "moves": [
+        {
+         "id": "NPC-E02",
+         "to": "REG-RIVENDELL"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "backstories": {
+    "BS-1": {
+     "id": "BS-1",
+     "npc": "CMP-R03",
+     "role": "test",
+     "layers": [
+      {
+       "n": 1,
+       "title": "Laag",
+       "text": "Tekst",
+       "know": "Weetje",
+       "gate": {}
+      }
+     ]
+    }
+   }
+  },
+  "dmnotes": {
+   "notitie": "test"
+  }
+ }
+}

@@ -367,9 +367,9 @@ function cmdApply(cid, file, flags) {
   out.logEntries.forEach(l => { if (l && l.fact) { const k = pushId(); logKeys.push(k); up[cp(cid, "log/" + k)] = { fact: String(l.fact), inGameDate: String(l.inGameDate || ""), round: round + 1, t: now }; } });
   /* voor Terug: de vorige scène en wat deze beurt nieuw in de bibliotheek zet */
   const scenePrev = get("/dnd/" + cp(cid, "scene")) || null, created = []; let sceneUndo = null;
-  out.newNpcs.forEach(n => { const k = slug(n.name); if (!npcs[k]) { created.push("npcs/" + k); up[T(cid, "npcs") + "/" + k] = { name: n.name.trim(), visual: String(n.visual || "").slice(0, 1500), t: now, from: cid }; } });
-  out.extraLocations.forEach(x => { const xk = slug(x.name); if (xk && !locs[xk] && !up[T(cid, "locations") + "/" + xk]) { created.push("locations/" + xk); up[T(cid, "locations") + "/" + xk] = { name: x.name, desc: x.description, visual: x.visual, t: now, from: cid }; } });
-  if (out.location) { const lk = slug(out.location.name); sceneUndo = { from: scenePrev, to: lk }; if (!locs[lk]) { created.push("locations/" + lk); up[T(cid, "locations") + "/" + lk] = { name: out.location.name, desc: out.location.description, visual: out.location.visual, t: now, from: cid }; nm.newLoc = lk; } else nm.loc = lk; up[cp(cid, "scene")] = lk; }
+  out.newNpcs.forEach(n => { const k = slug(n.name); if (!npcs[k]) { created.push("npcs/" + k); up[T(cid, "npcs") + "/" + k] = { name: n.name.trim(), visual: String(n.visual || "").slice(0, 1500), t: now, from: cid, round: round + 1 }; } });
+  out.extraLocations.forEach(x => { const xk = slug(x.name); if (xk && !locs[xk] && !up[T(cid, "locations") + "/" + xk]) { created.push("locations/" + xk); up[T(cid, "locations") + "/" + xk] = { name: x.name, desc: x.description, visual: x.visual, t: now, from: cid, round: round + 1 }; } });
+  if (out.location) { const lk = slug(out.location.name); sceneUndo = { from: scenePrev, to: lk }; if (!locs[lk]) { created.push("locations/" + lk); up[T(cid, "locations") + "/" + lk] = { name: out.location.name, desc: out.location.description, visual: out.location.visual, t: now, from: cid, round: round + 1 }; nm.newLoc = lk; } else nm.loc = lk; up[cp(cid, "scene")] = lk; }
   up[cp(cid, "messages/" + nk)] = nm;
   const world = get("/dnd/" + cp(cid, "world"));
   let wplan = null;

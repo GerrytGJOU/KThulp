@@ -52,6 +52,7 @@ function checkTurn(c) {
   assert(c.map && JSON.stringify(c.map).includes(PLACE), "kaartplaats niet bijgewerkt");
   assert.deepStrictEqual(narr[0].changes, ["Aria: HP 12 → 7, Second Wind 2/2 → 1/2"], "wijzigingen niet bij het bericht");
   const undo = c.stands["00002"].undo;
+  assert.deepStrictEqual(undo.created.slice().sort(), ["locations/kelder", "npcs/nel"]);
   assert(Array.isArray(undo.mapPrev) && undo.mapPrev.length, "kaart staat niet in het terugdraairecord");
   assert(!undo.turn.claim && !undo.turn.writing && !c.turn.claim && !c.turn.writing, "claim blijft achter in de beurt");
 }
@@ -69,6 +70,7 @@ function viaClaudeDm() {
   const r = runApply(seed("claude"));
   assert.strictEqual(r.code, 0, r.out);
   checkTurn(r.camp);
+  assert.deepStrictEqual([r.npcs.nel.round, r.locations.kelder.round], [2, 2], "ronde ontbreekt bij nieuwe persoon of plek");
 }
 function claudeDmYields() {
   const r = runApply(seed("claude"), "resolving");
@@ -115,6 +117,7 @@ async function viaApp() {
   assert.deepStrictEqual(a.warnings, [], "waarschuwingen tijdens resolve()");
   assert.notStrictEqual(camp(data).turn.status, "error", camp(data).turn.lastError);
   checkTurn(camp(data));
+  assert.deepStrictEqual([data.dnd.npcs.nel.round, data.dnd.locations.kelder.round], [2, 2], "ronde ontbreekt bij nieuwe persoon of plek");
 }
 async function twoRetries() {
   const data = seed("resolving"); stale(data);
