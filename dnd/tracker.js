@@ -234,18 +234,24 @@
     if (Array.isArray(p.knowledge) && p.knowledge.some(x => (o.knowledge || []).map(String).indexOf(String(x)) < 0)) out.push("weet iets nieuws");
     return out;
   }
-  function changes(prev, next) {
-    const out = [];
+  /* redenen van de DM per personage (en "Opdrachten"): alleen korte tekst, sleutels zonder hoofdletterverschil */
+  function why(raw) {
+    const out = {};
+    if (isObj(raw)) Object.entries(raw).slice(0, 12).forEach(([k, v]) => { if (typeof v !== "string") return; const t = v.replace(/\s+/g, " ").trim().slice(0, 120); if (t) out[lower(k)] = t; });
+    return out;
+  }
+  function changes(prev, next, reasons) {
+    const out = [], w = why(reasons), because = n => w[lower(n)] ? " (" + w[lower(n)] + ")" : "";
     ["pcs", "companions"].forEach(kind => Object.entries((next && next[kind]) || {}).forEach(([n, p]) => {
       const o = ((prev && prev[kind]) || {})[n]; if (!isObj(p) || !isObj(o)) return;
-      const c = pcChanges(o, p); if (c.length) out.push(n + ": " + c.join(", "));
+      const c = pcChanges(o, p); if (c.length) out.push(n + ": " + c.join(", ") + because(n));
     }));
     const titles = (s, k) => (((s && s.quests) || {})[k] || []).map(q => typeof q === "string" ? q : (q && q.title) || "").filter(Boolean);
     const fresh = titles(next, "open").filter(t => titles(prev, "open").indexOf(t) < 0), done = titles(next, "completed").filter(t => titles(prev, "completed").indexOf(t) < 0);
     const q = fresh.map(t => "nieuw ‘" + t + "’").concat(done.map(t => "afgerond ‘" + t + "’"));
-    if (q.length) out.push("Opdrachten: " + q.join(", "));
+    if (q.length) out.push("Opdrachten: " + q.join(", ") + because("Opdrachten"));
     return out;
   }
 
-  return { changes, CONDITIONS, CONC, parseRes, conditions, concentrationSpells, hpCur, hitDiceMax, apply, settle, report, marks, guard, guardNote };
+  return { changes, why, CONDITIONS, CONC, parseRes, conditions, concentrationSpells, hpCur, hitDiceMax, apply, settle, report, marks, guard, guardNote };
 });

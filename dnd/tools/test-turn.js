@@ -39,7 +39,7 @@ const seed = status => ({ dnd: { config: { dmMode: "gemini", geminiKey: "test" }
   campaignIndex: { T1: { title: "Testverhaal", round: 1, party: { Anna: "aria" } } },
   campaigns: { T1: { turn: { round: 1, status, awaiting: null }, scene: "poort", state: JSON.stringify({ pcs: { Aria: { player: "Anna", hp: { current: 12, max: 12 }, resources: { "Second Wind": "2/2" } } }, npcs: { Wim: { status: "nors" } } }), world: { lastRound: 1, calendar: { y: 3018, m: 10, d: 24 } },
     canon: { a1: { title: "A1", text: "testcanon" } }, pending: { u1: { round: 1, name: "Anna", text: "Ik kijk rond.", t: 1 } } } } } });
-const dmTurn = { narration: "Buiten begint het te regenen.", place: PLACE, location: { name: "Kelder", description: "d", visual: "v" }, newNpcs: [{ name: "Nel", visual: "x" }], statePatch: { pcs: { Aria: { hp: { current: 7 }, resources: { "Second Wind": "1/2" } } }, documents: { briefje: { title: "Briefje", kind: "brief", text: "Kom morgen." } } }, logEntries: [{ fact: "Het regent." }], nextTurn: { awaiting: ["Anna"], prompt: "Wat doet Aria?" } };
+const dmTurn = { narration: "Buiten begint het te regenen.", why: { Aria: "je glijdt uit" }, place: PLACE, location: { name: "Kelder", description: "d", visual: "v" }, newNpcs: [{ name: "Nel", visual: "x" }], statePatch: { pcs: { Aria: { hp: { current: 7 }, resources: { "Second Wind": "1/2" } } }, documents: { briefje: { title: "Briefje", kind: "brief", text: "Kom morgen." } } }, logEntries: [{ fact: "Het regent." }], nextTurn: { awaiting: ["Anna"], prompt: "Wat doet Aria?" } };
 
 /* gemeenschappelijke eisen aan een verwerkte beurt */
 function checkTurn(c) {
@@ -50,7 +50,7 @@ function checkTurn(c) {
   assert.deepStrictEqual(narr[0].docs, ["briefje"], "nieuw stuk niet gemeld bij het bericht");
   assert.strictEqual(JSON.parse(c.state).documents.briefje.round, 2);
   assert(c.map && JSON.stringify(c.map).includes(PLACE), "kaartplaats niet bijgewerkt");
-  assert.deepStrictEqual(narr[0].changes, ["Aria: HP 12 → 7, Second Wind 2/2 → 1/2"], "wijzigingen niet bij het bericht");
+  assert.deepStrictEqual(narr[0].changes, ["Aria: HP 12 → 7, Second Wind 2/2 → 1/2 (je glijdt uit)"], "wijzigingen niet bij het bericht");
   const undo = c.stands["00002"].undo;
   assert.deepStrictEqual(undo.created.slice().sort(), ["locations/kelder", "npcs/nel"]);
   assert(Array.isArray(undo.mapPrev) && undo.mapPrev.length, "kaart staat niet in het terugdraairecord");

@@ -316,6 +316,9 @@ button.b.sm,label.b.sm,.compose .b,#trk button.b,.dtabs button,.ccstep{min-heigh
 /* de ronde terugknop mag niet over de locatieregel vallen */
 @media(max-width:999px){header{min-height:46px;box-sizing:border-box}}
 .edited{display:block;margin-top:6px;font-size:12px;opacity:.75}.newrec{margin:4px 0;color:var(--gold);font-size:13px}
+#goalbar{display:block;width:100%;min-height:32px;padding:4px 12px;font:inherit;font-size:13px;text-align:left;color:var(--text);background:rgba(11,18,32,.6);border:0;border-bottom:1px solid rgba(200,162,74,.3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;flex:none}
+#goalbar:empty,.battle #goalbar{display:none}
+@media(min-width:1000px){#goalbar{display:none}}
 </style>
 </head>
 <body>
@@ -329,7 +332,7 @@ button.b.sm,label.b.sm,.compose .b,#trk button.b,.dtabs button,.ccstep{min-heigh
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script>
-<script src="world.js?v=18"></script>
+<script src="world.js?v=19"></script>
 <script src="items.js?v=6"></script>
 <script src="map-data.js?v=1"></script>
 <script src="settings-canon.js?v=1"></script>
@@ -364,7 +367,7 @@ button.b.sm,label.b.sm,.compose .b,#trk button.b,.dtabs button,.ccstep{min-heigh
 <script src="battlemap.js?v=7"></script>
 <script src="battle-ui.js?v=6"></script>
 <script src="archive.js?v=3"></script>
-<script src="tracker.js?v=3"></script>
+<script src="tracker.js?v=4"></script>
 <script src="tracker-ui.js?v=1"></script>
 <script src="undo.js?v=1"></script>
 <script>
@@ -848,7 +851,7 @@ function enterCampaign(id){
   leaveCampaign(); cid=id; screen='camp'; tab='game'; updateBack();
   sheetKey=''; sheetEdit=false; sheetRoll=''; /* elk verhaal begint op het blad van je eigen personage */
   main.innerHTML=`
-  <section class="tab" id="t-game"><div id="gamewrap"><div id="gamemain"><div id="scenebar"></div><div id="partybar"></div><div id="initbar"></div><div id="bmtabs"></div><div id="battlecol"></div><div class="scroll" id="thread"></div><div id="statusbar" class="status"></div><div id="compose" class="compose"></div></div><aside id="side"><div id="sidemain"></div><div id="partyside"></div></aside></div></section>
+  <section class="tab" id="t-game"><div id="gamewrap"><div id="gamemain"><div id="scenebar"></div><button type="button" id="goalbar"></button><div id="partybar"></div><div id="initbar"></div><div id="bmtabs"></div><div id="battlecol"></div><div class="scroll" id="thread"></div><div id="statusbar" class="status"></div><div id="compose" class="compose"></div></div><aside id="side"><div id="sidemain"></div><div id="partyside"></div></aside></div></section>
   <section class="tab" id="t-ooc"><div class="scroll" id="oocthread"></div><div class="compose"><div class="row"><input type="text" id="oocin" placeholder="Praat met je medespelers (de DM leest dit niet)" style="flex:1"><button class="b" id="oocsend">Stuur</button></div></div></section>
   <section class="tab" id="t-diary"><div class="scroll" id="diarybox"></div></section>
   <section class="tab" id="t-map"><div id="mapwrap"></div></section>
@@ -1225,9 +1228,10 @@ Regels:
 - GEVECHT: zodra een gevecht begint (de eerste aanval of initiatiefworp) zet je VERPLICHT "initiative" in de Stand; de app toont dan een initiatieftracker in plaats van locatie, personen en opdrachten. Velden: "round", "active" (exact de naam van wie nu aan de beurt is) en "order" met ALLE deelnemers die de spelers kennen: beide PC's, elke meevechtende bondgenoot en elke opgemerkte vijand apart ("Orc 1", "Orc 2", "Orc-kapitein"). Per deelnemer: name, init, enemy (true of false). PC's: alleen name en init (HP, hulpbronnen en conditions komen uit pcs). Bondgenoten: ook "hp":{"current","max"} (zichtbaar als getal). Vijanden: NOOIT hp-cijfers, alleen "health" = resterend percentage, afgerond op tientallen (100 = fris, 50 of lager = bloodied, 0 = verslagen; zolang hij leeft minstens 10); de exacte vijandelijke HP houd je bij in dmNotes. Gevluchte of overgegeven deelnemers: "status":"gevlucht" of "overgegeven". "conditions" mag bij iedereen. Verslagen deelnemers blijven in de lijst staan. Verborgen vijanden voeg je pas toe als ze opgemerkt worden. Werk elke beurt "round", "active", health, hp en conditions bij (order is een lijst: altijd volledig meegeven), en zet initiative op null zodra het gevecht voorbij is.
 - Locatie: geef "location" (name, description = 1-2 Nederlandse zinnen, visual = Engelse beschrijving voor een landschaps- of interieurillustratie) zodra de PC's op een andere plek zijn, een plek voor het eerst beschreven wordt, of je een bekende plek weer uitgebreid beschrijft (gebruik dan exact dezelfde naam als eerder, dan verschijnt de bestaande afbeelding bij je bericht); laat het anders weg. Houd inGame.location gelijk aan location.name. Staan de PC's op verschillende plekken: zet bij elke PC pcs.<naam>.location op de exacte naam van een bekend gebied (zonder toevoegsels in haakjes, die mogen erachter), dan toont de app per plek een eigen kaart met afbeelding; is de tweede plek nieuw, geef die dan mee in "extraLocations": [{name,description,visual}] (zelfde velden als location; verandert de scène niet).
 - HERINNERINGEN van de spelers zijn bindend en gaan voor op je eigen aannames.${R.guide?(String.fromCharCode(10)+R.guide):''}
+- REDENEN: wijzig je HP, hulpbronnen, voorwerpen, condities of opdrachten, geef dan in "why" per personage (bij opdrachten onder "Opdrachten") een korte reden van hoogstens 12 woorden, bv. {"Mira":"de pijl uit het struikgewas"}. De spelers lezen die onder je vertelling: noem nooit geheimen, DC's, AC of de HP van vijanden.
 - logEntries: korte feiten van wat NU echt gebeurd is.
 Antwoord ALLEEN met JSON in dit formaat:
-{"narration":"markdown-tekst","speakers":["Naam"],"rolls":[{"who":"","what":"","natural":0,"mod":0,"total":0,"result":""}],"newNpcs":[{"name":"Naam","visual":"English description"}],"location":{"name":"","description":"","visual":""},"place":"id uit KAARTPLAATSEN waar de scène speelt, of null","dmNotes":{"klok_a":"1/6: reden"},"worldDelta":{"region":null,"time":null,"npcs":[],"quests":[],"clocks":[],"events":[]},"statePatch":{},"logEntries":[{"fact":"","inGameDate":""}],"nextTurn":{"awaiting":["Naam"],"blind":false,"prompt":"korte vraag aan de spelers","checks":{"Naam":"Perception, omdat ..."},"handoff":null}}`; }
+{"narration":"markdown-tekst","speakers":["Naam"],"rolls":[{"who":"","what":"","natural":0,"mod":0,"total":0,"result":""}],"newNpcs":[{"name":"Naam","visual":"English description"}],"location":{"name":"","description":"","visual":""},"place":"id uit KAARTPLAATSEN waar de scène speelt, of null","dmNotes":{"klok_a":"1/6: reden"},"worldDelta":{"region":null,"time":null,"npcs":[],"quests":[],"clocks":[],"events":[]},"statePatch":{},"why":{"Naam":"korte reden"},"logEntries":[{"fact":"","inGameDate":""}],"nextTurn":{"awaiting":["Naam"],"blind":false,"prompt":"korte vraag aan de spelers","checks":{"Naam":"Perception, omdat ..."},"handoff":null}}`; }
 
 function rollDice(R){
   const r=(s,n)=>Array.from({length:n},()=>1+crypto.getRandomValues(new Uint32Array(1))[0]%s);
@@ -1385,6 +1389,7 @@ ${compTxt?'# COMPANION-LEVEL (actieve companions zijn altijd van het level van d
     const guard=Tracker.guard(state,adv.state,campChars(C)), newState=guard.state;
     if(guard.errors.length||guard.warnings.length) console.warn('standcontrole:',guard.errors.concat(guard.warnings).join('; '));
     if(world&&window.DNDWorld) guard.warnings.push(...DNDWorld.deadCheck(Object.assign({},world.npcs,out._wp&&out._wp.plan.npcs),state,newState));
+    if(window.DNDWorld) guard.warnings.push(...DNDWorld.questCheck(world&&Object.assign({},world.quests,out._wp&&out._wp.plan.quests),state,newState));
     Tracker.settle(newState);
     const newDocs=Archive.stamp(state,newState,round+1);
     /* ongeldige plekken op de gevechtskaart terugzetten op de vorige */
@@ -1401,7 +1406,7 @@ ${compTxt?'# COMPANION-LEVEL (actieve companions zijn altijd van het level van d
     if(out.speakers.length) nm.speakers=out.speakers;
     if(out.rolls.length) nm.rolls=out.rolls;
     if(newDocs.length) nm.docs=newDocs;
-    { const ch=Tracker.changes(state,newState); if(ch.length) nm.changes=ch; }
+    { const ch=Tracker.changes(state,newState,out.why); if(ch.length) nm.changes=ch; }
     msgKeys.push(nk); up[cp('messages/'+nk,C)]=nm;
     out.logEntries.forEach(l=>{if(l&&l.fact){const k=db.ref(cp('log',C)).push().key;logKeys.push(k);up[cp('log/'+k,C)]={fact:String(l.fact),inGameDate:String(l.inGameDate||''),round:round+1,t:now}}});
     out.newNpcs.forEach(n=>{const k=slug(n.name); if(!npcs[k]){ created.push('npcs/'+k); up[tblPath('npcs',C)+'/'+k]={name:n.name.trim(),visual:String(n.visual||'').slice(0,1500),t:now,from:C,round:round+1}}});
@@ -1502,7 +1507,17 @@ function compClass(name,c){
     const m=t.slice(i+name.length+3,i+name.length+90).match(/^[^\/()\n]+\/\s*([^()\n;]+)/); if(m) return m[1].trim(); }
   return '';
 }
+/* het actuele doel op smalle schermen (op brede schermen staan de opdrachten al naast het verhaal): hoofdopdracht, anders zijopdracht */
+function goalOf(S,pc){
+  const open=((((S||{}).quests||{}).open)||[]).map(q=>typeof q==='string'?{title:q}:q||{}).filter(q=>q.title&&(q.kind!=='personal'||!q.for||q.for===pc));
+  const q=open.find(x=>x.kind==='main')||open.find(x=>x.kind==='side')||open[0]; return q?String(q.title):'';
+}
+function renderGoal(){
+  const b=$('#goalbar'); if(!b) return; const c=myChar(), g=goalOf(getState(),c&&c.name), t=g?'🎯 Doel: '+g:'';
+  if(b.textContent!==t) b.textContent=t; b.onclick=()=>{ diaryTab='opd'; setTab('diary'); };
+}
 function renderParty(){
+  renderGoal();
   const S=getState(), sb=$('#scenebar'), pb=$('#partybar'), ps=$('#partyside'); if(!sb||!pb) return;
   const g=S.inGame||{}, pcs=Object.entries(S.pcs||{});
   const loc=g.location||g.plaats||(pcs[0]&&pcs[0][1]&&pcs[0][1].location)||'';

@@ -89,4 +89,10 @@ t("changes: wat de beurt aan de personages en opdrachten veranderde", () => {
   eq(c, ["Aria: HP 20 → 15, max HP 28 → 30, tijdelijke HP 0 → 4, Rage 2/2 → 1/2, Slots 2/2 → 1/2, Oud vervalt, Nieuw 3/3, + Sleutel, − Potion, + Poisoned, − Prone, concentreert op Bless, plek: Hof, san 60/99 → 55/99, weet iets nieuws", "Pony: HP 9 → 3", "Opdrachten: nieuw ‘Zoek de bode’, afgerond ‘Poort’"]);
   eq(T.changes(p, JSON.parse(JSON.stringify(p))), []); eq(T.changes({}, {}), []);
 });
+t("changes: de reden van de DM komt achter de juiste regel", () => {
+  const p = { pcs: { Aria: { hp: 10 }, Ben: { hp: 10 } }, quests: { open: [], completed: [] } }, n = JSON.parse(JSON.stringify(p));
+  n.pcs.Aria.hp = 4; n.pcs.Ben.hp = 9; n.quests.open = [{ title: "Zoek" }];
+  eq(T.changes(p, n, { aria: "de wolf bijt", Opdrachten: "de waard vraagt het", Onbekend: "x" }), ["Aria: HP 10 → 4 (de wolf bijt)", "Ben: HP 10 → 9", "Opdrachten: nieuw ‘Zoek’ (de waard vraagt het)"]);
+  eq(T.changes(p, n, "onzin").length, 3); eq(T.why({ Aria: "  veel   tekst  ".repeat(40), x: 3, y: "" }).aria.length, 120); eq(Object.keys(T.why([1])), []);
+});
 console.log(pass + " geslaagd, " + fail + " mislukt"); process.exit(fail ? 1 : 0);

@@ -749,5 +749,16 @@ t("deadCheck waarschuwt als de Stand een overleden personage levend noemt", () =
   eq(W.deadCheck(undefined, prev, { npcs: { Mara: {} } }).length, 0);
 });
 
+t("questCheck waarschuwt als een afgesloten opdracht weer openstaat", () => {
+  const prev = { quests: { open: [{ title: "Lopend" }], completed: [{ title: "De brug" }, "Oude klus"] } };
+  const run = (open, world) => W.questCheck(world, prev, { quests: { open: open, completed: prev.quests.completed } });
+  const w = run([{ title: "Lopend" }, { title: "de brug" }, "Oude klus"]); eq(w.length, 2); yes(/De brug|de brug/.test(w[0]) && /afgesloten/.test(w[0]), w[0]);
+  eq(run(prev.quests.open).length, 0); eq(run([{ title: "Lopend" }, { title: "Nieuw" }]).length, 0);
+  const world = { "SQ-1": { id: "SQ-1", title: "Het zegel", status: "failed" }, "SQ-2": { id: "SQ-2", title: "Open zaak", status: "active" } };
+  eq(run([{ title: "Het zegel" }, { title: "Open zaak" }], world).length, 1, "register");
+  eq(W.questCheck(world, { quests: { open: [{ title: "Het zegel" }] } }, { quests: { open: [{ title: "Het zegel" }] } }).length, 0, "stond al open: niet elke beurt opnieuw melden");
+  eq(W.questCheck(undefined, {}, {}).length, 0);
+});
+
 console.log(pass + " geslaagd, " + fail + " mislukt");
 process.exit(fail ? 1 : 0);

@@ -815,6 +815,16 @@
     return out;
   }
 
+  /* Een afgesloten opdracht blijft afgesloten: meld het als deze beurt er een weer openzet (alleen een melding). */
+  function questCheck(quests, prev, next) {
+    const titles = (s, k) => (((s && s.quests) || {})[k] || []).map(q => String(typeof q === "string" ? q : (q && q.title) || "")).filter(Boolean);
+    const low = x => x.trim().toLowerCase();
+    const closed = {}; titles(prev, "completed").forEach(x => { closed[low(x)] = true; });
+    Object.values(quests || {}).forEach(q => { if (q && q.title && ["completed", "failed", "expired", "changed"].indexOf(q.status) >= 0) closed[low(String(q.title))] = true; });
+    const before = titles(prev, "open").map(low);
+    return titles(next, "open").filter(x => closed[low(x)] && before.indexOf(low(x)) < 0).map(x => "Opdracht ‘" + x + "’ was afgesloten en staat weer open");
+  }
+
   /* ---------- compacte wereldcontext voor de DM ---------- */
   function worldContext(world, opts) {
     opts = opts || {};
@@ -1003,5 +1013,5 @@
       list.slice(-8).map(x => x.pc + ": \"" + x.text.slice(0, 80) + "\"").join("; ") + (list.length > 8 ? "; en " + (list.length - 8) + " eerdere" : "") + ". De spelers zien deze notitie niet.";
   }
 
-  return { deadCheck: deadCheck, companionLevelUp: companionLevelUp, companionTarget: companionTarget, partyLevel: partyLevel, companionSheets: companionSheets, syncStandCompanions: syncStandCompanions, knowledgeCheck: knowledgeCheck, knowledgeNote: knowledgeNote, NPC_STATUS: NPC_STATUS, QUEST_STATUS: QUEST_STATUS, QUEST_NEXT: QUEST_NEXT, ID_RE: ID_RE, TRAVEL: TRAVEL, FELLOWSHIP: FELLOWSHIP, configure: configure, validateDelta: validateDelta, echoCheck: echoCheck, fixAwaiting: fixAwaiting, checkSpeakers: checkSpeakers, gateOk: gateOk, gateText: gateText, evaluateEndings: evaluateEndings, tickAgendas: tickAgendas, AGENDA_STATUS: AGENDA_STATUS, JOB_TYPES: JOB_TYPES, JOB_STATUS: JOB_STATUS, JOB_NEXT: JOB_NEXT, JOB_MAX_ATTEMPTS: JOB_MAX_ATTEMPTS, jobId: jobId, jobTransition: jobTransition, pendingJobs: pendingJobs, companionDue: companionDue, COMPANION_MODES: COMPANION_MODES, auditWorld: auditWorld, commitPaths: commitPaths, worldContext: worldContext, travelDays: travelDays, regionOf: regionOf, dateCmp: dateCmp, dateOk: dateOk };
+  return { questCheck: questCheck, deadCheck: deadCheck, companionLevelUp: companionLevelUp, companionTarget: companionTarget, partyLevel: partyLevel, companionSheets: companionSheets, syncStandCompanions: syncStandCompanions, knowledgeCheck: knowledgeCheck, knowledgeNote: knowledgeNote, NPC_STATUS: NPC_STATUS, QUEST_STATUS: QUEST_STATUS, QUEST_NEXT: QUEST_NEXT, ID_RE: ID_RE, TRAVEL: TRAVEL, FELLOWSHIP: FELLOWSHIP, configure: configure, validateDelta: validateDelta, echoCheck: echoCheck, fixAwaiting: fixAwaiting, checkSpeakers: checkSpeakers, gateOk: gateOk, gateText: gateText, evaluateEndings: evaluateEndings, tickAgendas: tickAgendas, AGENDA_STATUS: AGENDA_STATUS, JOB_TYPES: JOB_TYPES, JOB_STATUS: JOB_STATUS, JOB_NEXT: JOB_NEXT, JOB_MAX_ATTEMPTS: JOB_MAX_ATTEMPTS, jobId: jobId, jobTransition: jobTransition, pendingJobs: pendingJobs, companionDue: companionDue, COMPANION_MODES: COMPANION_MODES, auditWorld: auditWorld, commitPaths: commitPaths, worldContext: worldContext, travelDays: travelDays, regionOf: regionOf, dateCmp: dateCmp, dateOk: dateOk };
 });
