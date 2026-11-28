@@ -177,11 +177,11 @@
   function el(tag, a, parent) { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in a) e.setAttribute(k, a[k]); if (parent) parent.appendChild(e); return e; }
   /* grondtegel: eigen tegel per teken; onder een voorwerp de meest voorkomende vrije grond ernaast */
   function ground(m, x, y) {
-    const own = { ".": FLOORS[m.floor], p: "karrenpad", s: "plavuis", e: "aarde", w: "water", W: "diepwater", "#": m.floor === "grot" ? "rotswand" : "muur" };
+    const own = { ".": FLOORS[m.floor], p: FLOORS[m.floor], s: "plavuis", e: "aarde", w: "water", W: "diepwater", "#": m.floor === "grot" ? "rotswand" : "muur" };
     const ch = terrain(m, x, y) || ".";
     if (own[ch]) return own[ch];
     const n = {}; let best = FLOORS[m.floor], max = 1;
-    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => { const c = terrain(m, x + dx, y + dy); if (OPEN[c]) { n[c] = (n[c] || 0) + 1; if (n[c] > max) { max = n[c]; best = own[c]; } } });
+    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => { const c = terrain(m, x + dx, y + dy); if (OPEN[c] && c !== "p") { n[c] = (n[c] || 0) + 1; if (n[c] > max) { max = n[c]; best = own[c]; } } });
     return best;
   }
   /* voorwerpen met hun vakje; decor vervangt het standaardvoorwerp van dat vak */
@@ -191,19 +191,49 @@
     Object.entries(m.decor || {}).forEach(([k, name]) => { const p = parse(k); if (p && PROPS[name] && p[0] < m.W && p[1] >= 0 && p[1] < m.H) at[p[0] + "," + p[1]] = { x: p[0], y: p[1], name }; });
     return Object.values(at).sort((a, b) => a.y - b.y || a.x - b.x);
   }
+  /* tegel van het pad: kale aarde, of keien als de ondergrond zelf al aarde of zand is */
+  const pathTile = m => ["aarde", "zand", "puin"].includes(m.floor) ? "keien" : "aarde";
   const TILE = { muur: 100, planken: 100 }; /* hoe groot een grondtegel herhaalt (1 vak = 50) */
   const FLAT = { gras: "#8f9440", bos: "#555a2c", aarde: "#9a7248", karrenpad: "#71543a", keien: "#a2937b", plavuis: "#a89a80", grot: "#6f6558", planken: "#7a5230", water: "#587b6c", diepwater: "#143c3e", sneeuw: "#dfe4ee", zand: "#cfa968", moeras: "#5b5a30", puingrond: "#8d7a64", muur: "#a89878", rotswand: "#6c675f" };
+  /* het pad als doorlopende strook met zachte randen: een masker van rondjes en verbindingen, licht vervaagd */
+  function drawPath(g, m, defs, pattern) {
+    const is = (x, y) => terrain(m, x, y) === "p", cellsP = [];
+    for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) if (is(x, y)) cellsP.push([x, y]);
+    if (!cellsP.length) return;
+    const full = { x: -22, y: -22, width: m.W * S + 44, height: m.H * S + 44 };
+    const blur = el("filter", Object.assign({ id: "bmzacht", filterUnits: "userSpaceOnUse" }, full), defs); el("feGaussianBlur", { stdDeviation: 4 }, blur);
+    const mask = el("mask", Object.assign({ id: "bmpad", maskUnits: "userSpaceOnUse" }, full), defs), mg = el("g", { filter: "url(#bmzacht)", stroke: "#fff", "stroke-width": 44, "stroke-linecap": "round", fill: "#fff" }, mask);
+    const c = n => n * S + S / 2;
+    cellsP.forEach(([x, y]) => {
+      el("circle", { cx: c(x), cy: c(y), r: 2 }, mg);
+      /* naar rechts, omlaag en schuin; schuin alleen als er geen rechte verbinding is */
+      [[1, 0], [0, 1], [1, 1], [-1, 1]].forEach(([dx, dy]) => { if (is(x + dx, y + dy) && !(dx && dy && (is(x + dx, y) || is(x, y + dy)))) el("line", { x1: c(x), y1: c(y), x2: c(x + dx), y2: c(y + dy) }, mg); });
+      /* loopt het pad de kaart uit, trek het dan door tot de rand */
+      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => { if (!terrain(m, x + dx, y + dy) && is(x - dx, y - dy)) el("line", { x1: c(x), y1: c(y), x2: c(x + dx), y2: c(y + dy) }, mg); });
+      /* een vlak van 2 x 2 padvakken helemaal vullen */
+      if (is(x + 1, y) && is(x, y + 1) && is(x + 1, y + 1)) el("rect", { x: c(x), y: c(y), width: S, height: S, stroke: "none" }, mg);
+    });
+    const layer = el("g", { mask: "url(#bmpad)" }, g), area = { x: 0, y: 0, width: m.W * S, height: m.H * S };
+    el("rect", Object.assign({ fill: pattern(pathTile(m)) }, area), layer);
+    el("rect", Object.assign({ fill: "#ffe6b0", "fill-opacity": .12 }, area), layer);
+  }
   function drawTerrain(svg, m, defs) {
     const g = el("g", {}, svg), used = {}, ink = "#241a0e";
-    /* de karrensporen op de tegel lopen schuin: draai ze mee met de richting van het pad */
-    const pc = []; m.grid.forEach((r, y) => [...r].forEach((c, x) => { if (c === "p") pc.push([x, y]); }));
-    const span = i => Math.max(...pc.map(p => p[i])) - Math.min(...pc.map(p => p[i])), turn = pc.length && span(1) >= span(0) ? -31 : 59;
     el("rect", { x: -22, y: -22, width: m.W * S + 30, height: m.H * S + 30, fill: "#2a2118" }, g);
+    const pattern = t => { if (used[t]) return "url(#bmg-" + t + ")"; used[t] = true; const d = TILE[t] || 150, p = el("pattern", { id: "bmg-" + t, patternUnits: "userSpaceOnUse", width: d, height: d }, defs); el("image", { href: art("g-" + t), width: d + .5, height: d + .5, preserveAspectRatio: "none" }, p); return "url(#bmg-" + t + ")"; };
     for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) {
       const t = ground(m, x, y), a = { x: x * S, y: y * S, width: S + .5, height: S + .5 };
-      if (!used[t]) { used[t] = true; const d = TILE[t] || 150, p = el("pattern", { id: "bmg-" + t, patternUnits: "userSpaceOnUse", width: d, height: d }, defs); if (t === "karrenpad") p.setAttribute("patternTransform", "rotate(" + turn + ")"); el("image", { href: art("g-" + t), width: d + .5, height: d + .5, preserveAspectRatio: "none" }, p); }
+      pattern(t);
       el("rect", Object.assign({ fill: FLAT[t] }, a), g); /* kleur eronder zolang de afbeelding laadt */
       el("rect", Object.assign({ fill: "url(#bmg-" + t + ")" }, a), g);
+    }
+    drawPath(g, m, defs, pattern);
+    /* muren donkerder dan de vloer, met een lichte bovenkant en een slagschaduw eronder */
+    for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) {
+      if (terrain(m, x, y) !== "#") continue; const X = x * S, Y = y * S, below = terrain(m, x, y + 1);
+      el("rect", { x: X, y: Y, width: S + .5, height: S + .5, fill: "#14100b", "fill-opacity": .48 }, g);
+      el("rect", { x: X + 6, y: Y + 5, width: S - 12, height: S - 15, rx: 4, fill: "#fff3d6", "fill-opacity": .16, stroke: "#fff3d6", "stroke-opacity": .35, "stroke-width": 1.5 }, g);
+      if (below && below !== "#") el("rect", { x: X, y: Y + S, width: S + .5, height: 11, fill: "#000", "fill-opacity": .35 }, g);
     }
     /* rand om muren en diep water, zodat blokkades goed te zien zijn */
     let edge = "";
@@ -213,7 +243,7 @@
       if (open(x, y - 1)) edge += "M" + X + " " + Y + "h" + S; if (open(x, y + 1)) edge += "M" + X + " " + (Y + S) + "h" + S;
       if (open(x - 1, y)) edge += "M" + X + " " + Y + "v" + S; if (open(x + 1, y)) edge += "M" + (X + S) + " " + Y + "v" + S;
     }
-    if (edge) el("path", { d: edge, stroke: ink, "stroke-width": 4, "stroke-linecap": "round", fill: "none" }, g);
+    if (edge) el("path", { d: edge, stroke: ink, "stroke-width": 5, "stroke-linecap": "round", fill: "none" }, g);
     /* voorwerpen bovenop, zodat ze over de vakrand mogen steken */
     things(m).forEach(o => {
       const d = S * PROPS[o.name], cx = o.x * S + S / 2, cy = o.y * S + S / 2;
@@ -240,7 +270,7 @@
     const mid = (x, y, size) => [(x + size / 2) * S, (y + size / 2) * S];
     if (view.budget) Object.values(view.budget.routes).forEach(n => {
       const t = view.mover; if ((n.x === t.x && n.y === t.y) || !canStop(m, t, n.x, n.y)) return; const g = n.c <= view.budget.left;
-      el("rect", { x: n.x * S + 3, y: n.y * S + 3, width: S - 6, height: S - 6, rx: 6, fill: g ? "#2f7fd0" : "#e8a02a", "fill-opacity": g ? .34 : .08, stroke: g ? "#bfe0ff" : "#a86a10", "stroke-opacity": g ? .5 : .55, "stroke-dasharray": g ? "none" : "3 5" }, hi);
+      el("rect", { x: n.x * S + 3, y: n.y * S + 3, width: S - 6, height: S - 6, rx: 6, fill: g ? "#3d8fe6" : "#e8a02a", "fill-opacity": g ? .17 : 0, stroke: g ? "#8cc4ff" : "#e8a02a", "stroke-opacity": g ? .45 : .5, "stroke-width": 1.2, "stroke-dasharray": g ? "none" : "3 5" }, hi);
     });
     /* spoor: waar wie vandaan kwam */
     m.tokens.forEach(t => { const f = parse(m.from[t.name]); if (!f) return; const a = mid(f[0], f[1], t.size), b = mid(t.x, t.y, t.size);
