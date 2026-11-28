@@ -10,6 +10,17 @@
   const norm = s => Array.from(String(s == null ? "" : s)).map(c => (c.normalize("NFD")[0] || c).toLowerCase()[0] || c).join("");
   /* alleen een bestandsnaam uit assets/docs/, nooit een los adres */
   const image = d => d && /^[a-z0-9_-]{1,60}\.(webp|jpg|png)$/.test(String(d.image || "")) ? "assets/docs/" + d.image : "";
+  /* de ruwe Stand tonen zonder stukken die alleen voor een ander zijn, en ze bij opslaan weer terugzetten */
+  const forOther = (d, pc) => !!(d && typeof d === "object" && d.for && !(pc && norm(d.for) === norm(pc)));
+  const pickDocs = (state, test) => Object.entries((state && state.documents) || {}).filter(([k, d]) => test(d)).reduce((o, [k, d]) => (o[k] = d, o), {});
+  function hideOthers(state, pc) {
+    const count = Object.keys(pickDocs(state, d => forOther(d, pc))).length;
+    return { state: count ? Object.assign({}, state, { documents: pickDocs(state, d => !forOther(d, pc)) }) : state, count };
+  }
+  function restoreHidden(edited, current, pc) {
+    const hidden = pickDocs(current, d => forOther(d, pc));
+    return Object.keys(hidden).length ? Object.assign({}, edited, { documents: Object.assign({}, edited && edited.documents, hidden) }) : edited;
+  }
   const itemText = x => x == null ? "" : typeof x !== "object" ? String(x) : String(x.name || x.title || "");
   /* stukken die dit personage mag zien (zonder "for": allebei), nieuwste eerst */
   function documents(state, pc) {
@@ -73,5 +84,5 @@
     hits.sort((a, b) => b.round - a.round || a.i - b.i);
     return { total: hits.length, hits: hits.slice(0, limit || 40) };
   }
-  return { KINDS, image, norm, documents, items, stamp, compact, entries, search };
+  return { KINDS, image, norm, hideOthers, restoreHidden, documents, items, stamp, compact, entries, search };
 });

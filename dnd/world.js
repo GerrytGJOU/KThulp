@@ -843,10 +843,13 @@
     const act4 = ["MAIN-A4", "MAIN-A4-MSG", "MAIN-A4-CORRIDOR", "MAIN-A4-DISINFO"].some(id => world.quests && world.quests[id] && (world.quests[id].status === "available" || world.quests[id].status === "active" || world.quests[id].status === "completed" || world.quests[id].status === "failed"));
     if (act4) { const ev = evaluateEndings(world); out.push("Afloop-kandidaten (richtsnoer, jij beslist): " + (ev.pending ? "nog niet beslist (doelen " + Object.keys(ev.goals).map(k => k + "=" + (ev.goals[k] || "-")).join(", ") + ")" : ev.candidates.map(c => c.label + " (" + c.why + ")").join("; "))); }
     const nextNum = (obj, re) => Object.keys(obj || {}).reduce((m, k) => { const x = re.exec(k); return x ? Math.max(m, Number(x[1])) : m; }, 0) + 1;
-    out.push("Vrije ID's voor nieuwe records (bestaande ID's nooit hergebruiken): NPC-E" + String(nextNum(world.npcs, /^NPC-E(\d+)$/)).padStart(2, "0") + ", DQ-" + String(nextNum(world.quests, /^DQ-(\d+)$/)).padStart(4, "0") + ", AG-D" + nextNum(world.agendas, /^AG-D(\d+)$/));
+    /* wat nooit mag wegvallen als de context vol is, staat in "end": dat wordt niet afgekapt */
+    const end = [];
+    end.push("Vrije ID's voor nieuwe records (bestaande ID's nooit hergebruiken): NPC-E" + String(nextNum(world.npcs, /^NPC-E(\d+)$/)).padStart(2, "0") + ", DQ-" + String(nextNum(world.quests, /^DQ-(\d+)$/)).padStart(4, "0") + ", AG-D" + nextNum(world.agendas, /^AG-D(\d+)$/));
     const dead = Object.values(world.npcs || {}).filter(n => n.status === "deceased").map(n => n.name);
-    if (dead.length) out.push("Overleden (niet laten terugkomen): " + dead.join(", "));
-    return out.join("\n").slice(0, max);
+    if (dead.length) end.push("Overleden (niet laten terugkomen): " + dead.join(", "));
+    const tail = end.join("\n");
+    return out.join("\n").slice(0, Math.max(0, max - tail.length - 1)) + "\n" + tail;
   }
 
   /* ---------- statische controle van een hele wereld (verwijzingen, statussen, tijdlijn) ---------- */

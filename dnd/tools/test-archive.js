@@ -32,4 +32,11 @@ t("zoeken verraadt niets: geen briefje of kennis van de ander, geen geheime veld
   eq(A.search(A.entries(data("Tharon")), "alleen voor jou").total, 1);
 });
 t("afbeelding alleen uit assets/docs", () => { eq(A.image({ image: "schets_brug.webp" }), "assets/docs/schets_brug.webp"); eq([A.image({ image: "../x.webp" }), A.image({ image: "https://x.nl/a.png" }), A.image({})], ["", "", ""]); });
+t("Standweergave: stukken van een ander eruit, en bij opslaan weer terug", () => {
+  const s = st(), r = A.hideOthers(s, "Wulfgrim");
+  ok(!r.state.documents.b && r.state.documents.a, "verkeerde stukken verborgen"); eq(r.count, 1); ok(s.documents.b, "oorspronkelijke Stand aangepast");
+  const edited = JSON.parse(JSON.stringify(r.state)); edited.documents.a.title = "Nieuw"; delete edited.documents.c;
+  const back = A.restoreHidden(edited, s, "Wulfgrim"); eq(back.documents.b, s.documents.b); eq(back.documents.a.title, "Nieuw"); ok(!back.documents.c, "eigen verwijdering teruggedraaid");
+  eq(A.hideOthers(s, "Tharon").count, 0); eq(A.hideOthers(s, undefined).count, 1); eq(A.restoreHidden({}, s, "Wulfgrim").documents, { b: s.documents.b });
+});
 console.log(pass + " geslaagd, " + fail + " mislukt"); process.exit(fail ? 1 : 0);

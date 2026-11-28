@@ -725,5 +725,16 @@ t("op level werkt en mag niet boven de PC's uit", () => {
 });
 t("partyLevel is het laagste level van de levende PC's", () => eq(W.partyLevel({ a: { player: "x", level: 5 }, b: { player: "y", level: 4 }, c: { player: "z", level: 1, dead: true }, d: { level: 2 } }), 4));
 
+t("overledenen en vrije ID's vallen nooit uit een volle context", () => {
+  const npcs = { "NPC-E01": { id: "NPC-E01", name: "Oude Bram", status: "deceased" } }, companions = {}, events = {};
+  for (let i = 2; i <= 40; i++) npcs["NPC-E" + i] = { id: "NPC-E" + i, name: "Dorpeling " + i, status: "recruited" };
+  for (let i = 2; i <= 9; i++) companions["NPC-E" + i] = { id: "NPC-E" + i, stage: "active", mode: "full", hp: { cur: 1, max: 1 }, resources: {}, evidence: [{ text: "Een uitvoerige waarneming. ".repeat(20) }] };
+  for (let i = 1; i <= 4; i++) events["e" + i] = { type: "offscreen", t: i, summary: "Een lange gebeurtenis buiten beeld. ".repeat(25) };
+  [1500, 4500, 6000].forEach(max => {
+    const c = W.worldContext({ calendar: { y: 3018, m: 10, d: 24 }, npcs, companions, events }, { hay: "", maxChars: max });
+    yes(c.length <= max, "te lang: " + c.length + " bij " + max); yes(/Overleden \(niet laten terugkomen\): Oude Bram/.test(c), "overledene weg bij " + max); yes(c.indexOf("Vrije ID's") >= 0, "vrije ID's weg bij " + max); yes(c.startsWith("Datum:"), "begin weg");
+  });
+});
+
 console.log(pass + " geslaagd, " + fail + " mislukt");
 process.exit(fail ? 1 : 0);

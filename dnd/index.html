@@ -320,7 +320,7 @@ footer{padding-top:2px;padding-bottom:2px;font-size:10px}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script>
-<script src="world.js?v=16"></script>
+<script src="world.js?v=17"></script>
 <script src="items.js?v=5"></script>
 <script src="map-data.js?v=1"></script>
 <script src="settings-canon.js?v=1"></script>
@@ -354,7 +354,7 @@ footer{padding-top:2px;padding-bottom:2px;font-size:10px}
 <script src="levelup.js?v=3"></script>
 <script src="battlemap.js?v=7"></script>
 <script src="battle-ui.js?v=5"></script>
-<script src="archive.js?v=2"></script>
+<script src="archive.js?v=3"></script>
 <script src="tracker.js?v=2"></script>
 <script src="tracker-ui.js?v=1"></script>
 <script src="undo.js?v=1"></script>
@@ -379,7 +379,7 @@ let diaryTab=(function(){try{return localStorage.getItem('dnd_diarytab')||'sum'}
 let cfg={}, npcs={}, locs={}, chars={}, index={}; let sceneKey='', editKey=null, editDraft='', lastSide='';              // globaal
 let wQuests={}, wCal=null, wBack={}, wNpcs={}, wLocs={}, mapData=null, mapSel=null, mapView={s:1,x:0,y:0,init:false,map:null};
 let turn=null, canon={}, msgs=[], oocs=[], pending={}, stateStr="{}"; // per campagne
-let ptData=null, luOpen=false;
+let ptData=null, luOpen=false, standShown=''; /* ruwe Stand: pas na bevestiging, per bezoek aan het verhaal */
 let tab='game', draft="", rollDraft="", composeRound=null;
 let listeners=[];
 const LEASE_MS=3*60*1000;
@@ -530,7 +530,7 @@ function latestId(){
   const ids=Object.keys(index); if(!ids.length) return null;
   return ids.sort((a,b)=>(index[b].lastPlayed||0)-(index[a].lastPlayed||0))[0];
 }
-function leaveCampaign(){campSet=null; setTimeout(ctxChanged,0); /* na de wissel van cid: titel, kop en footer volgen de setting van de campagne */
+function leaveCampaign(){campSet=null; standShown=''; setTimeout(ctxChanged,0); /* na de wissel van cid: titel, kop en footer volgen de setting van de campagne */
   listeners.forEach(([r,e,f])=>r.off(e,f));listeners=[];
   cid=null;turn=null;canon={};mapData=null;mapSel=null;mapView={s:1,x:0,y:0,init:false,map:null};sceneKey='';editKey=null;threadShow=10;seenNarr=null;msgs=[];oocs=[];pending={};stateStr="{}";draft="";rollDraft="";
 }
@@ -3019,13 +3019,16 @@ function renderOoc(){
 async function renderStand(){
   if(screen!=='camp') return;
   const box=$('#standbox'), C=cid;
-  let pretty=stateStr; try{pretty=JSON.stringify(JSON.parse(stateStr),null,1)}catch(e){}
-  box.innerHTML=BACK+`<h2>Huidige Stand</h2><textarea id="stedit" style="min-height:260px;font-family:monospace;font-size:13px"></textarea>
-  <div class="row" style="margin-top:6px"><button class="b" id="stsave">Stand opslaan</button></div>
-  <h2>Versies</h2><div id="vers">Laden…</div>`;
-  $('#stedit').value=pretty;
-  $('#stsave').onclick=async()=>{
-    try{const o=JSON.parse($('#stedit').value);await db.ref(cp('state',C)).set(JSON.stringify(o));
+  let pretty=stateStr, verborgen=0; try{const h=Archive.hideOthers(JSON.parse(stateStr),myName()); verborgen=h.count; pretty=JSON.stringify(h.state,null,1)}catch(e){}
+  const open=standShown===C;
+  box.innerHTML=BACK+'<h2>Huidige Stand</h2>'+(open
+    ?(verborgen?'<p><small>'+verborgen+(verborgen===1?' stuk dat alleen voor een ander is, staat hier niet; het blijft':' stukken die alleen voor een ander zijn, staan hier niet; ze blijven')+' bewaard.</small></p>':'')+'<textarea id="stedit" aria-label="Ruwe Stand" style="min-height:260px;font-family:monospace;font-size:13px"></textarea><div class="row" style="margin-top:6px"><button class="b" id="stsave">Stand opslaan</button></div>'
+    :'<p><small>De ruwe Stand kan dingen bevatten die je personage niet weet.</small></p><div class="row"><button class="b alt" id="stshow">Toon ruwe Stand (spoiler!)</button></div>')+
+  '<h2>Versies</h2><div id="vers">Laden…</div>';
+  if(!open) $('#stshow').onclick=()=>{ if(confirm('De ruwe Stand kan spoilers bevatten. Toch tonen?')){ standShown=C; renderStand(); } };
+  else $('#stedit').value=pretty;
+  if(open) $('#stsave').onclick=async()=>{
+    try{const nu=JSON.parse((await db.ref(cp('state',C)).get()).val()||'{}'), o=Archive.restoreHidden(JSON.parse($('#stedit').value),nu,myName());await db.ref(cp('state',C)).set(JSON.stringify(o));
       await db.ref(cp('messages',C)).push(sysMsg(me.name+' heeft de Stand handmatig aangepast.'));alert('Opgeslagen.')}catch(e){alert('Ongeldige JSON: '+e.message)}
   };
   const vs=await db.ref(cp('stands',C)).orderByKey().limitToLast(15).get();
