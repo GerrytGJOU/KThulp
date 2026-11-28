@@ -409,6 +409,7 @@ function cmdApply(cid, file, flags) {
     Object.keys(cm.set).forEach(pth => { up[cp(cid, pth)] = cm.set[pth]; });
     cm.prev.forEach(x => worldPrev.push(x));
   }
+  { const ch = Tracker.changes(state, newState); if (ch.length) nm.changes = ch; }
   const sj = JSON.stringify(newState), rk = String(round + 1).padStart(5, "0");
   up[cp(cid, "state")] = sj;
   up[cp(cid, "stands/" + rk)] = { json: sj, round: round + 1, t: now, undo: { nextState: sj, scene: sceneUndo, created: created, mapPrev: mapPrev, worldPrev: worldPrev, prevNotes: Object.keys(notes).length ? notes : null, prevState: typeof stateStr === "string" ? stateStr : "{}", turn, pend: pendE.map(([k, p]) => ({ uid: k, ...p })), msgs: msgKeys, logs: logKeys } };

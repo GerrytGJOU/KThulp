@@ -310,6 +310,7 @@ nav button{padding:7px 2px;font-size:13px}
 footer{padding-top:2px;padding-bottom:2px;font-size:10px}
 }
 #netbar{background:#5a3a0c;color:#ffe9b0;border-bottom:1px solid var(--gold);padding:6px 12px;font-size:14px;text-align:center}#netbar:empty{display:none}
+.chg{margin-top:8px;padding-top:6px;border-top:1px dashed rgba(90,60,20,.45);font-size:13px;line-height:1.4;overflow-wrap:anywhere}.chg b{font-variant:small-caps;letter-spacing:.06em;margin-right:4px}
 </style>
 </head>
 <body>
@@ -357,7 +358,7 @@ footer{padding-top:2px;padding-bottom:2px;font-size:10px}
 <script src="battlemap.js?v=7"></script>
 <script src="battle-ui.js?v=5"></script>
 <script src="archive.js?v=3"></script>
-<script src="tracker.js?v=2"></script>
+<script src="tracker.js?v=3"></script>
 <script src="tracker-ui.js?v=1"></script>
 <script src="undo.js?v=1"></script>
 <script>
@@ -937,11 +938,12 @@ function renderGame(){
     if(m.type==='action') BattleMapChips(txt).forEach(x=>wm.push(x));
     if(m.type==='action') txt=BMUI.strip(txt).replace(/\s*\[worp:\s*([^\]]*)\]/gi,(x,y)=>{wm.push(y.trim());return ''});
     const chips=(m.rolls||[]).map(rollChip).concat(wm.map(w=>'<span class="rc">'+(w.indexOf('👣')===0||w.indexOf('✨')===0?'':'🎲 ')+esc(w)+'</span>')).join('');
-    const body=md(txt)+(chips?'<div class="rolls">'+chips+'</div>':'');
+    const chg=m.type==='narration'&&Array.isArray(m.changes)&&m.changes.length?'<div class="chg" aria-label="Veranderd in deze beurt"><b>Veranderd</b>'+m.changes.map(x=>'<div>'+esc(x)+'</div>').join('')+'</div>':'';
+    const body=md(txt)+(chips?'<div class="rolls">'+chips+'</div>':'')+chg;
     const ptHtml=p=>'<div class="pts"><img class="pt" src="'+npcs[p[0]].img+'" data-zoom="'+p[0]+'" alt="'+esc(p[1])+'" title="'+esc(p[1])+'"><div class="ptn">'+esc(ptName(p[1]))+'</div></div>';
     let inner;
     if(m.type==='narration'&&pts.length){
-      inner=narrBlocks(txt,pts).map(x=>{const bd=md(x.b); return x.pt?'<div class="mrow">'+ptHtml(x.pt)+'<div class="mtxt">'+bd+'</div></div>':'<div class="mpar">'+bd+'</div>'}).join('')+(chips?'<div class="rolls">'+chips+'</div>':'');
+      inner=narrBlocks(txt,pts).map(x=>{const bd=md(x.b); return x.pt?'<div class="mrow">'+ptHtml(x.pt)+'<div class="mtxt">'+bd+'</div></div>':'<div class="mpar">'+bd+'</div>'}).join('')+(chips?'<div class="rolls">'+chips+'</div>':'')+chg;
     } else if(pts.length) inner='<div class="mrow"><div class="pts"><img class="pt" src="'+npcs[pts[0][0]].img+'" data-zoom="'+pts[0][0]+'" alt="'+esc(pts[0][1])+'"></div><div class="mtxt">'+body+'</div></div>';
     else inner=body;
     if(m.type==='narration'&&m.loc&&locs[m.loc]&&locs[m.loc].img) inner='<img class="locpic" src="'+locs[m.loc].img+'" data-zoom="loc:'+m.loc+'" alt="'+esc(locs[m.loc].name||'')+'" title="'+esc(locs[m.loc].name||'')+'">'+inner;
@@ -1363,6 +1365,7 @@ ${compTxt?'# COMPANION-LEVEL (actieve companions zijn altijd van het level van d
     if(out.speakers.length) nm.speakers=out.speakers;
     if(out.rolls.length) nm.rolls=out.rolls;
     if(newDocs.length) nm.docs=newDocs;
+    { const ch=Tracker.changes(state,newState); if(ch.length) nm.changes=ch; }
     msgKeys.push(nk); up[cp('messages/'+nk,C)]=nm;
     out.logEntries.forEach(l=>{if(l&&l.fact){const k=db.ref(cp('log',C)).push().key;logKeys.push(k);up[cp('log/'+k,C)]={fact:String(l.fact),inGameDate:String(l.inGameDate||''),round:round+1,t:now}}});
     out.newNpcs.forEach(n=>{const k=slug(n.name); if(!npcs[k]){ created.push('npcs/'+k); up[tblPath('npcs',C)+'/'+k]={name:n.name.trim(),visual:String(n.visual||'').slice(0,1500),t:now,from:C}}});
@@ -2013,6 +2016,13 @@ function playerNames(){const l=Array.isArray(cfg.players)?cfg.players.slice():['
 function myChar(){
   if(screen==='camp'){const p=partyOf(); if(p){const k=p[me&&me.name]; return k&&chars[k]&&!chars[k].dead?{k,...chars[k]}:null}}
   const l=allChars().filter(c=>!c.dead); return l.find(c=>me&&c.player===me.name)||null}
+/* spreukaanval en Spell Save DC: wat op het blad staat gaat voor; anders berekend uit de class (null = geen spreukgebruiker) */
+function spellStats(c){
+  const info=String((c&&c.spellInfo)||''), cls=CC_CLASSES[c&&c.class], num=re=>{const m=info.match(re); return m?Number(m[1]):null};
+  let atk=num(/spell attack(?:\s*bonus)?\s*:?\s*\+?\s*(\d+)/i), dc=num(/spell save dc\s*:?\s*(\d+)/i)??num(/\bDC\s*:?\s*(\d+)/);
+  if(cls&&cls.caster&&cls.sab){ const base=pbOf(c)+amod(c,cls.sab); if(atk===null) atk=base; if(dc===null) dc=8+base; }
+  return atk===null?null:{atk,dc};
+}
 function rollList(c,rage){
   const pb=pbOf(c), out=[];
   out.push({key:'init',group:'Initiative',label:'Initiative',bonus:amod(c,'dex')+(Number(c.initiativeBonus)||0)});
@@ -2020,6 +2030,7 @@ function rollList(c,rage){
   ABIL.forEach(([k,n,s])=>out.push({key:'save:'+k,group:'Saving Throw',label:n+' Saving Throw',bonus:amod(c,k)+((c.saves||[]).includes(k)?pb:0)}));
   SKILLS.forEach(([k,n,a])=>out.push({key:'skill:'+k,group:'Skill',label:n,bonus:skillBonus(c,k,rage)}));
   attacksOf(c).forEach((a,i)=>out.push({key:'atk:'+i,group:'Attack',label:(a.name||'Aanval')+' (attack)',bonus:amod(c,a.ability||'str')+(a.prof===false?0:pb)+(Number(a.extra)||0)}));
+  const sp=spellStats(c); if(sp) out.push({key:'spell:atk',group:'Spell'+(sp.dc!==null?' (Save DC '+sp.dc+')':''),label:'Spell attack',bonus:sp.atk});
   return out;
 }
 function findRoll(c,key,rage){return rollList(c,rage).find(r=>r.key===key)||null}
@@ -2029,6 +2040,7 @@ function matchCheck(text){
   let m=t.match(/(strength|dexterity|constitution|intelligence|wisdom|charisma|kracht|behendigheid|lichaamsbouw|conditie|intelligentie|wijsheid)\s*(?:\(?[a-z ]*\)?\s*)?(saving throw|saving|save|redding)/);
   if(m){const k=abKey(m[1]); if(k) return 'save:'+k;}
   if(/initiative|initiatief/.test(t)) return 'init';
+  if(/spell ?attack|spreukaanval/.test(t)) return 'spell:atk';
   for(const [k,n] of SKILLS){ if(t.includes(n.toLowerCase())) return 'skill:'+k; }
   for(const w of Object.keys(SKNL)){ if(t.includes(w)) return 'skill:'+SKNL[w]; }
   m=t.match(/(strength|dexterity|constitution|intelligence|wisdom|charisma|kracht|behendigheid|lichaamsbouw|intelligentie|wijsheid)\s*(check|test|proef)/);
@@ -2123,7 +2135,7 @@ function rollRowHtml(){
 function updateRoll(){
   const c=myChar(), out=$('#rout'); if(!c||!out||isGen(c)) return;
   let r=rollKey?findRoll(c,rollKey,rollRage):null; const nat=Number(rollNat);
-  const info=r?dmgInfo(c,rollKey,rollRage,rollCleave,rollHew):null, isAtk=!!r&&r.key.indexOf('atk:')===0;
+  const info=r?dmgInfo(c,rollKey,rollRage,rollCleave,rollHew):null, isAtk=!!r&&(r.key.indexOf('atk:')===0||r.key==='spell:atk');
   const tr=$('#rtgtrow');
   if(tr){
     const fight=isAtk?combatInfo(getState()):null, foes=fight?fight.list.filter(x=>x.foe&&!x.out).map(x=>String(x.o.name)):[];

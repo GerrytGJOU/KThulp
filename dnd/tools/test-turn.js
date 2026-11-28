@@ -50,6 +50,7 @@ function checkTurn(c) {
   assert.deepStrictEqual(narr[0].docs, ["briefje"], "nieuw stuk niet gemeld bij het bericht");
   assert.strictEqual(JSON.parse(c.state).documents.briefje.round, 2);
   assert(c.map && JSON.stringify(c.map).includes(PLACE), "kaartplaats niet bijgewerkt");
+  assert.deepStrictEqual(narr[0].changes, ["Aria: HP 12 → 7, Second Wind 2/2 → 1/2"], "wijzigingen niet bij het bericht");
   const undo = c.stands["00002"].undo;
   assert(Array.isArray(undo.mapPrev) && undo.mapPrev.length, "kaart staat niet in het terugdraairecord");
   assert(!undo.turn.claim && !undo.turn.writing && !c.turn.claim && !c.turn.writing, "claim blijft achter in de beurt");

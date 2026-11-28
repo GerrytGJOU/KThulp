@@ -208,5 +208,44 @@
     return ((r.errors.length ? "De vorige beurt had onmogelijke waarden: " + r.errors.join("; ") + ". " : "") + (r.warnings.length ? "Controleer: " + r.warnings.join("; ") + ". " : "") + "De spelers zien deze melding niet.").slice(0, 500);
   }
 
-  return { CONDITIONS, CONC, parseRes, conditions, concentrationSpells, hpCur, hitDiceMax, apply, settle, report, marks, guard, guardNote };
+  /* ---------- wat veranderde deze beurt (voor onder de vertelling) ----------
+     Eén regel per personage of metgezel, plus de opdrachten. Alleen wat de spelers ook in de app zien. */
+  const PC_KNOWN = ["player", "name", "hp", "resources", "inventory", "equipped", "conditions", "concentration", "deathSaves", "selfLog", "location", "knowledge"];
+  const shown = v => isObj(v) && (v.current !== undefined || v.cur !== undefined) ? (v.current !== undefined ? v.current : v.cur) + (v.max != null ? "/" + v.max : "") : isObj(v) ? JSON.stringify(v).slice(0, 30) : String(v).slice(0, 30);
+  function pcChanges(o, p) {
+    const out = [], arrow = (label, a, b) => out.push(label + " " + (a === null || a === undefined || a === "" ? "?" : a) + " → " + b);
+    const oh = isObj(o.hp) ? o.hp : {}, nh = isObj(p.hp) ? p.hp : {};
+    if (hpCur(p) !== null && hpCur(p) !== hpCur(o)) arrow("HP", hpCur(o), hpCur(p));
+    if (num(nh.max) !== null && num(oh.max) !== null && num(nh.max) !== num(oh.max)) arrow("max HP", num(oh.max), num(nh.max));
+    if ((num(nh.temp) || 0) !== (num(oh.temp) || 0)) arrow("tijdelijke HP", num(oh.temp) || 0, num(nh.temp) || 0);
+    const or = o.resources || {}, nr = p.resources || {};
+    Object.keys(Object.assign({}, or, nr)).forEach(k => {
+      if (!changed(or[k], nr[k])) return;
+      if (nr[k] == null) out.push(k + " vervalt"); else if (or[k] == null) out.push(k + " " + shown(nr[k])); else arrow(k, shown(or[k]), shown(nr[k]));
+    });
+    const list = x => (Array.isArray(x) ? x : []).map(itemName).filter(Boolean), oi = list(o.inventory), ni = list(p.inventory);
+    ni.filter(x => oi.indexOf(x) < 0).forEach(x => out.push("+ " + x)); oi.filter(x => ni.indexOf(x) < 0).forEach(x => out.push("− " + x));
+    if (changed(o.equipped, p.equipped) && Array.isArray(p.equipped)) out.push("in gebruik: " + p.equipped.map(itemName).join(", "));
+    const oc = conditions(o), nc = conditions(p);
+    nc.filter(x => oc.indexOf(x) < 0).forEach(x => out.push("+ " + x)); oc.filter(x => nc.indexOf(x) < 0).forEach(x => out.push("− " + x));
+    if ((p.concentration || "") !== (o.concentration || "")) out.push(p.concentration ? "concentreert op " + p.concentration : "concentratie gestopt");
+    if (p.location && p.location !== o.location) out.push("plek: " + p.location);
+    Object.keys(p).filter(k => PC_KNOWN.indexOf(k) < 0 && changed(o[k], p[k]) && p[k] != null).forEach(k => { if (o[k] == null) out.push(k + " " + shown(p[k])); else arrow(k, shown(o[k]), shown(p[k])); });
+    if (Array.isArray(p.knowledge) && p.knowledge.some(x => (o.knowledge || []).map(String).indexOf(String(x)) < 0)) out.push("weet iets nieuws");
+    return out;
+  }
+  function changes(prev, next) {
+    const out = [];
+    ["pcs", "companions"].forEach(kind => Object.entries((next && next[kind]) || {}).forEach(([n, p]) => {
+      const o = ((prev && prev[kind]) || {})[n]; if (!isObj(p) || !isObj(o)) return;
+      const c = pcChanges(o, p); if (c.length) out.push(n + ": " + c.join(", "));
+    }));
+    const titles = (s, k) => (((s && s.quests) || {})[k] || []).map(q => typeof q === "string" ? q : (q && q.title) || "").filter(Boolean);
+    const fresh = titles(next, "open").filter(t => titles(prev, "open").indexOf(t) < 0), done = titles(next, "completed").filter(t => titles(prev, "completed").indexOf(t) < 0);
+    const q = fresh.map(t => "nieuw ‘" + t + "’").concat(done.map(t => "afgerond ‘" + t + "’"));
+    if (q.length) out.push("Opdrachten: " + q.join(", "));
+    return out;
+  }
+
+  return { changes, CONDITIONS, CONC, parseRes, conditions, concentrationSpells, hpCur, hitDiceMax, apply, settle, report, marks, guard, guardNote };
 });

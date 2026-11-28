@@ -80,4 +80,13 @@ t("guard: metgezellen en vijanden", () => {
   const r = guard((x, n) => { n.companions.Pony.hp.current = 40; n.initiative.order[0].health = -20; }, p);
   eq([r.state.companions.Pony.hp.current, r.state.initiative.order[0].health, r.errors.length], [11, 0, 2]);
 });
+t("changes: wat de beurt aan de personages en opdrachten veranderde", () => {
+  const p = { pcs: { Aria: { hp: { current: 20, max: 28, temp: 0 }, resources: { Rage: "2/2", Slots: { current: 2, max: 2 }, Oud: "1" }, inventory: ["Touw", { name: "Potion" }], conditions: ["Prone"], knowledge: ["a"], location: "Poort", san: { current: 60, max: 99 } }, Ben: { hp: 5 } }, companions: { Pony: { hp: { current: 9, max: 11 } } }, quests: { open: [{ title: "Poort" }], completed: [] } };
+  const n = JSON.parse(JSON.stringify(p)), a = n.pcs.Aria;
+  a.hp = { current: 15, max: 30, temp: 4 }; a.resources = { Rage: "1/2", Slots: { current: 1, max: 2 }, Nieuw: "3/3" }; a.inventory = ["Touw", "Sleutel"]; a.conditions = ["Poisoned"]; a.knowledge = ["a", "b"]; a.location = "Hof"; a.concentration = "Bless"; a.san.current = 55;
+  n.companions.Pony.hp.current = 3; n.quests = { open: [{ title: "Zoek de bode" }], completed: [{ title: "Poort" }] };
+  const c = T.changes(p, n);
+  eq(c, ["Aria: HP 20 → 15, max HP 28 → 30, tijdelijke HP 0 → 4, Rage 2/2 → 1/2, Slots 2/2 → 1/2, Oud vervalt, Nieuw 3/3, + Sleutel, − Potion, + Poisoned, − Prone, concentreert op Bless, plek: Hof, san 60/99 → 55/99, weet iets nieuws", "Pony: HP 9 → 3", "Opdrachten: nieuw ‘Zoek de bode’, afgerond ‘Poort’"]);
+  eq(T.changes(p, JSON.parse(JSON.stringify(p))), []); eq(T.changes({}, {}), []);
+});
 console.log(pass + " geslaagd, " + fail + " mislukt"); process.exit(fail ? 1 : 0);
