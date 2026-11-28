@@ -379,6 +379,9 @@ function cmdApply(cid, file, flags) {
     wplan = v.plan; v.warnings.forEach(w => console.log("let op:", w));
   }
   const adv = BattleMap.advance(state, pend, out.statePatch, deepMerge), newState = adv.state;
+  const guard = Tracker.guard(state, newState, vals(chars));
+  if (guard.errors.length && !flags.force) throw new Error("onmogelijke waarden in statePatch:\n- " + guard.errors.map(e => e.replace(/ \([^()]*\)$/, "")).join("\n- ") + "\nCorrigeer het JSON-bestand en probeer opnieuw (niets is opgeslagen). Klopt het toch, gebruik --force.");
+  guard.warnings.forEach(w => console.log("let op (stand):", w));
   Tracker.settle(newState);
   const newDocs = Archive.stamp(state, newState, round + 1);
   if (newDocs.length) nm.docs = newDocs;
@@ -389,6 +392,7 @@ function cmdApply(cid, file, flags) {
   const newNotes = { ...notes }; for (const [k, v] of Object.entries(out.dmNotes)) { if (v === null) delete newNotes[k]; else newNotes[k] = v; }
   const kn = World.knowledgeNote(World.knowledgeCheck(newState));
   if (kn) { newNotes.kenniscontrole = kn; console.log("let op:", kn); } else delete newNotes.kenniscontrole;
+  { const sn = Tracker.guardNote({ errors: [], warnings: guard.warnings }); if (sn) newNotes.standcontrole = sn; else delete newNotes.standcontrole; }
   up[cp(cid, "dmnotes")] = Object.keys(newNotes).length ? newNotes : null;
   const worldPrev = []; let mapPrev = [];
   if (MAPL) try {
@@ -485,12 +489,15 @@ function cmdNewOther(title, flags) {
   console.log("Verhaal aangemaakt: " + id + " (" + title + "; setting " + S.name + ", spelsysteem " + R.label + "). Speel de opening: node dnd/tools/claude-dm.js context " + id + " --canon");
 }
 /* Losse statePatch (bijv. dagboek aanvullen) zonder beurt: deep merge in de Stand en in de laatste Stand-versie; ronde, status en aan-zet blijven onaangeroerd. */
-function cmdStatePatch(cid, file) {
+function cmdStatePatch(cid, file, flags) {
   const patch = JSON.parse(fs.readFileSync(file, "utf8"));
   if (!patch || typeof patch !== "object" || Array.isArray(patch)) throw new Error("Patch moet een JSON-object zijn.");
   const stateStr = get("/dnd/" + cp(cid, "state")) || "{}";
   const mergedState = deepMerge(JSON.parse(typeof stateStr === "string" ? stateStr : JSON.stringify(stateStr)), patch);
   const merged = JSON.stringify(mergedState);
+  { const g = Tracker.guard(JSON.parse(typeof stateStr === "string" ? stateStr : JSON.stringify(stateStr)), mergedState, vals(get("/dnd/characters")));
+    if (g.errors.length && !flags.force) throw new Error("onmogelijke waarden:\n- " + g.errors.map(e => e.replace(/ \([^()]*\)$/, "")).join("\n- ") + "\nNiets is opgeslagen. Klopt het toch, gebruik --force.");
+    g.warnings.forEach(w => console.log("let op (stand):", w)); }
   const kn = World.knowledgeNote(World.knowledgeCheck(mergedState));
   const up = { [cp(cid, "state")]: merged, [cp(cid, "dmnotes/kenniscontrole")]: kn };
   if (kn) console.log("let op:", kn);
@@ -538,7 +545,7 @@ try {
   else if (cmd === "summary") cmdSummary(pos[1], pos[2], pos[3]);
   else if (cmd === "summary-todo") cmdSummaryTodo(pos[1], flags);
   else if (cmd === "canon-put") cmdCanonPut(pos[1], pos[2], pos[3], pos[4], flags);
-  else if (cmd === "state-patch") cmdStatePatch(pos[1], pos[2]);
+  else if (cmd === "state-patch") cmdStatePatch(pos[1], pos[2], flags);
   else if (cmd === "log") cmdLog(pos[1], flags);
   else if (cmd === "log-edit") cmdLogEdit(pos[1], pos[2]);
   else if (cmd === "memory-add") cmdMemory(pos[1], pos[2]);

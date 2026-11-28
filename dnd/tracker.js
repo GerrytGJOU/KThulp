@@ -145,5 +145,68 @@
     return r;
   }
 
-  return { CONDITIONS, CONC, parseRes, conditions, concentrationSpells, hpCur, hitDiceMax, apply, settle, report, marks };
+  /* ---------- controle op de beurt van de DM ----------
+     Kijkt alleen naar wat de beurt veranderde. errors = onmogelijke waarden (in "state" begrensd of teruggezet);
+     warnings = opvallend maar mogelijk (niet aangepast). */
+  const changed = (a, b) => JSON.stringify(a) !== JSON.stringify(b);
+  const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
+  const itemName = x => String(isObj(x) ? x.name || x.title || "" : x == null ? "" : x).trim();
+  function guard(prev, next, chars) {
+    const state = JSON.parse(JSON.stringify(next || {})), old = prev || {}, errors = [], warnings = [];
+    const err = (who, what, fix) => errors.push(who + ": " + what + " (" + fix + ")");
+    /* HP van een personage of metgezel: huidige tussen 0 en maximum, temp niet negatief */
+    function checkHp(who, p, o, sheetMax) {
+      if (!changed(p.hp, o.hp)) return;
+      const oldCur = hpCur(o);
+      if (hpCur(p) === null) { if (oldCur !== null) { err(who, "HP is geen getal meer", "teruggezet"); p.hp = o.hp; } return; }
+      const h = isObj(p.hp) ? p.hp : null, oldMax = num(o.hp && o.hp.max);
+      if (h && h.max !== undefined && !(num(h.max) > 0) && oldMax) { err(who, "maximum HP " + h.max, "teruggezet op " + oldMax); h.max = oldMax; }
+      const max = (h && num(h.max)) || oldMax || num(sheetMax), cur = hpCur(p), set = v => { if (h) setHp(p, null, v); else p.hp = v; };
+      if (oldMax && max !== oldMax) warnings.push(who + ": maximum HP van " + oldMax + " naar " + max);
+      if (cur < 0) { err(who, "HP " + cur, "op 0 gezet"); set(0); }
+      else if (max && cur > max) { err(who, "HP " + cur + " bij een maximum van " + max, "op " + max + " gezet"); set(max); }
+      if (h && num(p.hp.temp) < 0) { err(who, "tijdelijke HP " + p.hp.temp, "op 0 gezet"); p.hp.temp = 0; }
+    }
+    function checkRes(who, name, v, c) {
+      const clamp = (cur, max) => Math.max(0, max === null ? cur : Math.min(max, cur));
+      const bad = (shown, fixed) => err(who, name + " " + shown, "op " + fixed + " gezet");
+      if (typeof v === "number") { if (v < 0) { bad(v, 0); return 0; } return v; }
+      if (isObj(v)) { const k = v.current !== undefined ? "current" : "cur", cur = num(v[k]); if (cur === null) return v; const n = clamp(cur, num(v.max)); if (n === cur) return v; bad(cur + "/" + v.max, n); return Object.assign({}, v, { [k]: n }); }
+      const s = String(v); let m;
+      if ((m = /^(\s*)(-?\d+)(\s*\/\s*(-?\d+).*)$/.exec(s))) { const max = Math.max(0, Number(m[4])), n = clamp(Number(m[2]), max); if (n === Number(m[2])) return v; const out = m[1] + n + m[3]; bad(s, out); return out; }
+      if ((m = /^(\s*)(-?\d+)(\s*d\s*\d+.*)?$/i.exec(s))) {
+        const h = hitDiceMax(c), max = /hit dic?e/i.test(name) ? (h && h.n) || num((c || {}).level) : null, n = clamp(Number(m[2]), max);
+        if (n === Number(m[2])) return v; const out = m[1] + n + (m[3] || ""); bad(s, out); return out;
+      }
+      return v; /* vrije tekst: niet te beoordelen */
+    }
+    const sheet = name => (chars || []).find(c => c && lower(c.name || "") === lower(name)) || {};
+    Object.keys(old.pcs || {}).forEach(n => { if (old.pcs[n] && !(state.pcs && isObj(state.pcs[n]))) { err(n, "verdwijnt uit de Stand", "teruggezet"); state.pcs = Object.assign({}, state.pcs, { [n]: old.pcs[n] }); } });
+    Object.entries(state.pcs || {}).forEach(([n, p]) => {
+      if (!isObj(p)) return;
+      const o = (old.pcs || {})[n] || {}, c = sheet(n);
+      checkHp(n, p, o, c.hpMax);
+      Object.entries(p.resources || {}).forEach(([k, v]) => { if (v != null && changed(v, (o.resources || {})[k])) p.resources[k] = checkRes(n, k, v, c); });
+      if (Array.isArray(o.inventory) && changed(p.inventory, o.inventory)) {
+        if (!Array.isArray(p.inventory)) { err(n, "inventaris is geen lijst meer", "teruggezet"); p.inventory = o.inventory; return; }
+        const now = p.inventory.map(x => lower(itemName(x))), gone = o.inventory.map(itemName).filter(x => x && now.indexOf(lower(x)) < 0);
+        if (gone.length >= 3 || (o.inventory.length >= 2 && gone.length === o.inventory.length)) warnings.push(n + ": " + gone.length + " van " + o.inventory.length + " voorwerpen verdwenen (" + gone.slice(0, 5).join(", ") + (gone.length > 5 ? ", …" : "") + ")");
+      }
+    });
+    Object.entries(state.companions || {}).forEach(([n, p]) => { if (isObj(p)) checkHp(n, p, (old.companions || {})[n] || {}, null); });
+    ((state.initiative || {}).order || []).forEach((x, i) => {
+      if (!isObj(x)) return;
+      const o = (((old.initiative || {}).order) || []).find(y => y && y.name === x.name) || {};
+      if (x.health !== undefined && changed(x.health, o.health)) { const h = num(x.health), n = h === null ? 100 : Math.max(0, Math.min(100, h)); if (h !== n) { err(x.name || "deelnemer " + (i + 1), "health " + x.health, "op " + n + " gezet"); x.health = n; } }
+      if (x.hp !== undefined) checkHp(x.name || "deelnemer " + (i + 1), x, o, null);
+    });
+    return { state, errors, warnings };
+  }
+  /* tekst voor de DM-notities (null = niets te melden) */
+  function guardNote(r) {
+    if (!r.errors.length && !r.warnings.length) return null;
+    return ((r.errors.length ? "De vorige beurt had onmogelijke waarden: " + r.errors.join("; ") + ". " : "") + (r.warnings.length ? "Controleer: " + r.warnings.join("; ") + ". " : "") + "De spelers zien deze melding niet.").slice(0, 500);
+  }
+
+  return { CONDITIONS, CONC, parseRes, conditions, concentrationSpells, hpCur, hitDiceMax, apply, settle, report, marks, guard, guardNote };
 });

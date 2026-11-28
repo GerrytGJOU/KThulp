@@ -42,6 +42,7 @@ Een worp van een speler komt binnen als `[worp: ...]` in zijn actie (zie `player
 - `summary <cid> <totRonde> <bestand>`: bewaar een samenvatting (maak er een per 10 tot 15 rondes).
 - `canon-put <cid> <id> "<titel>" <bestand> [--opening] [--keywords=a,b]`: canon-document toevoegen of vervangen.
 - `state-patch <cid> <bestand>`: alleen de Stand aanvullen (bijv. dagboek), zonder beurt; ronde, status en aan-zet blijven ongewijzigd.
+- **Standcontrole** (`apply` en `state-patch`): onmogelijke waarden die jouw patch invoert (HP boven het maximum of negatief, hulpbron boven het maximum of negatief, personage verdwenen, vijand-health buiten 0-100) worden geweigerd; corrigeer het bestand, of gebruik `--force` als het echt klopt. "let op (stand)" (maximum HP gewijzigd, inventaris grotendeels vervangen) is een waarschuwing: controleer of dat de bedoeling is. De in-app DM begrenst zulke waarden en meldt dat in de DM-notitie `standcontrole`.
 - `memory-add <cid> "<tekst>"`: een Herinnering toevoegen (bindend voor de DM).
 
 ## "De DM is bezig"

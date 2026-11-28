@@ -51,4 +51,33 @@ t("na de beurt: logje weg, death saves weg zodra iemand HP heeft; rapport en tek
   s.pcs.Wulfgrim.deathSaves = { success: 1, fail: 1 }; s.pcs.Wulfgrim.hp.current = 5; T.settle(s); ok(!s.pcs.Tharon.selfLog && !s.pcs.Wulfgrim.deathSaves && s.pcs.Tharon.concentration);
   s.pcs.Tharon.hp.current = 0; T.settle(s); ok(!s.pcs.Tharon.concentration, "0 HP breekt concentratie");
 });
+/* ---------- controle op de beurt van de DM ---------- */
+const guard = (patch, prev) => { const p = prev || st(), n = JSON.parse(JSON.stringify(p)); patch(n.pcs.Wulfgrim, n); return T.guard(p, n, [w, Object.assign({ name: "Tharon", hpMax: 36 }, th)]); };
+t("guard: onmogelijke HP en hulpbronnen worden gemeld en begrensd", () => {
+  let r = guard(p => { p.hp.current = 999; p.resources.Rage = "-4/3"; p.resources["Hit Dice"] = "9d12"; });
+  eq(r.errors.length, 3); eq([r.state.pcs.Wulfgrim.hp.current, r.state.pcs.Wulfgrim.resources.Rage, r.state.pcs.Wulfgrim.resources["Hit Dice"]], [53, "0/3", "4d12"]);
+  r = guard(p => { p.hp.current = -5; p.hp.temp = -1; p.resources.Rage = "5/3 (per rust)"; p.resources["Heroic Inspiration"] = -1; });
+  eq([r.state.pcs.Wulfgrim.hp.current, r.state.pcs.Wulfgrim.hp.temp, r.state.pcs.Wulfgrim.resources.Rage, r.state.pcs.Wulfgrim.resources["Heroic Inspiration"]], [0, 0, "3/3 (per rust)", 0]);
+  r = guard(p => { p.hp.current = "veel"; p.resources.Slots = { current: 5, max: 2 }; }); eq([r.state.pcs.Wulfgrim.hp.current, r.state.pcs.Wulfgrim.resources.Slots.current, r.errors.length], [20, 2, 2]);
+});
+t("guard: geldige wijzigingen gaan ongemoeid", () => {
+  const r = guard(p => { p.hp = { current: 60, max: 60, temp: 8 }; p.resources.Rage = "4/4"; p.resources["Hit Dice"] = "0d12"; p.resources.Notitie = "anders"; p.resources.Nieuw = "2/2"; p.inventory = ["Bijl"]; });
+  eq([r.errors, r.warnings.length], [[], 1]); ok(/maximum HP/.test(r.warnings[0]));
+});
+t("guard: oude vreemde waarden die de beurt niet aanraakt tellen niet", () => {
+  const p = st(); p.pcs.Wulfgrim.hp.current = 80; p.pcs.Wulfgrim.resources.Rage = "7/3";
+  eq(guard(x => { x.resources["Heroic Inspiration"] = "1"; }, p).errors, []);
+});
+t("guard: verdwenen personage en vervangen inventaris", () => {
+  const p = st(); p.pcs.Wulfgrim.inventory = ["Bijl", { name: "Touw" }, "10 GP", "Mantel"];
+  let r = guard((x, n) => { delete n.pcs.Tharon; x.inventory = ["Zwaard van Alles"]; }, p);
+  ok(r.state.pcs.Tharon && r.errors.length === 1); eq(r.warnings.length, 1); ok(/Bijl/.test(r.warnings[0]));
+  r = guard(x => { x.inventory = null; }, p); eq(r.state.pcs.Wulfgrim.inventory.length, 4);
+  eq(guard(x => { x.inventory = ["Bijl", { name: "Touw" }, "12 GP", "Mantel", "Appel"]; }, p).warnings, []);
+});
+t("guard: metgezellen en vijanden", () => {
+  const p = st(); p.companions = { Pony: { hp: { current: 5, max: 11 } } }; p.initiative = { order: [{ name: "Wolf", enemy: true, health: 100 }] };
+  const r = guard((x, n) => { n.companions.Pony.hp.current = 40; n.initiative.order[0].health = -20; }, p);
+  eq([r.state.companions.Pony.hp.current, r.state.initiative.order[0].health, r.errors.length], [11, 0, 2]);
+});
 console.log(pass + " geslaagd, " + fail + " mislukt"); process.exit(fail ? 1 : 0);

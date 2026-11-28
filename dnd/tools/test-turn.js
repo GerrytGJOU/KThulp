@@ -55,9 +55,9 @@ function checkTurn(c) {
   assert(!undo.turn.claim && !undo.turn.writing && !c.turn.claim && !c.turn.writing, "claim blijft achter in de beurt");
 }
 
-function runApply(data, race) {
+function runApply(data, race, turn) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dnd-turn-")), db = path.join(dir, "db.json"), dm = path.join(dir, "dm.json");
-  fs.writeFileSync(db, JSON.stringify(data)); fs.writeFileSync(dm, JSON.stringify(dmTurn));
+  fs.writeFileSync(db, JSON.stringify(data)); fs.writeFileSync(dm, JSON.stringify(turn || dmTurn));
   try {
     const r = spawnSync(process.execPath, ["-r", __filename, path.join(__dirname, "claude-dm.js"), "apply", "T1", dm], { encoding: "utf8", env: Object.assign({}, process.env, { DND_FAKEDB: db, DND_RACE: race || "" }) });
     const all = JSON.parse(fs.readFileSync(db, "utf8")).dnd;
@@ -226,13 +226,29 @@ function mergeUnit() {
   assert.deepStrictEqual(r.state, { a: { x: 1, y: 5 }, list: [1, 2] }); assert.deepStrictEqual(r.kept, ["a › y", "list"]); assert.deepStrictEqual(r.lost, ["een stuk"]);
 }
 
+/* ---------- onmogelijke waarden ---------- */
+const wild = { narration: "Vreemd licht.", statePatch: { pcs: { Aria: { hp: { current: 999 }, resources: { "Second Wind": "-4/2" }, inventory: ["Zwaard van Alles"] } } }, nextTurn: { awaiting: ["Anna"] } };
+function wildClaude() {
+  const r = runApply(seed("claude"), null, wild);
+  assert.notStrictEqual(r.code, 0, "apply schreef HP 999 weg"); assert(/HP 999/.test(r.out) && /Second Wind/.test(r.out), r.out);
+  assert(!r.camp.messages && r.camp.turn.round === 1, "er is toch iets weggeschreven");
+}
+async function wildApp() {
+  const data = seed("resolving"); await device(data, async () => ({ txt: JSON.stringify(wild), usage: {} })).resolve(false);
+  const p = stateOf(data).pcs.Aria; assert.deepStrictEqual([p.hp.current, p.resources["Second Wind"]], [12, "0/2"]);
+  assert(/HP 999/.test(camp(data).dmnotes.standcontrole), "geen melding in de DM-notities");
+  camp(data).turn = { round: 2, status: "resolving" }; await device(data, async () => ({ txt: JSON.stringify({ narration: "Rust.", nextTurn: { awaiting: ["Anna"] } }), usage: {} })).resolve(false);
+  assert(!(camp(data).dmnotes || {}).standcontrole, "oude melding blijft staan");
+}
+
 (async () => {
   let pass = 0, fail = 0;
   for (const [name, fn] of [["claude-dm.js apply schrijft de beurt weg", viaClaudeDm], ["apply wijkt als de app de beurt intussen overneemt", claudeDmYields], ["resolve() in de app schrijft de beurt en de kaart weg", viaApp],
     ["twee herkansingen tegelijk geven een beurt", twoRetries], ["een trage eerste poging verliest van de herkansing", slowOriginalLoses], ["na een fout werkt opnieuw proberen", errorThenRetry],
     ["Gemini kan een Claude-beurt overnemen", geminiTakesOver], ["een late herkansing doet niets", lateCallerDoesNothing],
     ["samenvoegen bij Terug", mergeUnit], ["Terug herstelt alles", undoRestoresAll], ["Terug behoudt en noemt latere wijzigingen", undoKeepsLater], ["Terug afbreken verandert niets", undoCancelled],
-    ["Terug wacht als de volgende beurt loopt", undoStale], ["Terug na een Claude-beurt met latere state-patch", undoAfterClaudeDm], ["Terug met een oud record", undoOldRecord], ["Opnieuw schrijft de beurt weer volledig", undoThenRegen]]) {
+    ["Terug wacht als de volgende beurt loopt", undoStale], ["Terug na een Claude-beurt met latere state-patch", undoAfterClaudeDm], ["Terug met een oud record", undoOldRecord], ["Opnieuw schrijft de beurt weer volledig", undoThenRegen],
+    ["apply weigert onmogelijke waarden", wildClaude], ["de app begrenst onmogelijke waarden en meldt ze", wildApp]]) {
     try { await fn(); pass++; } catch (e) { fail++; console.log("FAIL:", name, "\n   ", e.message.split("\n").slice(0, 4).join(" ")); }
   }
   console.log(pass + " geslaagd, " + fail + " mislukt");

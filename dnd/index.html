@@ -355,7 +355,7 @@ footer{padding-top:2px;padding-bottom:2px;font-size:10px}
 <script src="battlemap.js?v=7"></script>
 <script src="battle-ui.js?v=5"></script>
 <script src="archive.js?v=2"></script>
-<script src="tracker.js?v=1"></script>
+<script src="tracker.js?v=2"></script>
 <script src="tracker-ui.js?v=1"></script>
 <script src="undo.js?v=1"></script>
 <script>
@@ -1302,7 +1302,10 @@ ${compTxt?'# COMPANION-LEVEL (actieve companions zijn altijd van het level van d
       }
       out=parsed;break;
     }
-    const adv=BattleMap.advance(state,pend,out.statePatch,deepMerge), newState=adv.state;
+    const adv=BattleMap.advance(state,pend,out.statePatch,deepMerge);
+    /* onmogelijke waarden (HP boven het maximum, negatieve hulpbronnen, ...) begrenzen; de DM krijgt er een notitie van */
+    const guard=Tracker.guard(state,adv.state,campChars(C)), newState=guard.state;
+    if(guard.errors.length||guard.warnings.length) console.warn('standcontrole:',guard.errors.concat(guard.warnings).join('; '));
     Tracker.settle(newState);
     const newDocs=Archive.stamp(state,newState,round+1);
     /* ongeldige plekken op de gevechtskaart terugzetten op de vorige */
@@ -1337,6 +1340,7 @@ ${compTxt?'# COMPANION-LEVEL (actieve companions zijn altijd van het level van d
     const newNotes={...notes}; for(const [k,v] of Object.entries(out.dmNotes)){ if(v===null) delete newNotes[k]; else newNotes[k]=v; }
     if(worldRejected) newNotes.wereldcontrole='De vorige beurt is deels geweigerd door de wereldcontrole: '+worldRejected.join('; ')+' Pas je voorstel aan (de spelers zien dit niet).'; else delete newNotes.wereldcontrole;
     if(window.DNDWorld){ const kn=DNDWorld.knowledgeNote(DNDWorld.knowledgeCheck(newState)); if(kn){ newNotes.kenniscontrole=kn; console.warn('kenniscontrole:',kn); } else delete newNotes.kenniscontrole; }
+    { const sn=Tracker.guardNote(guard); if(sn) newNotes.standcontrole=sn; else delete newNotes.standcontrole; }
     up[cp('dmnotes',C)]=Object.keys(newNotes).length?newNotes:null;
     const worldPrev=[];
     if(world&&window.DNDWorld&&(out._wp||(out.worldDelta&&out.worldDelta.region))){
