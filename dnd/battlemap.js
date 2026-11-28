@@ -239,11 +239,12 @@
       el("rect", Object.assign({ fill: "url(#bmg-" + t + ")" }, a), g);
     }
     drawPath(g, m, defs, pattern);
-    /* muren donkerder dan de vloer, met een lichte bovenkant en een slagschaduw eronder */
+    /* muren donkerder dan de vloer, met een slagschaduw eronder; gebouwmuren ook een lichte bovenkant, grotmuren blijven rots */
     for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) {
       if (terrain(m, x, y) !== "#") continue; const X = x * S, Y = y * S, below = terrain(m, x, y + 1);
-      el("rect", { x: X, y: Y, width: S + .5, height: S + .5, fill: "#14100b", "fill-opacity": .48 }, g);
-      el("rect", { x: X + 6, y: Y + 5, width: S - 12, height: S - 15, rx: 4, fill: "#fff3d6", "fill-opacity": .16, stroke: "#fff3d6", "stroke-opacity": .35, "stroke-width": 1.5 }, g);
+      const rock = m.floor === "grot";
+      el("rect", { x: X, y: Y, width: S + .5, height: S + .5, fill: "#14100b", "fill-opacity": rock ? .58 : .48 }, g);
+      if (!rock) el("rect", { x: X + 6, y: Y + 5, width: S - 12, height: S - 15, rx: 4, fill: "#fff3d6", "fill-opacity": .16, stroke: "#fff3d6", "stroke-opacity": .35, "stroke-width": 1.5 }, g);
       if (below && below !== "#") el("rect", { x: X, y: Y + S, width: S + .5, height: 11, fill: "#000", "fill-opacity": .35 }, g);
     }
     /* rand om muren en diep water, zodat blokkades goed te zien zijn */
