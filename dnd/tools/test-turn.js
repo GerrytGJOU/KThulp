@@ -95,10 +95,10 @@ function device(data, llm) {
     rollDice: () => ({}), systemPrompt: () => "", curSetting: () => ({}), DNDRulesets: { get: () => ({}) }, summarize: async () => {},
     slug: s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "_"),
     deepMerge: function dm(t, p) { if (p === null || typeof p !== "object" || Array.isArray(p)) return p; const o = t && typeof t === "object" && !Array.isArray(t) ? Object.assign({}, t) : {}; Object.keys(p).forEach(k => { if (p[k] === null) delete o[k]; else o[k] = dm(o[k], p[k]); }); return o; },
-    callLLM: llm || (async () => answer()), Undo, confirm: m => { confirms.push(m); return say; }, alert: m => alerts.push(m) };
+    callLLM: llm || (async () => answer()), msgs: [], editKey: null, editDraft: "", retelling: false, retold: "", renderGame: () => {}, Undo, confirm: m => { confirms.push(m); return say; }, alert: m => alerts.push(m) };
   vm.createContext(ctx);
   vm.runInContext(code, ctx);
-  return { resolve: ctx.resolve, undo: ctx.undoLast, warnings, confirms, alerts, answer: v => { say = v; } };
+  return { ctx, retell: ctx.retell, resolve: ctx.resolve, undo: ctx.undoLast, warnings, confirms, alerts, answer: v => { say = v; } };
 }
 const answer = () => ({ txt: JSON.stringify(dmTurn), model: "test", usage: {} });
 /* een DM-antwoord dat pas komt als de test dat wil */
@@ -241,6 +241,46 @@ async function wildApp() {
   assert(!(camp(data).dmnotes || {}).standcontrole, "oude melding blijft staan");
 }
 
+/* ---------- Anders vertellen ---------- */
+async function retellSetup(reply) {
+  const { data } = await played(), c = camp(data), calls = [];
+  const [key, m] = Object.entries(c.messages).find(([k, x]) => x.type === "narration");
+  m.text = "De wachter treft je (aanval 17, raak) en je verliest 5 HP."; m.rolls = [{ who: "Wachter", what: "aanval", total: 17 }];
+  const a = device(data, async (sys, user, n, json) => { calls.push({ sys, user, json }); return { txt: reply, usage: {} }; });
+  a.ctx.msgs = Object.entries(c.messages).map(([k, x]) => Object.assign({ _k: k }, JSON.parse(JSON.stringify(x))));
+  return { data, a, key, calls };
+}
+async function retellProposesOnly() {
+  const { data, a, key, calls } = await retellSetup("  Met een klap raakt de wachter je (aanval 17): 5 HP kwijt.  "), snapshot = JSON.stringify(data);
+  await a.retell(key);
+  assert.strictEqual(JSON.stringify(data), snapshot, "er is al iets opgeslagen voordat de speler akkoord is");
+  assert.strictEqual(a.ctx.editKey, key); assert.strictEqual(a.ctx.editDraft, "Met een klap raakt de wachter je (aanval 17): 5 HP kwijt.");
+  assert.strictEqual(calls.length, 1); assert.strictEqual(calls[0].json, false);
+  assert(calls[0].user.includes("Ik kijk rond.") && calls[0].user.includes("Wachter aanval: 17") && calls[0].user.includes("verliest 5 HP"), "context ontbreekt");
+  assert.strictEqual(a.alerts.length, 0);
+}
+async function retellWarnsNumbers() {
+  const { a, key } = await retellSetup("De wachter raakt je hard.");
+  await a.retell(key);
+  assert(a.alerts.length === 1 && /17/.test(a.alerts[0]) && /5/.test(a.alerts[0]), "geen waarschuwing over verdwenen getallen");
+}
+async function retellFails() {
+  const { data, key } = await retellSetup("x"), snapshot = JSON.stringify(data);
+  const a = device(data, async () => { throw new Error("testfout"); }); a.ctx.msgs = [Object.assign({ _k: key }, camp(data).messages[key])];
+  await a.retell(key);
+  assert.strictEqual(JSON.stringify(data), snapshot); assert(!a.ctx.editKey && /testfout/.test(a.alerts[0] || ""));
+}
+function retellClaudeDm() {
+  const r = runApply(seed("claude")); assert.strictEqual(r.code, 0, r.out);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dnd-turn-")), db = path.join(dir, "db.json"), txt = path.join(dir, "t.txt");
+  const data = seed("claude"); data.dnd.campaigns.T1 = r.camp; fs.writeFileSync(db, JSON.stringify(data)); fs.writeFileSync(txt, "Regen tikt tegen de ruiten.\n");
+  const x = spawnSync(process.execPath, ["-r", __filename, path.join(__dirname, "claude-dm.js"), "retell", "T1", txt], { encoding: "utf8", env: Object.assign({}, process.env, { DND_FAKEDB: db }) });
+  const after = JSON.parse(fs.readFileSync(db, "utf8")).dnd.campaigns.T1; fs.rmSync(dir, { recursive: true, force: true });
+  assert.strictEqual(x.status, 0, x.stderr || x.stdout);
+  const expect = JSON.parse(JSON.stringify(r.camp)); Object.values(expect.messages).filter(m => m.type === "narration").forEach(m => { m.text = "Regen tikt tegen de ruiten."; });
+  assert.deepStrictEqual(after, expect, "retell veranderde meer dan de tekst");
+}
+
 (async () => {
   let pass = 0, fail = 0;
   for (const [name, fn] of [["claude-dm.js apply schrijft de beurt weg", viaClaudeDm], ["apply wijkt als de app de beurt intussen overneemt", claudeDmYields], ["resolve() in de app schrijft de beurt en de kaart weg", viaApp],
@@ -248,7 +288,8 @@ async function wildApp() {
     ["Gemini kan een Claude-beurt overnemen", geminiTakesOver], ["een late herkansing doet niets", lateCallerDoesNothing],
     ["samenvoegen bij Terug", mergeUnit], ["Terug herstelt alles", undoRestoresAll], ["Terug behoudt en noemt latere wijzigingen", undoKeepsLater], ["Terug afbreken verandert niets", undoCancelled],
     ["Terug wacht als de volgende beurt loopt", undoStale], ["Terug na een Claude-beurt met latere state-patch", undoAfterClaudeDm], ["Terug met een oud record", undoOldRecord], ["Opnieuw schrijft de beurt weer volledig", undoThenRegen],
-    ["apply weigert onmogelijke waarden", wildClaude], ["de app begrenst onmogelijke waarden en meldt ze", wildApp]]) {
+    ["apply weigert onmogelijke waarden", wildClaude], ["de app begrenst onmogelijke waarden en meldt ze", wildApp],
+    ["Anders vertellen stelt alleen een tekst voor", retellProposesOnly], ["Anders vertellen waarschuwt bij verdwenen getallen", retellWarnsNumbers], ["Anders vertellen bij een fout verandert niets", retellFails], ["claude-dm retell wijzigt alleen de tekst", retellClaudeDm]]) {
     try { await fn(); pass++; } catch (e) { fail++; console.log("FAIL:", name, "\n   ", e.message.split("\n").slice(0, 4).join(" ")); }
   }
   console.log(pass + " geslaagd, " + fail + " mislukt");

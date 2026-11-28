@@ -7,6 +7,7 @@
                                         dan zien de spelers "De DM is bezig" (niet bij --stil: alleen meekijken)
      prompt <cid>                        de volledige DM-systeemprompt van dit verhaal (spelregels, Stand-schema, uitvoerformaat) voor de setting en het spelsysteem van het verhaal
      apply <cid> <bestand.json> [--force]  schrijf de beurt terug naar de database
+     retell <cid> <bestand.txt>          vervang alleen de tekst van de laatste vertelling (worpen, Stand en beurt blijven)
      summary <cid> <totRonde> <bestand>  bewaar een samenvatting
      summary-todo [cid] [--force]        welke samenvattingen zijn nodig (eerdere samenvatting, nieuwe berichten, schrijfregels)
      canon-put <cid> <id> <titel> <bestand> [--opening] [--keywords=a,b]
@@ -423,6 +424,19 @@ function cmdApply(cid, file, flags) {
   console.log("Beurt geschreven: ronde " + (round + 1) + ", aan zet: " + out.nextTurn.awaiting.join(", ") + " (" + out.nextTurn.prompt + ")");
   if ((round + 1) % 10 === 0) console.log("Tip: maak nu een samenvatting (summary-opdracht); er zijn 10 tot 15 rondes sinds de vorige.");
 }
+/* Anders vertellen: alleen de woorden van de laatste vertelling; wat er gebeurde verandert niet. */
+function cmdRetell(cid, file, flags) {
+  if (!cid || !file) throw new Error("gebruik: retell <cid> <bestand.txt>");
+  const text = fs.readFileSync(file, "utf8").trim(); if (!text) throw new Error("de nieuwe tekst is leeg");
+  const turn = get("/dnd/" + cp(cid, "turn"));
+  if ((!turn || turn.status !== "waiting") && !flags.force) throw new Error("De beurt wacht niet op de spelers (status " + (turn && turn.status) + "); niets is gewijzigd.");
+  const msgs = get("/dnd/" + cp(cid, "messages"), "--order-by-key --limit-to-last 20") || {};
+  const k = Object.keys(msgs).sort().reverse().find(x => msgs[x].type === "narration"); if (!k) throw new Error("geen vertelling gevonden");
+  const nums = t => String(t).match(/[0-9]+/g) || [], missing = [...new Set(nums(msgs[k].text).filter(n => nums(text).indexOf(n) < 0))];
+  if (missing.length) console.log("let op: deze getallen uit de oude tekst ontbreken in de nieuwe: " + missing.join(", "));
+  update({ [cp(cid, "messages/" + k + "/text")]: text });
+  console.log("Vertelling van ronde " + msgs[k].round + " herschreven (worpen, Stand en beurt ongewijzigd).");
+}
 function cmdSummary(cid, upTo, file) {
   const ss = get("/dnd/" + cp(cid, "summaries")) || {}; let covered = 0; vals(ss).forEach(s => { if ((s.toRound || 0) < Number(upTo)) covered = Math.max(covered, s.toRound || 0); }); /* een samenvatting t/m dezelfde ronde overschrijven mag, zonder dat fromRound verschuift */
   update({ [cp(cid, "summaries/" + String(upTo).padStart(5, "0"))]: { fromRound: covered + 1, toRound: Number(upTo), text: fs.readFileSync(file, "utf8").trim(), t: Date.now() } });
@@ -548,6 +562,7 @@ try {
   else if (cmd === "state-patch") cmdStatePatch(pos[1], pos[2], flags);
   else if (cmd === "log") cmdLog(pos[1], flags);
   else if (cmd === "log-edit") cmdLogEdit(pos[1], pos[2]);
+  else if (cmd === "retell") cmdRetell(pos[1], pos[2], flags);
   else if (cmd === "memory-add") cmdMemory(pos[1], pos[2]);
   else if (cmd === "level-up") cmdLevelUp(pos[1], pos[2], pos[3], pos.slice(4).join(" "));
   else if (cmd === "level-up-ack") cmdLevelUpAck(pos[1], pos[2]);

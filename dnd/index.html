@@ -380,6 +380,8 @@ let cfg={}, npcs={}, locs={}, chars={}, index={}; let sceneKey='', editKey=null,
 let wQuests={}, wCal=null, wBack={}, wNpcs={}, wLocs={}, mapData=null, mapSel=null, mapView={s:1,x:0,y:0,init:false,map:null};
 let turn=null, canon={}, msgs=[], oocs=[], pending={}, stateStr="{}"; // per campagne
 let ptData=null, luOpen=false, standShown=''; /* ruwe Stand: pas na bevestiging, per bezoek aan het verhaal */
+let undoRound=null; /* ronde van de beurt die nog terug kan (null = geen) */
+let retelling=false, retold=''; /* "Anders vertellen": bezig, en het bericht waarvoor een nieuwe tekst klaarstaat */
 let tab='game', draft="", rollDraft="", composeRound=null;
 let listeners=[];
 const LEASE_MS=3*60*1000;
@@ -530,7 +532,7 @@ function latestId(){
   const ids=Object.keys(index); if(!ids.length) return null;
   return ids.sort((a,b)=>(index[b].lastPlayed||0)-(index[a].lastPlayed||0))[0];
 }
-function leaveCampaign(){campSet=null; standShown=''; setTimeout(ctxChanged,0); /* na de wissel van cid: titel, kop en footer volgen de setting van de campagne */
+function leaveCampaign(){campSet=null; standShown=''; undoRound=null; retold=''; setTimeout(ctxChanged,0); /* na de wissel van cid: titel, kop en footer volgen de setting van de campagne */
   listeners.forEach(([r,e,f])=>r.off(e,f));listeners=[];
   cid=null;turn=null;canon={};mapData=null;mapSel=null;mapView={s:1,x:0,y:0,init:false,map:null};sceneKey='';editKey=null;threadShow=10;seenNarr=null;msgs=[];oocs=[];pending={};stateStr="{}";draft="";rollDraft="";
 }
@@ -836,6 +838,7 @@ function enterCampaign(id){
   $('#oocsend').onclick=sendOoc;
   $('#thread').addEventListener('click',threadClick);
   $('#oocin').onkeydown=e=>{if(e.key==='Enter')sendOoc()};
+  on(db.ref(cp('stands')).limitToLast(1),'value',s=>{undoRound=null; s.forEach(c=>{const v=c.val(); if(v&&v.undo) undoRound=v.round}); renderGame()});
   on(db.ref(cp('turn')),'value',s=>{const old=turn; turn=s.val(); if(turnSeen) maybePing(old,turn); turnSeen=true; renderGame()});
   on(db.ref(cp('state')),'value',s=>{stateStr=s.val()||"{}";if(tab==='stand')renderStand();if(tab==='diary')renderDiary();renderGame()});
   on(db.ref(cp('world/quests')),'value',s=>{wQuests=s.val()||{};if(tab==='diary')renderDiary()});
@@ -940,8 +943,8 @@ function renderGame(){
     if(m.type==='narration'&&m.loc&&locs[m.loc]&&locs[m.loc].img) inner='<img class="locpic" src="'+locs[m.loc].img+'" data-zoom="loc:'+m.loc+'" alt="'+esc(locs[m.loc].name||'')+'" title="'+esc(locs[m.loc].name||'')+'">'+inner;
     let acts='';
     if(m.type==='narration'&&m._k){
-      if(editKey===m._k) inner='<textarea id="editta" style="min-height:160px;color:#2b2012;background:#fff8e6">'+esc(editDraft)+'</textarea><div class="acts"><button data-act="editsave" data-k="'+m._k+'">Opslaan</button><button data-act="editcancel">Annuleer</button></div>';
-      else acts='<div class="acts"><button data-act="edit" data-k="'+m._k+'">✎ Bewerk</button>'+(m._k===lastNarr&&canAct?'<button data-act="regen">↻ Opnieuw</button>'+(bigModelName()?'<button data-act="regenbig">↻ Sterker model</button>':'')+'<button data-act="undo">↶ Terug</button>':'')+'</div>';
+      if(editKey===m._k) inner=(retold===m._k?'<small>Nieuwe versie van de DM. Kijk hem na en kies Opslaan, of Annuleer om de oude tekst te houden. Worpen en Stand veranderen niet.</small>':'')+'<textarea id="editta" style="min-height:160px;color:#2b2012;background:#fff8e6">'+esc(editDraft)+'</textarea><div class="acts"><button data-act="editsave" data-k="'+m._k+'">Opslaan</button><button data-act="editcancel">Annuleer</button></div>';
+      else acts='<div class="acts"><button data-act="edit" data-k="'+m._k+'">✎ Bewerk</button>'+(m._k===lastNarr&&canAct&&retellProvider()?'<button data-act="retell" data-k="'+m._k+'"'+(retelling?' disabled':'')+'>'+(retelling?'✍ Bezig…':'✍ Anders vertellen')+'</button>':'')+(m._k===lastNarr&&canAct&&undoRound!==null&&undoRound===m.round?'<button data-act="regen">↻ Beurt opnieuw</button>'+(bigModelName()?'<button data-act="regenbig">↻ Sterker model</button>':'')+'<button data-act="undo">↶ Terug</button>':'')+'</div>';
     }
     let out='<div class="msg '+cls+'">'+(who?'<div class="who">'+who+'</div>':'')+inner+acts+'</div>';
     (m.docs||[]).forEach(k=>{const d=Archive.documents(getState(),myName()).find(x=>x.key===k); if(d) out+='<button type="button" class="msg doccard" data-act="doc" data-k="'+esc(k)+'">📜 <b>Nieuw stuk: '+esc(d.title)+'</b><br><small>Tik om te lezen; je vindt het terug in Dagboek, Stukken.</small></button>'});
@@ -1500,9 +1503,10 @@ function threadClick(e){
   const a=b.dataset.act, k=b.dataset.k;
   if(a==='doc'){ openDocs.add(k); closedSecs.delete('stukken'); diaryTab='stuk'; setTab('diary'); const d=[...document.querySelectorAll('details[data-doc]')].find(x=>x.dataset.doc===k); if(d) d.scrollIntoView({block:'start'}); }
   else if(a==='older'){const th=$('#thread'), h0=th.scrollHeight, t0=th.scrollTop; threadShow+=20; renderGame(); th.scrollTop=t0+(th.scrollHeight-h0);}
-  else if(a==='edit'){const m=msgs.find(x=>x._k===k); if(!m)return; editKey=k; editDraft=m.text||''; renderGame();}
-  else if(a==='editcancel'){editKey=null; renderGame();}
-  else if(a==='editsave'){const C=cid; db.ref(cp('messages/'+editKey+'/text',C)).set(editDraft); editKey=null;}
+  else if(a==='retell') retell(k);
+  else if(a==='edit'){const m=msgs.find(x=>x._k===k); if(!m)return; retold=''; editKey=k; editDraft=m.text||''; renderGame();}
+  else if(a==='editcancel'){editKey=null; retold=''; renderGame();}
+  else if(a==='editsave'){const C=cid; db.ref(cp('messages/'+editKey+'/text',C)).set(editDraft); editKey=null; retold=''; renderGame();}
   else if(a==='regen') undoLast('regen');
   else if(a==='regenbig') undoLast('regen',true);
   else if(a==='undo') undoLast('back');
@@ -1540,6 +1544,24 @@ async function undoLast(mode,big){
   await db.ref().update(up);
   if(Object.keys(mapUndo).length){ try{ await db.ref().update(mapUndo) }catch(e){ console.warn('kaart niet teruggezet (regels?)',e) } }
   if(mode==='regen'){ bigNext=!!big; resolve(false); }
+}
+/* "Anders vertellen": alleen nieuwe woorden voor de laatste vertelling. Niets wordt opgeslagen tot de speler het goedkeurt; worpen en Stand blijven. */
+function retellProvider(){ if(cfg.dmMode==='anthropic'&&cfg.anthropicKey) return 'anthropic'; if(cfg.geminiKey) return 'gemini'; return cfg.anthropicKey?'anthropic':null; }
+const RETELLSYS='Je herschrijft één vertelling van een spelleider in helder, levendig Nederlands, ongeveer even lang. Alles wat gebeurt blijft gelijk: dezelfde gebeurtenissen, uitkomsten, getallen, namen, wie wat zegt en weet, en dezelfde vraag aan het eind. Voeg niets toe dat de spelsituatie verandert en laat niets weg. Beslis niets voor de personages van de spelers en herhaal hun woorden niet. Antwoord met alleen de nieuwe tekst, zonder inleiding.';
+async function retell(k){
+  const m=msgs.find(x=>x._k===k), p=retellProvider(); if(!m||!p||retelling) return;
+  const C=cid, oud=curDM, nl=String.fromCharCode(10); retelling=true; curDM=p; renderGame();
+  try{
+    const acties=msgs.filter(x=>(x.type==='action'||x.type==='pass')&&x.round===m.round-1).map(x=>x.author+': '+x.text).join(nl);
+    const worpen=(m.rolls||[]).map(r=>r.who+' '+r.what+': '+r.total+(r.result?' ('+r.result+')':'')).join(nl);
+    const r=await callLLM(RETELLSYS,['# ACTIES VAN DE SPELERS',acties||'(geen)','','# WORPEN VAN DE SPELLEIDER',worpen||'(geen)','','# VERTELLING OM TE HERSCHRIJVEN',m.text].join(nl),null,false,{maxOut:1500});
+    const txt=String(r.txt||'').trim(), nu=msgs.find(x=>x._k===k);
+    if(!txt||cid!==C||!nu||nu.text!==m.text||editKey) return; /* intussen veranderd of iemand is aan het bewerken */
+    editKey=k; editDraft=txt; retold=k;
+    const getallen=t=>String(t).match(/[0-9]+/g)||[], mist=[...new Set(getallen(m.text).filter(x=>getallen(txt).indexOf(x)<0))];
+    if(mist.length) alert('Let op: deze getallen uit de oude tekst ontbreken in de nieuwe: '+mist.join(', '));
+  }catch(e){ alert('Anders vertellen mislukt: '+e.message); }
+  finally{ retelling=false; curDM=oud; renderGame(); }
 }
 const LOCSTYLE_END=()=>curSetting().style.avoid;
 function makeLocPrompt(n){

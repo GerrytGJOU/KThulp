@@ -39,6 +39,7 @@ Een worp van een speler komt binnen als `[worp: ...]` in zijn actie (zie `player
 - Grote momenten (afsluiten van een locatie en reizen, finales, Act-overgangen) draagt de app over: de beurt krijgt de status "claude" en de context toont "# OVERDRACHT". Kant-en-klare prompts staan in `dnd/tools/CLAUDE_DM_PROMPTS.md`.
 
 ## Andere opdrachten
+- `retell <cid> <bestand.txt>`: vragen de spelers de laatste beurt anders te vertellen (zonder andere uitkomsten), schrijf dan alleen de nieuwe tekst en gebruik dit; geen `apply`, geen Terug. Gebeurtenissen, getallen en de slotvraag blijven gelijk.
 - `summary <cid> <totRonde> <bestand>`: bewaar een samenvatting (maak er een per 10 tot 15 rondes).
 - `canon-put <cid> <id> "<titel>" <bestand> [--opening] [--keywords=a,b]`: canon-document toevoegen of vervangen.
 - `state-patch <cid> <bestand>`: alleen de Stand aanvullen (bijv. dagboek), zonder beurt; ronde, status en aan-zet blijven ongewijzigd.
