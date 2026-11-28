@@ -269,7 +269,7 @@
     for (let x = 0; x < m.W; x++) el("text", { x: x * S + S / 2, y: -7, "text-anchor": "middle", "font-size": 13, fill: "#c8a24a" }, svg).textContent = col(x);
     for (let y = 0; y < m.H; y++) el("text", { x: -12, y: y * S + S / 2 + 5, "text-anchor": "middle", "font-size": 13, fill: "#c8a24a" }, svg).textContent = y + 1;
   }
-  /* view = {pic(naam), pct(naam), current:[namen], budget:{routes, left} | null, path, target, mover} */
+  /* view = {marks(naam), pic(naam), pct(naam), current:[namen], budget:{routes, left} | null, path, target, mover} */
   function render(svg, m, view) {
     const sig = JSON.stringify([m.grid, m.floor, m.decor]);
     if (svg._sig !== sig) {
@@ -311,6 +311,10 @@
       o.back.style.display = o.bar.style.display = pct == null ? "none" : "";
       if (pct != null) { o.bar.setAttribute("width", 42 * pct / 100); o.bar.setAttribute("fill", pct > 60 ? "#5aa86a" : pct > 25 ? "#c9a13b" : "#c0523a"); }
       o.glow.style.display = view.current.indexOf(t.name) >= 0 && !t.out ? "" : "none";
+      /* tekentjes voor condities, concentratie en 0 HP, rechtsboven op het token */
+      const mk = view.marks ? view.marks(t.name).slice(0, 4) : [], sig = JSON.stringify(mk);
+      if (o.mk !== sig) { o.mk = sig; if (o.mg) o.mg.remove(); o.mg = el("g", {}, o.g);
+        mk.forEach((x, i) => { const cx = d - 8 - i * 15, g = el("g", {}, o.mg); el("title", {}, g).textContent = x.label; el("circle", { cx, cy: 8, r: 8.5, fill: x.color, stroke: "#f2e4c0", "stroke-width": 1.2 }, g); el("text", { x: cx, y: 11.5, "text-anchor": "middle", "font-size": x.t.length > 1 ? 9 : 12, fill: "#fff" }, g).textContent = x.t; }); }
     });
     Object.keys(svg._tok).forEach(n => { if (!seen[n]) { svg._tok[n].g.remove(); delete svg._tok[n]; } });
     if (view.path) { el("polyline", { points: view.path.map(([x, y]) => mid(x, y, view.mover.size).join(",")).join(" "), fill: "none", stroke: "#fff4c4", "stroke-width": 5, "stroke-dasharray": "10 7", "stroke-linecap": "round", "stroke-linejoin": "round" }, over);

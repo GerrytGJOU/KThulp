@@ -55,6 +55,10 @@ Een worp van een speler komt binnen als `[worp: ...]` in zijn actie (zie `player
 - "(Hew, alleen na crit of kill)" is voorwaardelijk en kost de Bonus Action; anders "(Hew vervalt)". Zie de regel AANVALLEN VAN SPELERS in de systeemprompt.
 - "[Sharpshooter]": geen nadeel van dichtbij of op lange afstand, half en ¾ cover tellen niet.
 
+## Bijhouden
+- De spelers passen in de app zelf hulpbronnen, concentratie, condities, death saves en rusten aan (knop "Mijn status", alleen terwijl de beurt op hen wacht). `context` meldt dit onder BIJHOUDEN; `apply` wist het logje (`selfLog`). Zie de regel BIJHOUDEN in de systeemprompt.
+- Na een wijziging aan `dnd/tracker.js`: `node dnd/tools/test-tracker.js`.
+
 ## Gevechtskaart
 - Begin je een gevecht, zet dan naast `initiative` ook `battle` (title, grid, pos, size, speed, floor, decor): zie GEVECHTSKAART in de systeemprompt. `context` toont de kaart als tekst met onderlinge afstanden.
 - De zetten van de spelers (`[kaart: ...]`) verwerkt `apply` zelf; geef in `statePatch.battle.pos` alleen wie jij verzet. `apply` weigert een ongeldige plek (muur, dubbel vakje, buiten de kaart) en waarschuwt bij een te lange zet.

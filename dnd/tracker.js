@@ -1,0 +1,149 @@
+/* Gevecht bijhouden: condities, concentratie, death saves, hulpbronnen en rusten (D&D 2024).
+   Gedeelde logica voor app en DM-script. Alles staat in de Stand: state.pcs.<naam> = {hp, resources, conditions,
+   concentration, deathSaves:{success,fail}, selfLog:[...]}. selfLog = wat de speler zelf aanpaste sinds de laatste beurt. */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory(); else root.Tracker = factory();
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+  /* conditie, afkorting op de kaart, korte uitleg */
+  const CONDITIONS = [
+    ["Blinded", "Bl", "Ziet niets: aanvallen tegen jou met voordeel, jouw aanvallen met nadeel."],
+    ["Charmed", "Ch", "Je kunt de betoverer niet aanvallen; die heeft voordeel op sociale checks tegen jou."],
+    ["Deafened", "Df", "Je hoort niets."],
+    ["Exhaustion", "Ex", "Per niveau -2 op d20-worpen en -5 ft snelheid; niveau 6 is dodelijk."],
+    ["Frightened", "Fr", "Nadeel op checks en aanvallen zolang je de bron ziet; je kunt er niet naartoe."],
+    ["Grappled", "Gr", "Snelheid 0; nadeel op aanvallen tegen anderen dan wie je vasthoudt."],
+    ["Incapacitated", "In", "Geen Action, Bonus Action of Reaction; concentratie breekt."],
+    ["Invisible", "Iv", "Voordeel op je aanvallen, nadeel op aanvallen tegen jou."],
+    ["Paralyzed", "Pa", "Incapacitated; aanvallen met voordeel, treffers binnen 5 ft zijn crits."],
+    ["Petrified", "Pe", "Versteend en incapacitated; resistance tegen alle schade."],
+    ["Poisoned", "Po", "Nadeel op aanvallen en ability checks."],
+    ["Prone", "Pr", "Liggend: opstaan kost de helft van je snelheid; nadeel op je aanvallen."],
+    ["Restrained", "Re", "Snelheid 0; aanvallen tegen jou met voordeel, jouw aanvallen met nadeel."],
+    ["Stunned", "St", "Incapacitated; faalt STR- en DEX-saves; aanvallen met voordeel."],
+    ["Unconscious", "Un", "Bewusteloos en prone; treffers binnen 5 ft zijn crits."]
+  ];
+  const CONC = ["Hunter's Mark", "Fog Cloud", "Detect Magic", "Detect Poison and Disease", "Pass without Trace", "Guidance", "Entangle", "Ensnaring Strike", "Spike Growth", "Silence", "Beast Sense", "Summon Beast", "Protection from Evil and Good", "Bless", "Faerie Fire", "Hex", "Shield of Faith", "Moonbeam", "Enhance Ability", "Heroism", "Bane", "Spirit Guardians", "Call Lightning", "Wind Wall"];
+  const num = v => (v === 0 || v) && isFinite(Number(v)) ? Number(v) : null;
+  const lower = s => String(s).toLowerCase();
+  const conMod = c => Math.floor(((Number(((c || {}).abilities || {}).con) || 10)) / 2 - 5);
+  const hitDiceMax = c => { const m = /(\d+)\s*d\s*(\d+)/i.exec(String((c || {}).hitDice || "")); return m ? { n: Number(m[1]), die: Number(m[2]) } : null; };
+  /* "3/3", "4d10", "1" of {current,max} -> {cur,max,die} (null = niet aantikbaar) */
+  function parseRes(name, v, c) {
+    if (v && typeof v === "object") { const cur = num(v.current != null ? v.current : v.cur); return cur === null ? null : { cur, max: num(v.max), die: 0 }; }
+    const s = String(v == null ? "" : v).trim(); let m;
+    if (/hit dic?e/i.test(name)) { m = /^(\d+)\s*(?:d\s*(\d+))?(?:\s*\/\s*\d+\s*(?:d\s*\d+)?)?$/i.exec(s); const h = hitDiceMax(c); if (!m) return null; const die = Number(m[2]) || (h && h.die) || 8; return { cur: Number(m[1]), max: Math.max(h ? h.n : 0, Number(m[1])), die }; }
+    if ((m = /^(\d+)\s*\/\s*(\d+)$/.exec(s))) return { cur: Number(m[1]), max: Number(m[2]), die: 0 };
+    if ((m = /^(\d+)$/.exec(s))) return { cur: Number(m[1]), max: Math.max(1, Number(m[1])), die: 0 };
+    return null;
+  }
+  function formatRes(name, old, r) {
+    if (old && typeof old === "object") return Object.assign({}, old, old.cur != null ? { cur: r.cur } : { current: r.cur });
+    if (r.die) return r.cur + "d" + r.die;
+    return /\//.test(String(old)) ? r.cur + "/" + r.max : String(r.cur);
+  }
+  const hpCur = p => { const h = p && p.hp; return h && typeof h === "object" ? num(h.current != null ? h.current : h.cur) : num(h); };
+  const hpMax = (p, c) => (p && p.hp && typeof p.hp === "object" && num(p.hp.max)) || num((c || {}).hpMax) || 0;
+  function setHp(p, c, v) { const h = p.hp && typeof p.hp === "object" ? Object.assign({}, p.hp) : { max: hpMax(p, c) }; if (h.cur != null) h.cur = v; else h.current = v; p.hp = h; }
+  const conditions = p => (Array.isArray(p && p.conditions) ? p.conditions : p && p.conditions && typeof p.conditions === "object" ? Object.keys(p.conditions).filter(k => p.conditions[k]) : []).map(String);
+  /* spreuken van het blad die concentratie vragen */
+  function concentrationSpells(c) { const t = lower(String((c || {}).spells || "") + " " + String((c || {}).features || "")); return CONC.filter(n => t.includes(lower(n))); }
+
+  /* ---------- handelingen op een PC in de Stand (p wordt aangepast); geeft de logregel of null ---------- */
+  const OPS = {
+    res(p, c, o) {
+      const k = o.name, r = parseRes(k, (p.resources || {})[k], c); if (!r) return null;
+      const nv = Math.max(0, r.max == null ? r.cur + o.delta : Math.min(r.max, r.cur + o.delta)); if (nv === r.cur) return null;
+      const old = p.resources[k], val = formatRes(k, old, Object.assign({}, r, { cur: nv }));
+      p.resources = Object.assign({}, p.resources, { [k]: val });
+      return k + ": " + r.cur + " → " + nv;
+    },
+    condition(p, c, o) {
+      const l = conditions(p), has = l.find(x => lower(x).split(/[ (]/)[0] === lower(o.name));
+      p.conditions = has ? l.filter(x => x !== has) : l.concat(o.name);
+      if (!has && /^(incapacitated|paralyzed|petrified|stunned|unconscious)$/i.test(o.name) && p.concentration) { const s = p.concentration; delete p.concentration; return "conditie " + o.name + " erbij; concentratie op " + s + " verbroken"; }
+      return "conditie " + o.name + (has ? " weg" : " erbij");
+    },
+    concentrate(p, c, o) {
+      const nw = String(o.spell || "").trim().slice(0, 60), old = p.concentration || "";
+      if (nw === old) return null;
+      if (nw) p.concentration = nw; else delete p.concentration;
+      return nw ? "concentreert op " + nw + (old ? " (" + old + " stopt)" : "") : "stopt met concentratie op " + old;
+    },
+    deathSave(p, c, o) {
+      const n = Number(o.nat); if (hpCur(p) !== 0 || !(n >= 1 && n <= 20)) return null;
+      const d = Object.assign({ success: 0, fail: 0 }, p.deathSaves);
+      if (d.success >= 3 || d.fail >= 3) return null;
+      if (n === 20) { setHp(p, c, 1); delete p.deathSaves; p.conditions = conditions(p).filter(x => !/^unconscious/i.test(x)); return "death save " + n + ": weer bij met 1 HP"; }
+      if (n === 1) d.fail = Math.min(3, d.fail + 2); else if (n >= 10) d.success++; else d.fail++;
+      p.deathSaves = d;
+      return "death save " + n + ": " + d.success + " gelukt, " + d.fail + " mislukt" + (d.fail >= 3 ? " (dood)" : d.success >= 3 ? " (stabiel)" : "");
+    },
+    /* korte rust: o.rolls = uitslagen van de gebruikte Hit Dice */
+    shortRest(p, c, o) {
+      if (hpCur(p) === 0) return null;
+      const res = Object.assign({}, p.resources), done = [];
+      const hk = Object.keys(res).find(k => /hit dic?e/i.test(k)), h = hk && parseRes(hk, res[hk], c);
+      const rolls = (o.rolls || []).map(Number).filter(x => x >= 1 && h && x <= h.die);
+      if (rolls.length) {
+        if (rolls.length > h.cur) return null;
+        const heal = rolls.reduce((a, x) => a + Math.max(1, x + conMod(c)), 0), cur = hpCur(p), nv = Math.min(hpMax(p, c), cur + heal);
+        setHp(p, c, nv); res[hk] = formatRes(hk, res[hk], Object.assign({}, h, { cur: h.cur - rolls.length }));
+        done.push(rolls.length + " Hit Dice (" + rolls.join(", ") + "), HP " + cur + " → " + nv);
+      }
+      Object.keys(res).forEach(k => {
+        const r = parseRes(k, res[k], c); if (!r || r.max == null || r.cur >= r.max) return;
+        const nv = /^(rage|second wind|channel divinity|wild shape)/i.test(k) ? r.cur + 1 : /pact/i.test(k) ? r.max : r.cur;
+        if (nv !== r.cur) { res[k] = formatRes(k, res[k], Object.assign({}, r, { cur: nv })); done.push(k + " " + r.cur + " → " + nv); }
+      });
+      p.resources = res;
+      return "korte rust" + (done.length ? ": " + done.join("; ") : "");
+    },
+    longRest(p, c) {
+      if (hpCur(p) === 0) return null;
+      const res = Object.assign({}, p.resources);
+      Object.keys(res).forEach(k => {
+        const r = parseRes(k, res[k], c); if (!r || r.max == null) return;
+        if (/heroic inspiration/i.test(k)) { if (/resourceful/i.test(String((c || {}).features || ""))) res[k] = formatRes(k, res[k], Object.assign({}, r, { cur: 1 })); return; }
+        res[k] = formatRes(k, res[k], Object.assign({}, r, { cur: r.max }));
+      });
+      p.resources = res; setHp(p, c, hpMax(p, c)); if (p.hp.temp) p.hp.temp = 0;
+      delete p.deathSaves; delete p.concentration;
+      /* een niveau Exhaustion minder */
+      p.conditions = conditions(p).map(x => { const m = /^exhaustion\D*(\d+)?/i.exec(x); if (!m) return x; const n = (Number(m[1]) || 1) - 1; return n > 0 ? "Exhaustion " + n : null; }).filter(x => x && !/^unconscious/i.test(x));
+      return "lange rust: HP en hulpbronnen vol";
+    }
+  };
+  /* voert een handeling uit op de Stand; geeft {state, log} of null als er niets verandert */
+  function apply(state, name, c, op) {
+    const s = JSON.parse(JSON.stringify(state || {})), p = s.pcs && s.pcs[name]; if (!p || !OPS[op.op]) return null;
+    const log = OPS[op.op](p, c, op); if (!log) return null;
+    p.selfLog = (Array.isArray(p.selfLog) ? p.selfLog : []).concat(log).slice(-12);
+    return { state: s, log };
+  }
+  /* na een beurt van de DM: het logje is verwerkt; wie weer HP heeft is niet meer stervende, wie op 0 staat concentreert niet meer */
+  function settle(state) {
+    Object.values((state && state.pcs) || {}).forEach(p => { if (!p) return; delete p.selfLog; if (hpCur(p) > 0) delete p.deathSaves; else if (hpCur(p) === 0) delete p.concentration; /* wie neergaat verliest zijn concentratie */ });
+    return state;
+  }
+  /* regels voor de DM-context */
+  function report(state) {
+    return Object.entries((state && state.pcs) || {}).map(([n, p]) => {
+      const l = [];
+      if (p.concentration) l.push("concentreert op " + p.concentration);
+      if (hpCur(p) === 0) { const d = p.deathSaves || {}; l.push("0 HP, death saves " + (d.success || 0) + " gelukt / " + (d.fail || 0) + " mislukt"); }
+      if (Array.isArray(p.selfLog) && p.selfLog.length) l.push("ZELF AANGEPAST sinds jouw laatste beurt (al verwerkt, niet nogmaals aftrekken): " + p.selfLog.join(" | "));
+      return l.length ? n + ": " + l.join("; ") : "";
+    }).filter(Boolean).join("\n");
+  }
+  /* tekentjes bij een token op de kaart: [{t, label, color}] */
+  function marks(p) {
+    const r = [];
+    if (p && hpCur(p) === 0) r.push({ t: "☠", label: "0 HP", color: "#7a1f14" });
+    if (p && p.concentration) r.push({ t: "◎", label: "Concentratie: " + p.concentration, color: "#2c5f8a" });
+    conditions(p).forEach(x => { const d = CONDITIONS.find(k => lower(x).indexOf(lower(k[0])) === 0); r.push({ t: d ? d[1] : x.slice(0, 2), label: x, color: "#6b4a12" }); });
+    return r;
+  }
+
+  return { CONDITIONS, CONC, parseRes, conditions, concentrationSpells, hpCur, hitDiceMax, apply, settle, report, marks };
+});

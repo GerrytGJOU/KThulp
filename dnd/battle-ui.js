@@ -11,6 +11,13 @@ const BMUI = (function () {
     const p = String(name).split(" "); if (p.length > 1 && /^(\d+|[A-Z])$/.test(p[p.length - 1])) n = npcs[slug(p.slice(0, -1).join(" "))];
     return n && n.img ? n.img : side !== "pc" ? BattleMap.foeArt(name) : "";
   }
+  /* condities en concentratie van wie op de kaart staat: PC of companion uit de Stand, anders uit initiative */
+  function personOf(n) {
+    const S = getState(), f = o => { const k = Object.keys(o || {}).find(x => low(x) === low(n)); return k ? o[k] : null; };
+    const p = f(S.pcs) || f(S.companions), e = ctx && ctx.entry(n), o = e && e.o;
+    if (p) return Object.assign({}, p, { conditions: [...new Set([].concat(Tracker.conditions(p), o ? Tracker.conditions(o) : []))] });
+    return o ? { conditions: o.conditions, concentration: o.concentration } : null;
+  }
   const myPend = () => me && turn && pending[me.uid] && pending[me.uid].round === turn.round ? pending[me.uid] : null;
 
   /* alles wat nu op de kaart te zien is: de Stand, daaroverheen de al verstuurde zetten en die van jou in wording */
@@ -55,7 +62,8 @@ const BMUI = (function () {
       }
       return no;
     });
-    return "🎯 <b>" + esc(target.name) + "</b> op " + ft + " ft" + (parts.length ? ": " + parts.join(" · ") : "") + (cov ? ' · <span class="bmwarn">dekking (' + cov + ")" + (sharpAny ? ", telt niet voor je boog (half of ¾)" : "") + "</span>" : "");
+    const tc = window.Tracker ? Tracker.marks(personOf(target.name)).map(x => x.label) : [];
+    return "🎯 <b>" + esc(target.name) + "</b>" + (tc.length ? " (" + esc(tc.join(", ")) + ")" : "") + " op " + ft + " ft" + (parts.length ? ": " + parts.join(" · ") : "") + (cov ? ' · <span class="bmwarn">dekking (' + cov + ")" + (sharpAny ? ", telt niet voor je boog (half of ¾)" : "") + "</span>" : "");
   }
 
   function bar() {
@@ -110,7 +118,7 @@ const BMUI = (function () {
     let current = [];
     if (turn && turn.status === "waiting") awaitingNames().forEach(n => { const k = (partyOf() || {})[n], c = k && chars[k]; const ch = c || allChars().find(x => x.player === n); if (ch) current.push(...m.tokens.filter(t => low(t.name) === low(ch.name)).map(t => t.name)); });
     if (!current.length && info) current = info.list.filter(x => x.act).map(x => m.tokens.find(t => low(t.name) === low(x.o.name))).filter(Boolean).map(t => t.name);
-    BattleMap.render(svg, m, { pic, pct: n => { const e = entry(n); return e ? e.pct : null; }, current, mover: mine,
+    BattleMap.render(svg, m, { marks: n => window.Tracker ? Tracker.marks(personOf(n)) : [], pic, pct: n => { const e = entry(n); return e ? e.pct : null; }, current, mover: mine,
       budget: canMove ? { routes: reachRoutes(), left: left() } : null, path: dest ? BattleMap.pathOf(dest) : null,
       target: ctx.target, aim: ctx.target && mine ? (dest ? Object.assign({}, mine, { x: dest.x, y: dest.y }) : mine) : null });
     q("#bmtitle").textContent = m.title;

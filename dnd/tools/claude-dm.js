@@ -29,6 +29,7 @@ const { spawnSync } = require("child_process");
 const fs = require("fs"), os = require("os"), path = require("path"), crypto = require("crypto");
 const PROJECT = "kthulp-certamen";
 const World = require("../world.js");
+const Tracker = require("../tracker.js"); /* hulpbronnen, concentratie, death saves */
 const BattleMap = require("../battlemap.js"); /* gevechtskaart: controle en tekstweergave */
 const MapData = require("../map-data.js"), MapLib = require("../map-lib.js");
 let MAPL = null; /* kaartlaag van de setting van deze campagne (null = geen kaart) */
@@ -291,6 +292,7 @@ function cmdContext(cid, flags) {
   out.push("# UITERLIJK VAN NPC'S IN BEELD (veld visual; beschrijf uiterlijk altijd hiernaar, verzin geen kleur, leeftijd of kleding die ermee botst; bij twijfel niets noemen)\n" + (visN.map(n => "- " + n.name + ": " + String(n.visual).replace(/\n+/g, " ").slice(0, 320)).join("\n") || "(geen)"));
   out.push("# LOGBOEK (laatste 40)\n" + (sortedVals(logs).map(l => "- [" + (l.inGameDate || "") + "] " + l.fact).join("\n") || "(leeg)"));
   out.push("# ACTUELE STAND\n" + JSON.stringify(state));
+  { const rp = Tracker.report(state); if (rp) out.push("# BIJHOUDEN DOOR DE SPELERS\n" + rp); }
   { const speeds = {}; vals(allChars).forEach(c => { if (c.name) speeds[c.name] = Number(c.speed) || 30; });
     if (BattleMap.active(state)) { const na = BattleMap.advance(state, pend, {}, deepMerge).state, mv = pend.flatMap(p => BattleMap.parseMoves(p.text));
       out.push("# GEVECHTSKAART (de zetten van de spelers van deze ronde zijn hierin al verwerkt; verzet jij vijanden en companions via statePatch.battle.pos)\n" + BattleMap.ascii(na, speeds) + (mv.length ? "\nZetten deze ronde: " + mv.map(BattleMap.moveTag).join("; ") : ""));
@@ -374,6 +376,7 @@ function cmdApply(cid, file, flags) {
     wplan = v.plan; v.warnings.forEach(w => console.log("let op:", w));
   }
   const adv = BattleMap.advance(state, pend, out.statePatch, deepMerge), newState = adv.state;
+  Tracker.settle(newState);
   if (adv.errors.length && !flags.force) throw new Error("gevechtskaart ongeldig:\n- " + adv.errors.join("\n- ") + "\nCorrigeer statePatch.battle en probeer opnieuw (niets is opgeslagen).");
   adv.warnings.forEach(w => console.log("let op (kaart):", w));
   if (BattleMap.order(newState).length && !newState.battle) console.log("let op: gevecht zonder gevechtskaart (statePatch.battle ontbreekt).");
