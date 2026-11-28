@@ -117,7 +117,7 @@
       html(R, c, r, o) {
         const m = R.sys === "dg" ? sel("rmod", "Modifier op je doel", [[40, "+40"], [20, "+20"], [0, "±0"], [-20, "−20"], [-40, "−40"]], o.mod || 0)
           : sel("rmod", "Bonus- of penaltydobbelsteen", [["", "geen bonus/penalty"], ["bonus", "Bonus die"], ["penalty", "Penalty die"]], o.mode || "") + '<input type="text" id="rext" inputmode="numeric" placeholder="extra tiental(len), bv. 2 of 2,5" value="' + esc(o.ext || "") + '" style="width:150px;' + (o.mode ? "" : "display:none") + '">';
-        return '<input type="number" id="rnat" inputmode="numeric" min="1" max="100" placeholder="d100" value="' + esc(o.nat || "") + '" style="width:90px">' + m;
+        return '<input type="number" id="rnat" aria-label="Uitslag van de worp" inputmode="numeric" min="1" max="100" placeholder="d100" value="' + esc(o.nat || "") + '" style="width:90px">' + m;
       },
       read(R, root, o) {
         const q = s => root.querySelector(s), n = q("#rnat"), m = q("#rmod"), x = q("#rext");
@@ -333,7 +333,7 @@
   function rowHtml(R, c, o) {
     const list = rollList(R, c), groups = [...new Set(list.map(r => r.group))], r0 = list.find(r => r.key === o.key) || list[0];
     const opts = groups.map(g => '<optgroup label="' + esc(g) + '">' + list.filter(r => r.group === g).map(r => '<option value="' + esc(r.key) + '"' + (r.key === o.key ? " selected" : "") + '>' + esc(r.label) + ' (' + esc(r.disp) + ')</option>').join("") + '</optgroup>').join("");
-    return '<div class="row"><select id="rsel" style="flex:2;min-width:150px"><option value="">🎲 Geen worp meegeven</option>' + opts + '</select>' + roller(R).html(R, c, r0, o) + '<button class="b alt sm" id="rdig" type="button">🎲</button><span id="rout" class="chip" style="font-size:13px;padding:4px 10px"></span></div>';
+    return '<div class="row"><select id="rsel" aria-label="Welke worp" style="flex:2;min-width:150px"><option value="">🎲 Geen worp meegeven</option>' + opts + '</select>' + roller(R).html(R, c, r0, o) + '<button class="b alt sm" id="rdig" type="button">🎲</button><span id="rout" class="chip" style="font-size:13px;padding:4px 10px"></span></div>';
   }
   /* o = {key, ...invoer}; leest de besturing in o en geeft de [worp:]-tekst (zonder haken) of '' */
   function rowUpdate(R, c, root, o) {

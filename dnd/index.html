@@ -161,7 +161,7 @@ h2{color:var(--gold);font-size:17px;margin:14px 0 6px}
 #sidemain .cb.act{outline:2px solid var(--gold);box-shadow:0 0 10px rgba(200,162,74,.45)}
 .cb.out{opacity:.45}.cbn{flex:none;width:22px;text-align:center;font-weight:bold;color:var(--gold)}
 .acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
-.acts button{background:rgba(0,0,0,.15);border:1px solid rgba(0,0,0,.3);border-radius:6px;padding:2px 9px;font:inherit;font-size:12px;cursor:pointer;color:inherit}
+.acts button{min-height:34px;background:rgba(0,0,0,.15);border:1px solid rgba(0,0,0,.3);border-radius:6px;padding:4px 11px;font:inherit;font-size:12px;cursor:pointer;color:inherit}
 .locimg{width:auto;max-width:100%;height:auto;max-height:260px;object-fit:contain;border-radius:8px;border:1px solid #4a3d30;margin:6px 0;cursor:pointer;display:block}
 .msg.loc{background:rgba(24,34,48,.85);display:flex;gap:10px;align-items:center;font-style:normal;text-align:left}
 .msg.loc img{width:84px;height:84px;object-fit:cover;border-radius:6px;flex:none;cursor:pointer}
@@ -311,12 +311,17 @@ footer{padding-top:2px;padding-bottom:2px;font-size:10px}
 }
 #netbar{background:#5a3a0c;color:#ffe9b0;border-bottom:1px solid var(--gold);padding:6px 12px;font-size:14px;text-align:center}#netbar:empty{display:none}
 .chg{margin-top:8px;padding-top:6px;border-top:1px dashed rgba(90,60,20,.45);font-size:13px;line-height:1.4;overflow-wrap:anywhere}.chg b{font-variant:small-caps;letter-spacing:.06em;margin-right:4px}
+button.b.sm,label.b.sm,.compose .b,#trk button.b,.dtabs button,.ccstep{min-height:32px}
+#bmsvg:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
+/* de ronde terugknop mag niet over de locatieregel vallen */
+@media(max-width:999px){header{min-height:46px;box-sizing:border-box}}
 </style>
 </head>
 <body>
 <button class="portal-back" id="topback" aria-label="Terug" style="display:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
 <header><h1>⚔ Verhalenvuur <small>TTRPG</small></h1><span><small id="who"></small></span></header>
 <div id="netbar" role="status" aria-live="polite"></div>
+<div id="sr" class="vh" role="status" aria-live="polite"></div>
 <main id="main"><div class="center" id="boot">Laden…</div></main>
 <footer>Verhalenvuur TTRPG · &copy; Gerben de Jong · 2026</footer>
 
@@ -334,7 +339,7 @@ footer{padding-top:2px;padding-bottom:2px;font-size:10px}
 <script src="settings-rulesets-d100.js?v=1"></script>
 <script src="settings-rulesets-other.js?v=4"></script>
 <script src="settings-ruleref.js?v=3"></script>
-<script src="gensheet.js?v=5"></script>
+<script src="gensheet.js?v=6"></script>
 <script src="settings-data.js?v=10"></script>
 <script src="settings-aldmark.js?v=2"></script>
 <script src="settings-faerun.js?v=1"></script>
@@ -356,7 +361,7 @@ footer{padding-top:2px;padding-bottom:2px;font-size:10px}
 <script src="partytable.js?v=2"></script>
 <script src="levelup.js?v=3"></script>
 <script src="battlemap.js?v=7"></script>
-<script src="battle-ui.js?v=5"></script>
+<script src="battle-ui.js?v=6"></script>
 <script src="archive.js?v=3"></script>
 <script src="tracker.js?v=3"></script>
 <script src="tracker-ui.js?v=1"></script>
@@ -639,7 +644,7 @@ function menuNpcs(){
   <details class="card"><summary>＋ Nieuwe NPC / speler toevoegen</summary>
     <input type="text" id="nname" placeholder="Naam (exact zoals in het verhaal)"><br><br>
     <textarea id="nvis" placeholder="Uiterlijk (Engels, concreet: leeftijd, postuur, gezicht, haar, kleding, uitrusting)"></textarea>
-    <div class="row" style="margin-top:6px"><select id="nplayer" style="width:auto"><option value="">NPC</option>${playerNames().map(n=>'<option>'+esc(n)+'</option>').join('')}</select>
+    <div class="row" style="margin-top:6px"><select id="nplayer" aria-label="Speler of NPC" style="width:auto"><option value="">NPC</option>${playerNames().map(n=>'<option>'+esc(n)+'</option>').join('')}</select>
     <label class="b alt sm" for="nfile">Plaatje kiezen</label><input type="file" id="nfile" class="vh" accept="image/*"><span id="nfileinfo" style="font-size:13px;color:var(--mute)"></span></div>
     <div class="row" style="margin-top:6px"><button class="b" id="nsave">Opslaan</button></div>
   </details>
@@ -704,7 +709,7 @@ function newStoryForm(){
   const opt=n=>{const cs=allChars().filter(c=>c.player===n), first=cs.find(c=>!c.dead); return '<option value="">➕ nog te maken</option>'+cs.map(c=>'<option value="'+esc(c.k)+'"'+(first&&first.k===c.k?' selected':'')+'>'+esc(c.name)+(c.dead?' (inactief)':'')+'</option>').join('')};
   f.innerHTML='<br><input type="text" id="ntitle" placeholder="Naam van het nieuwe verhaal">'+
    '<br><br><label><small><b>Spelers in dit verhaal</b> (1 tot 6; kies per speler een bestaand personage, of laat die zelf een nieuw personage maken)</small></label><div id="nparty">'+
-   pl.map(n=>'<div class="row" style="margin:4px 0;flex-wrap:nowrap"><label style="flex:none;min-width:90px"><input type="checkbox" data-pn="'+esc(n)+'"'+(me&&n===me.name?' checked':'')+'> '+esc(n)+'</label><select data-pc="'+esc(n)+'" style="flex:1;min-width:0">'+opt(n)+'</select></div>').join('')+'</div>'+
+   pl.map(n=>'<div class="row" style="margin:4px 0;flex-wrap:nowrap"><label style="flex:none;min-width:90px"><input type="checkbox" data-pn="'+esc(n)+'"'+(me&&n===me.name?' checked':'')+'> '+esc(n)+'</label><select data-pc="'+esc(n)+'" aria-label="Personage van '+esc(n)+'" style="flex:1;min-width:0">'+opt(n)+'</select></div>').join('')+'</div>'+
    '<button class="b alt sm" id="naddpl" type="button">＋ Speler toevoegen</button>'+
    '<br><br><label><small><b>Setting</b></small></label><select id="nset">'+DNDSettings.list().map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join('')+'</select><div id="nsetinfo" class="cctip"></div>'+
    '<br><br><label id="nwl"><small><b>Wereld</b></small></label><select id="nwm"><option value="stillewegen">De Stille Wegen (volledig sjabloon: Rivendell, vaste NPC\'s en verhaallijn)</option><option value="nieuw">Nieuwe start: alleen spelregels en setting (eigen premisse; Claude Code schrijft die bij de opening)</option></select>'+
@@ -867,7 +872,7 @@ function setTab(t){
   tab=t;
   document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.id==='t-'+t));
   const navT=(t==='stand'||t==='canon'||t==='set'||t==='table')?'more':t;
-  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x.dataset.t===navT));
+  document.querySelectorAll('nav button').forEach(x=>{const on=x.dataset.t===navT; x.classList.toggle('on',on); if(on) x.setAttribute('aria-current','page'); else x.removeAttribute('aria-current')});
   ({game:renderGame,ooc:renderOoc,diary:renderDiary,map:renderMap,more:renderMore,sheet:renderSheetTab,stand:renderStand,canon:renderCanon,set:renderSet,table:renderTable})[t]();
 }
 document.addEventListener('click',e=>{const g=e.target.closest('[data-goto]'); if(g&&screen==='camp') setTab(g.dataset.goto)});
@@ -1046,6 +1051,19 @@ function renderGame(){
     }
   }
 }
+/* ---------- toegankelijkheid ---------- */
+/* een veld zonder naam krijgt er een: de tekst van het label ervoor, anders de plaatshouder */
+function nameFields(root){
+  root.querySelectorAll('input,select,textarea').forEach(e=>{
+    if(e.type==='hidden'||e.hasAttribute('aria-label')||e.hasAttribute('aria-labelledby')||e.title||(e.labels&&e.labels.length)) return;
+    let p=e.previousElementSibling; while(p&&p.tagName==='BR') p=p.previousElementSibling;
+    const t=(p&&p.tagName==='LABEL'&&!p.htmlFor&&!p.querySelector('input,select,textarea')?p.textContent:'')||e.getAttribute('placeholder')||'';
+    if(t.trim()) e.setAttribute('aria-label',t.trim());
+  });
+}
+let srText='';
+new MutationObserver(()=>{ nameFields(document.body); const s=$('#statusbar'), t=s?s.textContent.trim():''; if(t!==srText){ srText=t; const o=$('#sr'); if(o) o.textContent=t; } }).observe(document.body,{childList:true,subtree:true});
+
 /* ---------- verbinding, concept en versturen ---------- */
 let offline=false, netTimer=null, sending=false;
 const SEND_WAIT=12000;
@@ -1939,7 +1957,7 @@ async function renderDiary(){
   const wdate=(wCal&&wCal.y)?'<div class="card"><small style="color:var(--mute)">Datum in het verhaal</small><br>'+wCal.d+' '+MOPN[wCal.m]+' '+wCal.y+eraLabel()+(wCal.tod?' · '+esc(wCal.tod):'')+'</div>':'';
   const tabs=[['sum','Samenvatting'],['opd','Opdrachten'],['stuk','Stukken'],['weet','Wat je weet'],['pers','Personen'],['log','Logboek'],['zoek','Zoeken']];
   const dt=tabs.some(t=>t[0]===diaryTab)?diaryTab:'sum';
-  const bar='<div class="dtabs">'+tabs.map(t=>'<button data-dt="'+t[0]+'"'+(t[0]===dt?' class="on"':'')+'>'+t[1]+'</button>').join('')+'</div>';
+  const bar='<div class="dtabs">'+tabs.map(t=>'<button data-dt="'+t[0]+'"'+(t[0]===dt?' class="on" aria-current="true"':'')+'>'+t[1]+'</button>').join('')+'</div>';
   const none=t=>'<small style="color:var(--mute)">'+t+'</small>';
   let body='';
   if(dt==='sum') body=locationCard()+wdate+'<div id="recap"></div>';
@@ -2125,9 +2143,9 @@ function rollRowHtml(){
   if(rollKey===null){const req=turn&&turn.checks&&turn.checks[me.name]; rollKey=req?matchCheck(req):'';}
   const list=rollList(c,rollRage), groups=[...new Set(list.map(r=>r.group))];
   const opts=groups.map(g=>'<optgroup label="'+g+'">'+list.filter(r=>r.group===g).map(r=>'<option value="'+r.key+'"'+(r.key===rollKey?' selected':'')+'>'+esc(r.label)+' ('+sgn(r.bonus)+')</option>').join('')+'</optgroup>').join('');
-  return '<div class="row rmain"><select id="rsel"><option value="">🎲 Geen worp meegeven</option>'+opts+'</select>'+
-    '<input type="number" id="rnat" inputmode="numeric" min="1" max="20" placeholder="d20" value="'+esc(rollNat)+'">'+
-    (rollAdv?'<input type="number" id="rnat2" inputmode="numeric" min="1" max="20" placeholder="2e d20" value="'+esc(rollNat2)+'">':'')+
+  return '<div class="row rmain"><select id="rsel" aria-label="Welke worp"><option value="">🎲 Geen worp meegeven</option>'+opts+'</select>'+
+    '<input type="number" id="rnat" aria-label="Uitslag van de d20" inputmode="numeric" min="1" max="20" placeholder="d20" value="'+esc(rollNat)+'">'+
+    (rollAdv?'<input type="number" id="rnat2" aria-label="Tweede d20" inputmode="numeric" min="1" max="20" placeholder="2e d20" value="'+esc(rollNat2)+'">':'')+
     '<select id="radv" aria-label="Voordeel of nadeel"><option value="">Normaal</option><option value="adv"'+(rollAdv==='adv'?' selected':'')+'>Voordeel</option><option value="dis"'+(rollAdv==='dis'?' selected':'')+'>Nadeel</option></select>'+
     '<span id="rout" class="chip" style="font-size:13px;padding:4px 10px"></span>'+
     ((c.rageSkills&&c.rageSkills.length)?'<label style="font-size:13px"><input type="checkbox" id="rrage"'+(rollRage?' checked':'')+'> Rage</label>':'')+'</div>'+dmgRowHtml();
@@ -3170,7 +3188,7 @@ function renderSet(){
   <small style="color:var(--mute)">Systeemmelding (ook als dit tabblad op de achtergrond staat): <b>${esc(nperm)}</b>. Een melding komt alleen zolang deze pagina open staat; een echte push naar je telefoon bij een gesloten pagina kan niet zonder server.</small><br><br>
   <button class="b alt sm" id="snperm">Systeemmeldingen toestaan</button> <button class="b alt sm" id="sntest">Test de melding</button></div>
   <div class="card"><h3>Wie is de DM?</h3>
-  <select id="sdm"><option value="gemini">Gemini (API, automatisch)</option><option value="anthropic">Claude (API, automatisch)</option><option value="claude">Claude Code (handmatig, geen API)</option></select><br><br>
+  <select id="sdm" aria-label="Welke DM speelt"><option value="gemini">Gemini (API, automatisch)</option><option value="anthropic">Claude (API, automatisch)</option><option value="claude">Claude Code (handmatig, geen API)</option></select><br><br>
   <label>Temperatuur</label><input type="number" id="stemp" step="0.1" min="0" max="2"><br><br>
   <label>Wie maakt de samenvattingen ("Voorheen")?</label><select id="ssumby"><option value="claude">Claude Code (handmatig, beste Nederlands, geen API)</option><option value="app">De app (automatisch, via het samenvattingsmodel)</option></select></div>
   <div class="card"><h3>Gemini</h3>

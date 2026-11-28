@@ -2,12 +2,12 @@
    Gebruikt de globale gegevens van index.html (getState, turn, pending, me, npcs, chars, rollTgt, ...). */
 const BMUI = (function () {
   "use strict";
-  let round = null, moves = [], dest = null, dash = false, diseng = false, editing = false, note = "", tab = "map", zoom = 0, ctx = null, drag = false, down = null, lastGrid = "";
+  let round = null, moves = [], dest = null, cur = null, dash = false, diseng = false, editing = false, note = "", tab = "map", zoom = 0, ctx = null, drag = false, down = null, lastGrid = "";
   /* gereedschap: meetlat, markering en spreukgebied */
   let tool = "", mA = null, mB = null, areaKind = 3, areaSend = false, whole = false, pinch = null, pinched = 0;
   const COLORS = ["#ffd86b", "#7fd0ff", "#b7f07a", "#ff9ad5"];
   const q = s => document.querySelector(s), low = s => String(s).toLowerCase();
-  function reset() { moves = []; dest = null; dash = false; diseng = false; editing = false; note = ""; mA = mB = null; areaSend = false; }
+  function reset() { moves = []; cur = null; dest = null; dash = false; diseng = false; editing = false; note = ""; mA = mB = null; areaSend = false; }
   /* gedeelde markeringen: pending/mark_<uid>, zonder "round" zodat ze nergens als actie tellen; de beurt van de DM wist ze */
   const marksNow = () => Object.entries(pending || {}).filter(([k, p]) => p && p.mark && turn && p.mround === turn.round).map(([k, p]) => p);
   const myMark = () => marksNow().find(p => me && p.name === me.name) || null;
@@ -138,7 +138,7 @@ const BMUI = (function () {
     draw();
   }
   function pick(x, y) {
-    if (!ctx) return; const { m, mine, canMove } = ctx; note = "";
+    if (!ctx) return; const { m, mine, canMove } = ctx; note = ""; cur = null;
     if (tool) {
       if (x < 0 || y < 0 || x >= m.W || y >= m.H) return;
       if (tool === "measure") { if (!mA || mB) { mA = [x, y]; mB = null; } else mB = [x, y]; return draw(); }
@@ -154,6 +154,26 @@ const BMUI = (function () {
     if (BattleMap.wall(m, x, y)) { note = "Daar kun je niet staan: " + (BattleMap.BLOCK[BattleMap.terrain(m, x, y)] || "buiten de kaart") + "."; dest = null; draw(); return; }
     const n = reachRoutes()[x + "," + y];
     if (!n || !BattleMap.canStop(m, mine, x, y)) { dest = null; note = BattleMap.sq(x, y) + (n ? " is bezet." : " is te ver, ook met Dash, of niet bereikbaar."); } else dest = n;
+    draw();
+  }
+  /* met de pijltjestoetsen een bestemming kiezen: Enter loopt erheen, Escape annuleert */
+  function key(e) {
+    if (!ctx || tool) return;
+    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (e.key === "Escape") { e.preventDefault(); cur = null; dest = null; note = ""; return draw(); }
+    if (e.key === "Enter") { if (dest) { e.preventDefault(); cur = null; commit(); } return; }
+    if (!d) return;
+    e.preventDefault(); const { m, mine, canMove } = ctx; if (!canMove) return;
+    const from = cur || (dest ? [dest.x, dest.y] : [mine.x, mine.y]);
+    cur = [Math.max(0, Math.min(m.W - 1, from[0] + d[0])), Math.max(0, Math.min(m.H - 1, from[1] + d[1]))];
+    const [x, y] = cur, name = BattleMap.sq(x, y); dest = null; note = "";
+    if (x !== mine.x || y !== mine.y) {
+      const n = reachRoutes()[x + "," + y], o = BattleMap.occ(m, x, y);
+      if (BattleMap.wall(m, x, y)) note = name + ": daar kun je niet staan.";
+      else if (o && o !== mine) note = name + ": daar staat " + o.name + ".";
+      else if (!n || !BattleMap.canStop(m, mine, x, y)) note = name + (n ? " is bezet." : " is te ver, ook met Dash, of niet bereikbaar.");
+      else dest = n;
+    }
     draw();
   }
   function draw() {
@@ -201,10 +221,11 @@ const BMUI = (function () {
     if (t === "map") fit(); else { const th = q("#thread"); if (th) { seenNarr = null; renderGame(); } }
   }
   function mount(col) {
-    col.innerHTML = '<div id="bmtitle"></div><div id="bmzoom"><button type="button" data-tool="measure" aria-pressed="false" title="Afstand meten" aria-label="Afstand meten">📏</button><button type="button" data-tool="pin" aria-pressed="false" title="Kijk hier: markeer een vakje" aria-label="Vakje markeren">📍</button><button type="button" data-tool="area" aria-pressed="false" title="Spreukgebied" aria-label="Spreukgebied">✨</button><button type="button" data-z="-1" aria-label="Uitzoomen">−</button><button type="button" data-z="0">Passend</button><button type="button" data-z="1" aria-label="Inzoomen">+</button></div><div id="bmscroll"><svg id="bmsvg" role="img" aria-label="Gevechtskaart"></svg></div><div id="bmbar"></div>';
+    col.innerHTML = '<div id="bmtitle"></div><div id="bmzoom"><button type="button" data-tool="measure" aria-pressed="false" title="Afstand meten" aria-label="Afstand meten">📏</button><button type="button" data-tool="pin" aria-pressed="false" title="Kijk hier: markeer een vakje" aria-label="Vakje markeren">📍</button><button type="button" data-tool="area" aria-pressed="false" title="Spreukgebied" aria-label="Spreukgebied">✨</button><button type="button" data-z="-1" aria-label="Uitzoomen">−</button><button type="button" data-z="0">Passend</button><button type="button" data-z="1" aria-label="Inzoomen">+</button></div><div id="bmscroll"><svg id="bmsvg" role="application" tabindex="0" aria-label="Gevechtskaart. Pijltjestoetsen kiezen waar je heen loopt, Enter loopt erheen, Escape annuleert."></svg></div><div id="bmbar" role="status" aria-live="polite"></div>';
     col.querySelectorAll("[data-z]").forEach(b => b.onclick = () => { const d = Number(b.dataset.z); if (d) zoom = Math.max(-3, Math.min(6, zoom + d)); else { zoom = 0; whole = innerWidth < 1000; } fit(); });
     col.querySelectorAll("[data-tool]").forEach(b => { b.onclick = () => setTool(b.dataset.tool); b.setAttribute("aria-pressed", b.dataset.tool === tool); });
     wirePinch(q("#bmscroll"));
+    q("#bmsvg").addEventListener("keydown", key);
     const svg = q("#bmsvg"), own = c => ctx && !tool && ctx.canMove && c[0] === ctx.mine.x && c[1] === ctx.mine.y;
     svg.addEventListener("touchstart", e => { if (e.touches.length === 1 && own(BattleMap.cellAt(svg, e.touches[0]))) e.preventDefault(); }, { passive: false });
     svg.addEventListener("pointerdown", e => { const c = BattleMap.cellAt(svg, e); down = [e.clientX, e.clientY]; drag = own(c); if (drag) { try { svg.setPointerCapture(e.pointerId); } catch (err) {} } });
