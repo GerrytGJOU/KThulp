@@ -364,9 +364,11 @@ function cmdApply(cid, file, flags) {
   if (out.rolls.length) nm.rolls = out.rolls;
   const nk = pushId(); msgKeys.push(nk);
   out.logEntries.forEach(l => { if (l && l.fact) { const k = pushId(); logKeys.push(k); up[cp(cid, "log/" + k)] = { fact: String(l.fact), inGameDate: String(l.inGameDate || ""), round: round + 1, t: now }; } });
-  out.newNpcs.forEach(n => { const k = slug(n.name); if (!npcs[k]) up[T(cid, "npcs") + "/" + k] = { name: n.name.trim(), visual: String(n.visual || "").slice(0, 1500), t: now, from: cid }; });
-  out.extraLocations.forEach(x => { const xk = slug(x.name); if (xk && !locs[xk] && !up[T(cid, "locations") + "/" + xk]) up[T(cid, "locations") + "/" + xk] = { name: x.name, desc: x.description, visual: x.visual, t: now, from: cid }; });
-  if (out.location) { const lk = slug(out.location.name); if (!locs[lk]) { up[T(cid, "locations") + "/" + lk] = { name: out.location.name, desc: out.location.description, visual: out.location.visual, t: now, from: cid }; nm.newLoc = lk; } else nm.loc = lk; up[cp(cid, "scene")] = lk; }
+  /* voor Terug: de vorige scène en wat deze beurt nieuw in de bibliotheek zet */
+  const scenePrev = get("/dnd/" + cp(cid, "scene")) || null, created = []; let sceneUndo = null;
+  out.newNpcs.forEach(n => { const k = slug(n.name); if (!npcs[k]) { created.push("npcs/" + k); up[T(cid, "npcs") + "/" + k] = { name: n.name.trim(), visual: String(n.visual || "").slice(0, 1500), t: now, from: cid }; } });
+  out.extraLocations.forEach(x => { const xk = slug(x.name); if (xk && !locs[xk] && !up[T(cid, "locations") + "/" + xk]) { created.push("locations/" + xk); up[T(cid, "locations") + "/" + xk] = { name: x.name, desc: x.description, visual: x.visual, t: now, from: cid }; } });
+  if (out.location) { const lk = slug(out.location.name); sceneUndo = { from: scenePrev, to: lk }; if (!locs[lk]) { created.push("locations/" + lk); up[T(cid, "locations") + "/" + lk] = { name: out.location.name, desc: out.location.description, visual: out.location.visual, t: now, from: cid }; nm.newLoc = lk; } else nm.loc = lk; up[cp(cid, "scene")] = lk; }
   up[cp(cid, "messages/" + nk)] = nm;
   const world = get("/dnd/" + cp(cid, "world"));
   let wplan = null;
@@ -403,7 +405,7 @@ function cmdApply(cid, file, flags) {
   }
   const sj = JSON.stringify(newState), rk = String(round + 1).padStart(5, "0");
   up[cp(cid, "state")] = sj;
-  up[cp(cid, "stands/" + rk)] = { json: sj, round: round + 1, t: now, undo: { mapPrev: mapPrev, worldPrev: worldPrev, prevNotes: Object.keys(notes).length ? notes : null, prevState: typeof stateStr === "string" ? stateStr : "{}", turn, pend: pendE.map(([k, p]) => ({ uid: k, ...p })), msgs: msgKeys, logs: logKeys } };
+  up[cp(cid, "stands/" + rk)] = { json: sj, round: round + 1, t: now, undo: { nextState: sj, scene: sceneUndo, created: created, mapPrev: mapPrev, worldPrev: worldPrev, prevNotes: Object.keys(notes).length ? notes : null, prevState: typeof stateStr === "string" ? stateStr : "{}", turn, pend: pendE.map(([k, p]) => ({ uid: k, ...p })), msgs: msgKeys, logs: logKeys } };
   up[cp(cid, "usage/" + rk)] = { prompt: 0, cached: 0, out: 0, model: "claude-code" };
   up[cp(cid, "pending")] = null;
   up["campaignIndex/" + cid + "/lastPlayed"] = now; up["campaignIndex/" + cid + "/round"] = round + 1;

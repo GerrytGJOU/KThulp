@@ -357,6 +357,7 @@ footer{padding-top:2px;padding-bottom:2px;font-size:10px}
 <script src="archive.js?v=2"></script>
 <script src="tracker.js?v=1"></script>
 <script src="tracker-ui.js?v=1"></script>
+<script src="undo.js?v=1"></script>
 <script>
 "use strict";
 firebase.initializeApp({
@@ -1308,6 +1309,8 @@ ${compTxt?'# COMPANION-LEVEL (actieve companions zijn altijd van het level van d
     if(newState.battle&&adv.bad.length) adv.bad.forEach(n=>{const o=state.battle&&state.battle.pos&&state.battle.pos[n]; if(o) newState.battle.pos[n]=o; else delete newState.battle.pos[n];});
     if(world&&window.DNDWorld&&out._wp&&out._wp.plan.companions) DNDWorld.syncStandCompanions(newState,out._wp.plan.companions,Object.assign({},world.npcs,out._wp.plan.npcs),world.companions);
     const up={};const now=Date.now();const msgKeys=[],logKeys=[];
+    /* voor Terug: de vorige scène en wat deze beurt nieuw in de bibliotheek zet */
+    const scenePrev=(await db.ref(cp('scene',C)).get()).val()||null, created=[]; let sceneUndo=null;
     const lastS=await db.ref(cp('stands',C)).orderByKey().limitToLast(1).get(); let lastKey=null; lastS.forEach(c=>{lastKey=c.key});
     if(lastKey) up[cp('stands/'+lastKey+'/undo',C)]=null;
     pend.forEach((p,i)=>{const k=db.ref(cp('messages',C)).push().key;msgKeys.push(k);up[cp('messages/'+k,C)]={type:p.pass?'pass':'action',author:p.name,text:p.text,round,t:now+i}});
@@ -1318,9 +1321,9 @@ ${compTxt?'# COMPANION-LEVEL (actieve companions zijn altijd van het level van d
     if(newDocs.length) nm.docs=newDocs;
     msgKeys.push(nk); up[cp('messages/'+nk,C)]=nm;
     out.logEntries.forEach(l=>{if(l&&l.fact){const k=db.ref(cp('log',C)).push().key;logKeys.push(k);up[cp('log/'+k,C)]={fact:String(l.fact),inGameDate:String(l.inGameDate||''),round:round+1,t:now}}});
-    out.newNpcs.forEach(n=>{const k=slug(n.name); if(!npcs[k]) up[tblPath('npcs',C)+'/'+k]={name:n.name.trim(),visual:String(n.visual||'').slice(0,1500),t:now,from:C}});
-    if(out.location){const lk=slug(out.location.name); if(!locs[lk]){up[tblPath('locations',C)+'/'+lk]={name:out.location.name,desc:out.location.description,visual:out.location.visual,t:now,from:C}; nm.newLoc=lk;} else nm.loc=lk; up[cp('scene',C)]=lk;}
-    out.extraLocations.forEach(x=>{const xk=slug(x.name); if(xk&&!locs[xk]&&!up[tblPath('locations',C)+'/'+xk]) up[tblPath('locations',C)+'/'+xk]={name:x.name,desc:x.description,visual:x.visual,t:now,from:C};});
+    out.newNpcs.forEach(n=>{const k=slug(n.name); if(!npcs[k]){ created.push('npcs/'+k); up[tblPath('npcs',C)+'/'+k]={name:n.name.trim(),visual:String(n.visual||'').slice(0,1500),t:now,from:C}}});
+    if(out.location){const lk=slug(out.location.name); sceneUndo={from:scenePrev,to:lk}; if(!locs[lk]){created.push('locations/'+lk); up[tblPath('locations',C)+'/'+lk]={name:out.location.name,desc:out.location.description,visual:out.location.visual,t:now,from:C}; nm.newLoc=lk;} else nm.loc=lk; up[cp('scene',C)]=lk;}
+    out.extraLocations.forEach(x=>{const xk=slug(x.name); if(xk&&!locs[xk]&&!up[tblPath('locations',C)+'/'+xk]){ created.push('locations/'+xk); up[tblPath('locations',C)+'/'+xk]={name:x.name,desc:x.description,visual:x.visual,t:now,from:C}}});
     let mapPrev=[]; const mapUp={};
     if(mapOn()){
       try{
@@ -1345,7 +1348,7 @@ ${compTxt?'# COMPANION-LEVEL (actieve companions zijn altijd van het level van d
     if(worldRejected) console.warn('wereldcontrole:',worldRejected);
     const sj=JSON.stringify(newState), rk=String(round+1).padStart(5,'0');
     up[cp('state',C)]=sj;
-    up[cp('stands/'+rk,C)]={json:sj,round:round+1,t:now,undo:{mapPrev:mapPrev,worldPrev:worldPrev,prevNotes:Object.keys(notes).length?notes:null,prevState:sS.val()||'{}',turn:tUndo,pend:pendE.map(([k,p])=>({uid:k,...p})),msgs:msgKeys,logs:logKeys}};
+    up[cp('stands/'+rk,C)]={json:sj,round:round+1,t:now,undo:{nextState:sj,scene:sceneUndo,created:created,mapPrev:mapPrev,worldPrev:worldPrev,prevNotes:Object.keys(notes).length?notes:null,prevState:sS.val()||'{}',turn:tUndo,pend:pendE.map(([k,p])=>({uid:k,...p})),msgs:msgKeys,logs:logKeys}};
     up[cp('usage/'+rk,C)]={prompt:usage.promptTokenCount||0,cached:usage.cachedContentTokenCount||0,out:usage.candidatesTokenCount||0,model:usedModel||'?'};
     up[cp('pending',C)]=null;
     up['dnd/campaignIndex/'+C+'/lastPlayed']=now;
@@ -1496,20 +1499,30 @@ function threadClick(e){
   else if(a==='edit'){const m=msgs.find(x=>x._k===k); if(!m)return; editKey=k; editDraft=m.text||''; renderGame();}
   else if(a==='editcancel'){editKey=null; renderGame();}
   else if(a==='editsave'){const C=cid; db.ref(cp('messages/'+editKey+'/text',C)).set(editDraft); editKey=null;}
-  else if(a==='regen'){ if(confirm('De laatste DM-beurt verwijderen en opnieuw laten schrijven (met dezelfde acties)?')) undoLast('regen'); }
-  else if(a==='regenbig'){ if(confirm('De laatste DM-beurt opnieuw laten schrijven met het sterkere model ('+bigModelName()+')?')) undoLast('regen',true); }
-  else if(a==='undo'){ if(confirm('De laatste DM-beurt terugdraaien? De acties komen terug zodat jullie ze kunnen aanpassen.')) undoLast('back'); }
+  else if(a==='regen') undoLast('regen');
+  else if(a==='regenbig') undoLast('regen',true);
+  else if(a==='undo') undoLast('back');
 }
 async function undoLast(mode,big){
   const C=cid, now=Date.now();
-  const ss=await db.ref(cp('stands',C)).orderByKey().limitToLast(1).get(); let rec=null,key=null;
-  ss.forEach(c=>{rec=c.val();key=c.key});
+  const lastStand=async()=>{ const ss=await db.ref(cp('stands',C)).orderByKey().limitToLast(1).get(); let rec=null,key=null; ss.forEach(c=>{rec=c.val();key=c.key}); return {rec,key}; };
+  const {rec,key}=await lastStand();
   if(!rec||!rec.undo){alert('Er is niets om terug te draaien (alleen de laatste beurt kan terug).');return}
   const u=rec.undo, up={};
+  /* wat is er na deze beurt nog gewijzigd (correcties, eigen status)? Eerst noemen, dan pas terugdraaien. */
+  const changes=async()=>Undo.merge(JSON.parse(u.prevState||'{}'),JSON.parse(u.nextState||rec.json||'{}'),JSON.parse((await db.ref(cp('state',C)).get()).val()||'{}'));
+  const seen=await changes();
+  const vraag=mode!=='regen'?'De laatste DM-beurt terugdraaien? De acties komen terug zodat jullie ze kunnen aanpassen.':(big?'De laatste DM-beurt opnieuw laten schrijven met het sterkere model ('+bigModelName()+')?':'De laatste DM-beurt verwijderen en opnieuw laten schrijven (met dezelfde acties)?')+' Vijandelijke worpen en gevolgen worden opnieuw bepaald.';
+  if(!confirm(vraag+String.fromCharCode(10,10)+Undo.describe(seen))) return;
+  const again=await lastStand(), tn=(await db.ref(cp('turn',C)).get()).val(), d=await changes();
+  if(again.key!==key||!again.rec.undo||!tn||tn.round!==rec.round||(tn.status!=='waiting'&&tn.status!=='error')||String([d.kept,d.lost])!==String([seen.kept,seen.lost])){ alert('Intussen is er iets veranderd; er is niets teruggedraaid. Probeer het opnieuw.'); return; }
+  if(u.scene){ const s=(await db.ref(cp('scene',C)).get()).val()||null; if(s===u.scene.to) up[cp('scene',C)]=u.scene.from||null; }
+  /* nieuw aangemaakte personen en plekken weer weg, behalve als er intussen een plaatje bij staat */
+  for(const p of u.created||[]){ const [kind,k]=p.split('/'), path=tblPath(kind,C)+'/'+k, r=(await db.ref(path).get()).val(); if(r&&r.from===C&&!r.img) up[path]=null; }
   (u.msgs||[]).forEach(k=>{up[cp('messages/'+k,C)]=null});
   (u.logs||[]).forEach(k=>{up[cp('log/'+k,C)]=null});
   up[cp('stands/'+key,C)]=null; up[cp('usage/'+key,C)]=null;
-  up[cp('state',C)]=u.prevState||'{}';
+  up[cp('state',C)]=d.kept.length?JSON.stringify(d.state):(u.prevState||'{}');
   up[cp('dmnotes',C)]=u.prevNotes||null;
   (u.worldPrev||[]).forEach(x=>{up[cp(x.p,C)]=(x.v===undefined?null:x.v)});
   const mapUndo={}; (u.mapPrev||[]).forEach(x=>{mapUndo[cp(x.p,C)]=(x.v===undefined?null:x.v)});

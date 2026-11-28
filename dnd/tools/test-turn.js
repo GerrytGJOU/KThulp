@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Test dat een DM-beurt wordt weggeschreven, langs beide routes ("claude-dm.js apply" en resolve() in index.html),
-   en dat gelijktijdige pogingen nooit tot een dubbele beurt leiden.
+   dat gelijktijdige pogingen nooit tot een dubbele beurt leiden, en dat "Terug" alles herstelt zonder latere wijzigingen ongemerkt te wissen.
    Alles met testdubbels en een verzonnen verhaal; er gaat niets naar Firebase of een AI-model.
    Gebruik: node dnd/tools/test-turn.js */
 "use strict";
@@ -31,15 +31,15 @@ if (process.env.DND_FAKEDB && require.main !== module) {
 
 const assert = require("assert"), os = require("os"), vm = require("vm"), { spawnSync } = require("child_process");
 const DND = path.join(__dirname, "..");
-const World = require("../world.js"), BattleMap = require("../battlemap.js"), Tracker = require("../tracker.js"), Archive = require("../archive.js"), MapData = require("../map-data.js"), MapLib = require("../map-lib.js");
+const World = require("../world.js"), BattleMap = require("../battlemap.js"), Tracker = require("../tracker.js"), Archive = require("../archive.js"), Undo = require("../undo.js"), MapData = require("../map-data.js"), MapLib = require("../map-lib.js");
 const mapLib = MapLib.make(MapLib.fromLegacy(MapData)), PLACE = mapLib.ids[0];
 let pushed = 0;
 
 const seed = status => ({ dnd: { config: { dmMode: "gemini", geminiKey: "test" }, characters: { aria: { name: "Aria", player: "Anna", level: 3, abilities: {}, hpMax: 12 } },
   campaignIndex: { T1: { title: "Testverhaal", round: 1, party: { Anna: "aria" } } },
-  campaigns: { T1: { turn: { round: 1, status, awaiting: null }, state: JSON.stringify({ pcs: { Aria: { player: "Anna", hp: { current: 12, max: 12 } } } }), world: { lastRound: 1, calendar: { y: 3018, m: 10, d: 24 } },
+  campaigns: { T1: { turn: { round: 1, status, awaiting: null }, scene: "poort", state: JSON.stringify({ pcs: { Aria: { player: "Anna", hp: { current: 12, max: 12 }, resources: { "Second Wind": "2/2" } } }, npcs: { Wim: { status: "nors" } } }), world: { lastRound: 1, calendar: { y: 3018, m: 10, d: 24 } },
     canon: { a1: { title: "A1", text: "testcanon" } }, pending: { u1: { round: 1, name: "Anna", text: "Ik kijk rond.", t: 1 } } } } } });
-const dmTurn = { narration: "Buiten begint het te regenen.", place: PLACE, statePatch: { documents: { briefje: { title: "Briefje", kind: "brief", text: "Kom morgen." } } }, logEntries: [{ fact: "Het regent." }], nextTurn: { awaiting: ["Anna"], prompt: "Wat doet Aria?" } };
+const dmTurn = { narration: "Buiten begint het te regenen.", place: PLACE, location: { name: "Kelder", description: "d", visual: "v" }, newNpcs: [{ name: "Nel", visual: "x" }], statePatch: { pcs: { Aria: { hp: { current: 7 }, resources: { "Second Wind": "1/2" } } }, documents: { briefje: { title: "Briefje", kind: "brief", text: "Kom morgen." } } }, logEntries: [{ fact: "Het regent." }], nextTurn: { awaiting: ["Anna"], prompt: "Wat doet Aria?" } };
 
 /* gemeenschappelijke eisen aan een verwerkte beurt */
 function checkTurn(c) {
@@ -60,7 +60,8 @@ function runApply(data, race) {
   fs.writeFileSync(db, JSON.stringify(data)); fs.writeFileSync(dm, JSON.stringify(dmTurn));
   try {
     const r = spawnSync(process.execPath, ["-r", __filename, path.join(__dirname, "claude-dm.js"), "apply", "T1", dm], { encoding: "utf8", env: Object.assign({}, process.env, { DND_FAKEDB: db, DND_RACE: race || "" }) });
-    return { code: r.status, out: (r.stderr || r.stdout || "").trim(), camp: JSON.parse(fs.readFileSync(db, "utf8")).dnd.campaigns.T1 };
+    const all = JSON.parse(fs.readFileSync(db, "utf8")).dnd;
+    return { code: r.status, out: (r.stderr || r.stdout || "").trim(), camp: all.campaigns.T1, npcs: all.npcs, locations: all.locations };
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }
 function viaClaudeDm() {
@@ -78,7 +79,8 @@ function claudeDmYields() {
 function device(data, llm) {
   const html = fs.readFileSync(path.join(DND, "index.html"), "utf8");
   const cut = (from, to) => { const a = html.indexOf(from), b = html.indexOf(to, a); assert(a >= 0 && b > a, "niet gevonden in index.html: " + from); return html.slice(a, b); };
-  const code = cut("function parseDM(", "/* ---------- Stand lezen");
+  const code = cut("function parseDM(", "/* ---------- Stand lezen") + "\n" + cut("async function undoLast(", "const LOCSTYLE_END");
+  const confirms = [], alerts = []; let say = true;
   const warnings = [], copy = v => v === undefined ? null : JSON.parse(JSON.stringify(v));
   const snap = (v, key) => ({ key, val: () => copy(v), forEach: f => { Object.keys(v || {}).sort().forEach(k => f(snap(v[k], k))); } });
   const ref = (p, lim) => ({ limitToLast: x => ref(p, x), orderByKey: () => ref(p, lim), get: async () => snap(lastKeys(getP(data, p), lim)),
@@ -93,10 +95,10 @@ function device(data, llm) {
     rollDice: () => ({}), systemPrompt: () => "", curSetting: () => ({}), DNDRulesets: { get: () => ({}) }, summarize: async () => {},
     slug: s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "_"),
     deepMerge: function dm(t, p) { if (p === null || typeof p !== "object" || Array.isArray(p)) return p; const o = t && typeof t === "object" && !Array.isArray(t) ? Object.assign({}, t) : {}; Object.keys(p).forEach(k => { if (p[k] === null) delete o[k]; else o[k] = dm(o[k], p[k]); }); return o; },
-    callLLM: llm || (async () => answer()) };
+    callLLM: llm || (async () => answer()), Undo, confirm: m => { confirms.push(m); return say; }, alert: m => alerts.push(m) };
   vm.createContext(ctx);
   vm.runInContext(code, ctx);
-  return { resolve: ctx.resolve, warnings };
+  return { resolve: ctx.resolve, undo: ctx.undoLast, warnings, confirms, alerts, answer: v => { say = v; } };
 }
 const answer = () => ({ txt: JSON.stringify(dmTurn), model: "test", usage: {} });
 /* een DM-antwoord dat pas komt als de test dat wil */
@@ -152,11 +154,85 @@ async function lateCallerDoesNothing() {
   assert.strictEqual(camp(data).turn.status, "waiting"); assert.strictEqual(narrations(data), 0);
 }
 
+/* ---------- Terug ---------- */
+const stateOf = d => JSON.parse(camp(d).state);
+const editState = (d, fn) => { const st = stateOf(d); fn(st); camp(d).state = JSON.stringify(st); };
+async function played() { const data = seed("resolving"), a = device(data); await a.resolve(false); return { data, a }; }
+function checkUndone(d, before) {
+  const c = camp(d);
+  assert.strictEqual(c.turn.round, 1); assert.strictEqual(c.turn.status, "waiting");
+  assert.strictEqual(narrations(d), 0, "vertelling bleef staan");
+  assert.strictEqual(c.scene, "poort", "scène niet teruggezet");
+  assert(!d.dnd.locations || !d.dnd.locations.kelder, "nieuwe locatie bleef staan");
+  assert(!d.dnd.npcs || !d.dnd.npcs.nel, "nieuwe NPC bleef staan");
+  assert(!JSON.stringify(c.map || {}).includes("first"), "kaartbezoek bleef staan");
+  if (before) assert.deepStrictEqual(stateOf(d), before);
+}
+async function undoRestoresAll() {
+  const before = JSON.parse(seed("x").dnd.campaigns.T1.state), { data, a } = await played();
+  await a.undo("back");
+  assert.strictEqual(a.confirms.length, 1); assert(!/BLIJFT|VERDWIJNT/.test(a.confirms[0]), "meldt latere wijzigingen die er niet zijn");
+  checkUndone(data, before);
+}
+async function undoKeepsLater() {
+  const { data, a } = await played();
+  editState(data, st => { st.npcs.Wim.status = "vriendelijk"; st.pcs.Aria.resources["Second Wind"] = "0/2"; });
+  data.dnd.locations.kelder.img = "data:plaatje";
+  await a.undo("back");
+  const st = stateOf(data), m = a.confirms[0];
+  assert.strictEqual(st.npcs.Wim.status, "vriendelijk", "handmatige correctie verdwenen");
+  assert.strictEqual(st.pcs.Aria.resources["Second Wind"], "2/2"); assert.strictEqual(st.pcs.Aria.hp.current, 12);
+  assert(/BLIJFT staan:\n• persoon › Wim › status/.test(m), "behouden wijziging niet genoemd: " + m);
+  assert(/VERDWIJNT[^\n]*\n• Aria › resources › Second Wind/.test(m), "verloren wijziging niet genoemd: " + m);
+  assert(!m.includes("vriendelijk"), "inhoud staat in de vraag");
+  assert(data.dnd.locations.kelder, "locatie met een geüpload plaatje is gewist");
+}
+async function undoCancelled() {
+  const { data, a } = await played(), snapshot = JSON.stringify(data);
+  a.answer(false); await a.undo("back");
+  assert.strictEqual(JSON.stringify(data), snapshot);
+}
+async function undoStale() {
+  const { data, a } = await played();
+  camp(data).turn.status = "resolving"; const snapshot = JSON.stringify(data);
+  await a.undo("back");
+  assert.strictEqual(JSON.stringify(data), snapshot, "teruggedraaid terwijl de volgende beurt al loopt");
+}
+function undoAfterClaudeDm() {
+  const r = runApply(seed("claude")); assert.strictEqual(r.code, 0, r.out);
+  const data = seed("claude"); data.dnd.campaigns.T1 = r.camp; data.dnd.locations = r.locations; data.dnd.npcs = r.npcs;
+  /* correctie door de DM met state-patch: die past ook de bewaarde versie aan */
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dnd-turn-")), db = path.join(dir, "db.json"), p = path.join(dir, "p.json");
+  fs.writeFileSync(db, JSON.stringify(data)); fs.writeFileSync(p, JSON.stringify({ npcs: { Wim: { status: "gecorrigeerd" } } }));
+  const x = spawnSync(process.execPath, ["-r", __filename, path.join(__dirname, "claude-dm.js"), "state-patch", "T1", p], { encoding: "utf8", env: Object.assign({}, process.env, { DND_FAKEDB: db }) });
+  const after = JSON.parse(fs.readFileSync(db, "utf8")); fs.rmSync(dir, { recursive: true, force: true });
+  assert.strictEqual(x.status, 0, x.stderr);
+  const a = device(after);
+  return a.undo("back").then(() => { checkUndone(after); assert.strictEqual(stateOf(after).npcs.Wim.status, "gecorrigeerd"); assert.strictEqual(stateOf(after).pcs.Aria.hp.current, 12); });
+}
+async function undoOldRecord() {
+  const { data, a } = await played(), u = camp(data).stands["00002"].undo;
+  delete u.nextState; delete u.scene; delete u.created;
+  await a.undo("back");
+  assert.strictEqual(stateOf(data).pcs.Aria.hp.current, 12); assert.strictEqual(camp(data).turn.round, 1);
+}
+async function undoThenRegen() {
+  const { data, a } = await played();
+  await a.undo("regen"); await tick(); await tick();
+  assert.strictEqual(narrations(data), 1); assert.strictEqual(camp(data).turn.round, 2); assert.strictEqual(camp(data).scene, "kelder"); assert(data.dnd.locations.kelder);
+}
+function mergeUnit() {
+  const r = Undo.merge({ a: { x: 1, y: 1 }, list: [1] }, { a: { x: 2, y: 1 }, list: [1], documents: { geheim_stuk: { title: "t" } } }, { a: { y: 5, x: 2 }, list: [1, 2], documents: { geheim_stuk: { title: "u" } } });
+  assert.deepStrictEqual(r.state, { a: { x: 1, y: 5 }, list: [1, 2] }); assert.deepStrictEqual(r.kept, ["a › y", "list"]); assert.deepStrictEqual(r.lost, ["een stuk"]);
+}
+
 (async () => {
   let pass = 0, fail = 0;
   for (const [name, fn] of [["claude-dm.js apply schrijft de beurt weg", viaClaudeDm], ["apply wijkt als de app de beurt intussen overneemt", claudeDmYields], ["resolve() in de app schrijft de beurt en de kaart weg", viaApp],
     ["twee herkansingen tegelijk geven een beurt", twoRetries], ["een trage eerste poging verliest van de herkansing", slowOriginalLoses], ["na een fout werkt opnieuw proberen", errorThenRetry],
-    ["Gemini kan een Claude-beurt overnemen", geminiTakesOver], ["een late herkansing doet niets", lateCallerDoesNothing]]) {
+    ["Gemini kan een Claude-beurt overnemen", geminiTakesOver], ["een late herkansing doet niets", lateCallerDoesNothing],
+    ["samenvoegen bij Terug", mergeUnit], ["Terug herstelt alles", undoRestoresAll], ["Terug behoudt en noemt latere wijzigingen", undoKeepsLater], ["Terug afbreken verandert niets", undoCancelled],
+    ["Terug wacht als de volgende beurt loopt", undoStale], ["Terug na een Claude-beurt met latere state-patch", undoAfterClaudeDm], ["Terug met een oud record", undoOldRecord], ["Opnieuw schrijft de beurt weer volledig", undoThenRegen]]) {
     try { await fn(); pass++; } catch (e) { fail++; console.log("FAIL:", name, "\n   ", e.message.split("\n").slice(0, 4).join(" ")); }
   }
   console.log(pass + " geslaagd, " + fail + " mislukt");
