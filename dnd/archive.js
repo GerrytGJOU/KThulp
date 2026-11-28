@@ -8,6 +8,8 @@
   const KINDS = { brief: "✉ Brief", vondst: "🔎 Vondst", kaart: "🗺 Kaart of schets", notitie: "📝 Notitie", lied: "🎵 Lied of vers" };
   /* tekst zonder accenten en hoofdletters; elk teken blijft op zijn plek, zodat fragmenten kloppen */
   const norm = s => Array.from(String(s == null ? "" : s)).map(c => (c.normalize("NFD")[0] || c).toLowerCase()[0] || c).join("");
+  /* alleen een bestandsnaam uit assets/docs/, nooit een los adres */
+  const image = d => d && /^[a-z0-9_-]{1,60}\.(webp|jpg|png)$/.test(String(d.image || "")) ? "assets/docs/" + d.image : "";
   const itemText = x => x == null ? "" : typeof x !== "object" ? String(x) : String(x.name || x.title || "");
   /* stukken die dit personage mag zien (zonder "for": allebei), nieuwste eerst */
   function documents(state, pc) {
@@ -71,5 +73,5 @@
     hits.sort((a, b) => b.round - a.round || a.i - b.i);
     return { total: hits.length, hits: hits.slice(0, limit || 40) };
   }
-  return { KINDS, norm, documents, items, stamp, compact, entries, search };
+  return { KINDS, image, norm, documents, items, stamp, compact, entries, search };
 });

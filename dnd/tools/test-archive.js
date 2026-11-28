@@ -31,4 +31,5 @@ t("zoeken verraadt niets: geen briefje of kennis van de ander, geen geheime veld
   eq(A.search(e, "alleen voor jou").total, 0); eq(A.search(e, "Tharon weet").total, 0); eq(A.search(e, "verrader").total, 0); eq(A.search(e, "wantrouwig").total, 1);
   eq(A.search(A.entries(data("Tharon")), "alleen voor jou").total, 1);
 });
+t("afbeelding alleen uit assets/docs", () => { eq(A.image({ image: "schets_brug.webp" }), "assets/docs/schets_brug.webp"); eq([A.image({ image: "../x.webp" }), A.image({ image: "https://x.nl/a.png" }), A.image({})], ["", "", ""]); });
 console.log(pass + " geslaagd, " + fail + " mislukt"); process.exit(fail ? 1 : 0);

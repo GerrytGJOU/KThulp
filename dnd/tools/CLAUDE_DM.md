@@ -57,6 +57,7 @@ Een worp van een speler komt binnen als `[worp: ...]` in zijn actie (zie `player
 
 ## Stukken
 - Brieven, vondsten en notities die de PC's lezen of krijgen bewaar je in `statePatch.documents` (zie de regel STUKKEN in de systeemprompt); `apply` zet het kaartje onder je bericht.
+- Afbeelding bij een stuk: `python -I dnd/tools/doc-image.py <bron> <naam>`, dan `documents.<sleutel>.image`. Eenmalig aanvullen van oude stukken en voorwerpen: `dnd/tools/PROMPT_STUKKEN.md`.
 - Eerder gevonden stukken die nog ontbreken: voeg ze tussen twee beurten toe met `state-patch`.
 - Na een wijziging aan `dnd/archive.js`: `node dnd/tools/test-archive.js`.
 
