@@ -361,7 +361,6 @@ function cmdApply(cid, file, flags) {
   pend.forEach((p, i) => { const k = pushId(); msgKeys.push(k); up[cp(cid, "messages/" + k)] = { type: p.pass ? "pass" : "action", author: p.name, text: p.text, round, t: now + i }; });
   const nm = { type: "narration", author: "dm", dm: "claude", text: out.narration, round: round + 1, t: now + pend.length + 1 };
   if (out.speakers.length) nm.speakers = out.speakers;
-  if (newDocs.length) nm.docs = newDocs;
   if (out.rolls.length) nm.rolls = out.rolls;
   const nk = pushId(); msgKeys.push(nk);
   out.logEntries.forEach(l => { if (l && l.fact) { const k = pushId(); logKeys.push(k); up[cp(cid, "log/" + k)] = { fact: String(l.fact), inGameDate: String(l.inGameDate || ""), round: round + 1, t: now }; } });
@@ -380,6 +379,7 @@ function cmdApply(cid, file, flags) {
   const adv = BattleMap.advance(state, pend, out.statePatch, deepMerge), newState = adv.state;
   Tracker.settle(newState);
   const newDocs = Archive.stamp(state, newState, round + 1);
+  if (newDocs.length) nm.docs = newDocs;
   if (adv.errors.length && !flags.force) throw new Error("gevechtskaart ongeldig:\n- " + adv.errors.join("\n- ") + "\nCorrigeer statePatch.battle en probeer opnieuw (niets is opgeslagen).");
   adv.warnings.forEach(w => console.log("let op (kaart):", w));
   if (BattleMap.order(newState).length && !newState.battle) console.log("let op: gevecht zonder gevechtskaart (statePatch.battle ontbreekt).");
