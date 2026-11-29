@@ -107,14 +107,14 @@ h2{color:var(--gold);font-size:17px;margin:14px 0 6px}
 #mapwrap{flex:1;display:flex;min-height:0;position:relative}
 #mapview{position:relative;flex:1;min-width:0;overflow:hidden;background:#14100d;touch-action:none;cursor:grab;user-select:none}
 #mapview.drag{cursor:grabbing}
-/* bewust geen will-change: anders tekent de browser kaart en labels op 1× en rekt hij dat plaatje op bij het inzoomen */
-#mapstage{position:absolute;left:0;top:0;transform-origin:0 0}
+/* zoomen verandert de echte breedte, bewust geen transform: scale of will-change: Safari op de telefoon tekent dan op 1× en rekt kaart en labels wazig op */
+#mapstage{position:absolute;left:0;top:0}
 #mapimg{display:block;width:100%;height:auto;pointer-events:none;-webkit-user-drag:none}
 .mapnav{position:absolute;left:10px;top:10px;right:64px;display:flex;flex-wrap:wrap;gap:6px;z-index:5}.mapnav button.on{background:var(--gold);color:#2b2012}
 .mapctl{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px;z-index:5}
 .mapctl button{width:42px;height:42px;border-radius:8px;border:1px solid rgba(200,162,74,.6);background:rgba(20,17,15,.88);color:var(--gold);font-size:20px;line-height:1;padding:0}
 .maphint{position:absolute;left:10px;bottom:8px;right:70px;font-size:12px;color:#f3e9d2;text-shadow:0 1px 3px #000;pointer-events:none}
-.pin{position:absolute;transform:translate(-50%,-100%) scale(var(--inv,1));transform-origin:50% 100%;background:none;border:0;padding:0;cursor:pointer;z-index:2}
+.pin{position:absolute;transform:translate(-50%,-100%);background:none;border:0;padding:0;cursor:pointer;z-index:2}
 .pin i{display:block;width:22px;height:22px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--gold);border:2px solid #2b2012;box-shadow:0 2px 5px rgba(0,0,0,.6)}
 .pin.cur i{background:var(--red);border-color:#fff3d6}
 .pin.sel i{outline:3px solid #fff3d6}
@@ -1946,8 +1946,8 @@ function mapClamp(){
 }
 function mapApply(){
   const v=$('#mapview'), st=$('#mapstage'); if(!v||!st||!v.clientWidth) return; mapView.s=Math.max(mapMin(),mapView.s); mapClamp();
-  st.style.width=v.clientWidth+'px'; st.style.transform='translate('+mapView.x+'px,'+mapView.y+'px) scale('+mapView.s+')';
-  st.style.setProperty('--inv',(1/mapView.s).toFixed(4)); st.classList.toggle('lab',mapView.s>=1.8*mapMin());
+  st.style.width=(v.clientWidth*mapView.s)+'px'; st.style.left=mapView.x+'px'; st.style.top=mapView.y+'px';
+  st.classList.toggle('lab',mapView.s>=1.8*mapMin());
 }
 function mapZoomAt(px,py,f){const ns=Math.max(mapMin(),Math.min(8,mapView.s*f)), k=ns/mapView.s; mapView.x=px-(px-mapView.x)*k; mapView.y=py-(py-mapView.y)*k; mapView.s=ns; mapApply()}
 function mapCenter(id,s){
