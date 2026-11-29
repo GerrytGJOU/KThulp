@@ -37,6 +37,7 @@ body>*{position:relative;z-index:1}
 header{padding:10px 12px 8px 52px;border-bottom:1px solid rgba(200,162,74,.45);background:linear-gradient(180deg,rgba(11,18,32,.85),rgba(11,18,32,.4));display:flex;justify-content:space-between;align-items:center;gap:8px}
 header h1{font-size:20px;margin:0;letter-spacing:.14em;text-transform:uppercase;font-weight:normal;background:linear-gradient(180deg,#f3df9c,#b8892f);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 1px 2px #000)}
 header h1 small{font-size:.6em;letter-spacing:.1em}
+header h1 small.hsub{font-size:1em;letter-spacing:inherit}
 @media (max-width:430px){header h1{font-size:17px;letter-spacing:.08em}header h1 small{display:none}}
 header small{color:var(--mute);white-space:nowrap}
 #menubtn{background:none;border:1px solid var(--gold);color:var(--gold);border-radius:6px;padding:4px 10px;font:inherit;font-size:14px;cursor:pointer;display:none}
@@ -245,7 +246,7 @@ input[type=file]{max-width:220px;color:var(--mute);font-size:13px}
 #bmzoom button{font:inherit;font-size:14px;min-width:34px;padding:4px 9px;border-radius:5px;cursor:pointer;background:rgba(20,17,15,.88);color:var(--gold);border:1px solid rgba(200,162,74,.5)}
 #bmzoom button[aria-pressed="true"]{background:var(--gold);color:#1b1408}#bmzoom [data-tool]:last-of-type{margin-right:8px}
 #bmsvg{touch-action:pan-x pan-y}#bmbar select{max-width:100%}
-#bmscroll{touch-action:pan-x pan-y;flex:1;overflow:auto;display:flex;padding:6px;min-height:0;background:rgba(10,8,7,.55)}
+#bmscroll{touch-action:pan-x pan-y;flex:1;overflow:auto;display:flex;padding:44px 6px 6px;min-height:0;background:rgba(10,8,7,.55)}
 #bmsvg{margin:auto;flex:none;display:block;user-select:none;-webkit-user-select:none;border-radius:6px;border:2px solid rgba(200,162,74,.5)}
 #bmbar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:6px 10px;font-size:14px;background:rgba(30,25,22,.95);border-top:1px solid rgba(200,162,74,.3)}
 #bmbar label{display:flex;gap:4px;align-items:center;font-size:13px}.bmline{flex-basis:100%}.bmok{color:#8fd49a}.bmwarn{color:#f0b24a}.bmbad{color:#e58570}.bmmute{color:var(--mute);font-size:13px}
@@ -260,6 +261,8 @@ input[type=file]{max-width:220px;color:var(--mute);font-size:13px}
 .battle[data-bt=map] .compose{max-height:36vh;overflow-y:auto;flex:none}
 .battle[data-bt=map]:has(.rollbar.open) .status{display:none}
 .battle #bmbar{max-height:14vh;overflow-y:auto}
+/* telefoon: de kaart zoveel mogelijk ruimte geven en de regel over je doelwit bovenaan zetten */
+@media(max-width:999px){.battle[data-bt=map] #scenebar{display:none}.battle #bmbar .bmline{order:-1}.battle[data-bt=map]:has(.rollbar.open) #initbar small{display:none}.battle #bmbar{max-height:22vh}}
 .battle .compose .row:has(#send){position:sticky;bottom:-6px;background:#17130f;padding:4px 0}
 }
 @media(min-width:1000px){
@@ -439,12 +442,12 @@ body.scene-klein .battle #scenebar.scene{height:24px}
 <script src="settings-factory.js?v=1"></script>
 <script src="settings-spec.js?v=1"></script>
 <script src="dobbel.js?v=2"></script>
-<script src="gemak.js?v=2"></script>
+<script src="gemak.js?v=3"></script>
 <script src="settings-rulesets.js?v=1"></script>
 <script src="settings-rulesets-d100.js?v=1"></script>
 <script src="settings-rulesets-other.js?v=4"></script>
 <script src="settings-ruleref.js?v=3"></script>
-<script src="gensheet.js?v=7"></script>
+<script src="gensheet.js?v=8"></script>
 <script src="settings-data.js?v=10"></script>
 <script src="settings-aldmark.js?v=2"></script>
 <script src="settings-faerun.js?v=1"></script>
@@ -466,13 +469,13 @@ body.scene-klein .battle #scenebar.scene{height:24px}
 <script src="partytable.js?v=2"></script>
 <script src="levelup.js?v=3"></script>
 <script src="battlemap.js?v=7"></script>
-<script src="battle-ui.js?v=6"></script>
+<script src="battle-ui.js?v=7"></script>
 <script src="archive.js?v=3"></script>
 <script src="tracker.js?v=4"></script>
-<script src="tracker-ui.js?v=1"></script>
+<script src="tracker-ui.js?v=2"></script>
 <script src="undo.js?v=1"></script>
 <script src="hulp-regels.js?v=1"></script>
-<script src="hulp.js?v=6"></script>
+<script src="hulp.js?v=7"></script>
 <script src="sturing.js?v=1"></script>
 <script src="icons.js?v=2"></script>
 <script>
@@ -520,7 +523,7 @@ function ctxChanged(){applyUi(); rebindTables(); if(window.DNDWorld&&DNDWorld.co
 const APPNAME='Verhalenvuur TTRPG';
 /* in een verhaal tonen titel en kop de setting, daarbuiten de naam van de app; de footer toont altijd de app */
 function uiName(){return cid?curSetting().ui.name:APPNAME}
-function applyUi(){const n=uiName(); titleBase=n; if(!pingTimer) document.title=n; const mb=document.querySelector('nav button[data-t="map"]'); if(mb) mb.style.display=mapOn()?'':'none'; const h=document.querySelector("header h1"); if(h) h.innerHTML=cid?"⚔ "+esc(n):"⚔ Verhalenvuur <small>TTRPG</small>"; const f=document.querySelector("footer"); if(f) f.innerHTML=APPNAME+" · &copy; Gerben de Jong · 2026"}
+function applyUi(){const n=uiName(); titleBase=n; if(!pingTimer) document.title=n; const mb=document.querySelector('nav button[data-t="map"]'); if(mb) mb.style.display=mapOn()?'':'none'; const h=document.querySelector("header h1"); if(h) h.innerHTML=cid?"⚔ "+esc(n.split(' — ')[0])+(n.indexOf(' — ')>0?' <small class="hsub">'+esc(n.slice(n.indexOf(' — ')+1))+'</small>':''):"⚔ Verhalenvuur <small>TTRPG</small>"; const f=document.querySelector("footer"); if(f) f.innerHTML=APPNAME+" · &copy; Gerben de Jong · 2026"}
 function mapOn(){return !!MapL()}
 let campSet=null; /* snapshot van de setting van de open campagne (campaigns/{cid}/setting), bij het aanmaken bewaard zodat latere aanpassingen haar niet raken */
 function curSetting(){ if(cid&&campSet) return DNDSettings.resolve(campSet); return DNDSettings.get((index&&(cid||libCid)&&index[cid||libCid]&&index[cid||libCid].settingId)||DNDSettings.DEFAULT_ID)}
@@ -1016,7 +1019,7 @@ function enterCampaign(id){
   on(oq,'value',s=>{oocs=[];s.forEach(c=>{oocs.push(c.val())});renderOoc()});
   on(db.ref(cp('memories')),'value',s=>{memData=s.val()||{}; if(tab==='grens')renderBounds(); if(tab==='more')renderMore(); if(tab==='diary'&&diaryTab==='weet')loadMemories(cid); renderGame()});
   setTab('game');
-  if(!DNDHulp.seen()) DNDHulp.showHelp(true);
+  if(!DNDHulp.seen()) DNDHulp.showHelp(true,helpOpts());
 }
 function setTab(t){
   tab=t;
@@ -1280,15 +1283,15 @@ const draftKey=()=>'dnd_concept_'+cid+'_'+(me&&me.uid);
 function saveDraft(){
   if(!cid||!turn||!me) return;
   try{
-    const d={round:turn.round,draft,rollDraft,rollKey,rollNat,rollNat2,rollAdv,rollExtras,rollFree,rollDmg,rollDmgX,rollTgt,rollCleave,rollHew,rollRage};
-    if(draft||rollNat||rollExtras.length||rollFree||rollDmg) localStorage.setItem(draftKey(),JSON.stringify(d)); else localStorage.removeItem(draftKey());
+    const d={round:turn.round,draft,rollDraft,rollKey,rollNat,rollNat2,rollAdv,rollExtras,rollFree,rollDmg,rollDmgX,rollTgt,rollCleave,rollHew,rollRage,rollO};
+    if(draft||rollNat||rollDraft||rollExtras.length||rollFree||rollDmg) localStorage.setItem(draftKey(),JSON.stringify(d)); else localStorage.removeItem(draftKey());
   }catch(e){}
 }
 function loadDraft(){
   try{
     const d=JSON.parse(localStorage.getItem(draftKey())||'null'); if(!d||!turn||d.round!==turn.round) return;
     draft=d.draft||''; rollDraft=d.rollDraft||''; rollKey=d.rollKey||null; rollNat=d.rollNat||''; rollNat2=d.rollNat2||''; rollAdv=d.rollAdv||''; rollExtras=Array.isArray(d.rollExtras)?d.rollExtras:[];
-    rollFree=d.rollFree||''; rollDmg=d.rollDmg||''; rollDmgX=d.rollDmgX||''; rollTgt=d.rollTgt||''; rollCleave=!!d.rollCleave; rollHew=!!d.rollHew; rollRage=!!d.rollRage;
+    rollFree=d.rollFree||''; rollDmg=d.rollDmg||''; rollDmgX=d.rollDmgX||''; rollTgt=d.rollTgt||''; rollCleave=!!d.rollCleave; rollHew=!!d.rollHew; rollRage=!!d.rollRage; rollO=d.rollO&&typeof d.rollO==='object'?d.rollO:{};
   }catch(e){}
 }
 const within=(p,ms)=>new Promise((ok,nok)=>{ const t=setTimeout(()=>nok(new Error('geen antwoord van de server')),ms); p.then(v=>{clearTimeout(t);ok(v)},e=>{clearTimeout(t);nok(e)}); });
@@ -1794,7 +1797,7 @@ function renderInit(){
     const o=x.o, small=hpText(x)||hpLabel(x);
     return '<span class="ic'+(x.foe?' foe':'')+(x.act?' act':'')+(x.out?' out':'')+'">'+(o.init!=null?esc(o.init)+' · ':'')+'<span class="icn">'+esc(o.name)+'</span>'+(x.act?' ◀':'')+hpBar(x)+(small?'<small>'+esc(small)+'</small>':'')+'</span>';
   }).join('');
-  if(bar.innerHTML!==html){ bar.innerHTML=html; const a=bar.querySelector('.ic.act'); if(a) bar.scrollLeft=Math.max(0,a.offsetLeft-bar.offsetLeft-60); }
+  if(bar.innerHTML!==html){ bar.innerHTML=html; const a=bar.querySelector('.ic.act'); if(a){ const x=a.offsetLeft-bar.offsetLeft; bar.scrollLeft=x+a.offsetWidth<=bar.clientWidth?0:Math.max(0,x-60); } }
 }
 function speakButton(k){const on=DNDGemak.speaking()===k, l=on?'Stop met voorlezen':'Voorlezen'; return '<button data-act="speak" data-k="'+k+'" aria-pressed="'+on+'" aria-label="'+l+'" title="'+l+'">'+(on?'⏹':'🔊')+'</button>'}
 let moreOpen=null; /* bericht waarvan het ⋯-menu open staat */
@@ -2454,6 +2457,8 @@ function rollRowHtml(){
     '<span id="rout" class="chip" style="font-size:13px;padding:4px 10px"></span>'+
     ((c.rageSkills&&c.rageSkills.length)?'<label style="font-size:13px"><input type="checkbox" id="rrage"'+(rollRage?' checked':'')+'> Rage</label>':'')+'</div>'+dmgRowHtml();
 }
+/* digitale worpen van de andere spelsystemen: per worp en samenstelling één keer gooien */
+function genMemo(who){return key=>({get:sig=>DNDGemak.held(digiKey(key+'|'+sig,who)),set:(sig,v)=>DNDGemak.hold(digiKey(key+'|'+sig,who),v)})}
 /* sleutel van een digitale worp: per verhaal, ronde, personage, volgnummer binnen de actie en soort worp */
 function digiKey(key,who){return [cid,turn?turn.round:0,who||(myChar()||{}).k,rollExtras.length,key].join('|')}
 function updateRoll(){
@@ -2495,10 +2500,10 @@ function wireRoll(){
   const gc=genChar(myChar());
   if(isGen(gc)){
     const R=RSof(gc), root=sel.parentNode;
-    const upd=()=>{ rollO.key=rollKey; rollDraft=DNDGenSheet.rowUpdate(R,gc,root,rollO); };
-    sel.onchange=e=>{rollKey=e.target.value; upd()};
+    const memo=genMemo(), upd=()=>{ rollO.key=rollKey; rollDraft=DNDGenSheet.rowUpdate(R,gc,root,rollO); if(rollDraft&&DNDGenSheet.isDigital(R,gc,rollO,memo(rollKey))) rollDraft+=' (digitaal)'; };
+    sel.onchange=e=>{ if(DNDGenSheet.isDigital(R,gc,rollO,memo(rollKey))) DNDGenSheet.rowClear(R,root,rollO); /* een digitale uitslag hoort bij die ene worp */ rollKey=e.target.value; upd()};
     root.querySelectorAll('input,select').forEach(x=>{ if(x.id!=='rsel'){x.oninput=upd; x.onchange=upd} });
-    $('#rdig').onclick=()=>{ rollO.key=rollKey; DNDGenSheet.rowDigital(R,gc,root,rollO); upd(); };
+    $('#rdig').onclick=()=>{ rollO.key=rollKey; if(!DNDGenSheet.rowDigital(R,gc,root,rollO,memo(rollKey))){ $('#rout').textContent='kies eerst welke worp →'; sel.focus(); return; } upd(); };
     upd(); return;
   }
   const tg=$('#rtgt'); if(tg) tg.onchange=e=>{rollTgt=e.target.value; updateRoll(); BMUI.draw()};
@@ -2536,7 +2541,9 @@ function useAction(it){
 }
 document.addEventListener('click',e=>{ if(e.target.closest('[data-doen]')) openActions(); });
 DNDHulp.setConditions(Tracker.CONDITIONS);
-document.getElementById('helpbtn').onclick=()=>DNDHulp.showHelp(false);
+/* regelhulp is D&D 2024; in een verhaal met een ander spelsysteem blijft die weg */
+function helpOpts(){return {rules:!cid||(curSetting().ruleset||'dnd2024')==='dnd2024'}}
+document.getElementById('helpbtn').onclick=()=>DNDHulp.showHelp(false,helpOpts());
 
 /* --- het blad zelf --- */
 function liveHp(c){
@@ -2786,6 +2793,7 @@ function genRender(gb,el,prefix){
       Object.entries(index).forEach(([id,x])=>{ if(x&&x.party&&x.party[t.player]===''&&((DNDSettings.get(x.settingId||'middenaarde').ruleset)||'dnd2024')===t.ruleset) up['dnd/campaignIndex/'+id+'/party/'+t.player]=k; }); sheetKey=k; sheetEdit=false; await db.ref().update(up); },
     onDelete:async()=>{ if(confirm('Personage definitief wissen?')){const dk=sheetKey; sheetEdit=false; sheetKey=''; await db.ref('dnd/characters/'+dk).remove();} },
     onDead:async()=>{ const c0=chars[sheetKey]; if(c0&&confirm(c0.dead?c0.name+' weer actief maken?':c0.name+' markeren als gesneuveld/gepensioneerd? (Het blad blijft bewaard, maar de DM speelt dit personage niet meer mee.)')) await db.ref('dnd/characters/'+sheetKey+'/dead').set(c0.dead?null:true); },
+    memoFor:(cid&&turn)?genMemo(c.k):null, /* buiten een beurt is het blad een rekenhulp: elke tik gooit opnieuw */
     onUse:sel=>{ rollKey=sel.key; rollO=Object.assign({},sel.state); setTab('game'); }
   });
   DNDGenSheet.render(gb,genCtx);

@@ -110,7 +110,8 @@
     ["Samen sturen", "Onder de laatste vertelling geef je met <b>👍</b> en <b>👎</b> aan waar je meer of minder van wilt; onder <b>⋯</b> staan bewerken en terugdraaien. Onder <b>Meer → Grenzen van dit verhaal</b> zet je wat niet mag voorkomen. De DM houdt er rekening mee."],
     ["Instellen", "Onder <b>Meer → Instellingen</b> kies je lettergrootte, achtergrond, voorleesstem en een melding als je aan de beurt bent. Daar staat ook hoe je de app op je beginscherm zet."]
   ];
-  const guideHtml = () => GUIDE.map(g => '<div class="hkstep"><b>' + g[0] + "</b><div>" + g[1] + "</div></div>").join("");
+  /* rules false: een ander spelsysteem dan D&D 2024; dan geen stap en geen zoekveld over D&D-regels */
+  const guideHtml = rules => GUIDE.filter(g => rules !== false || g[0] !== "Weet je niet wat kan?").map(g => '<div class="hkstep"><b>' + g[0] + "</b><div>" + g[1] + "</div></div>").join("");
   const SEEN = "dnd_uitleg_gezien";
   const seen = () => { try { return win.localStorage.getItem(SEEN) === "1"; } catch (e) { return true; } };
   const markSeen = () => { try { win.localStorage.setItem(SEEN, "1"); } catch (e) { /* privévenster */ } };
@@ -143,12 +144,13 @@
     stack.push(page); draw(); el().firstChild.focus();
   }
   const showRule = id => { const h = ruleHtml(id); if (h) open({ label: "Regeluitleg", html: h }); };
-  function showHelp(first) {
-    open({ label: "Uitleg", html: "<h3>" + (first ? "Welkom bij het vuur" : "Zo werkt het") + "</h3>" + guideHtml() +
-      '<h3 style="margin-top:14px">Regels opzoeken</h3><input type="search" id="hkq" placeholder="bv. concentratie, Fog Cloud, Dash" aria-label="Regel of spreuk zoeken"><div id="hkres"></div>' +
+  function showHelp(first, opts) {
+    const rules = !opts || opts.rules !== false;
+    open({ label: "Uitleg", html: "<h3>" + (first ? "Welkom bij het vuur" : "Zo werkt het") + "</h3>" + guideHtml(rules) +
+      (rules ? '<h3 style="margin-top:14px">Regels opzoeken</h3><input type="search" id="hkq" placeholder="bv. concentratie, Fog Cloud, Dash" aria-label="Regel of spreuk zoeken"><div id="hkres"></div>' : "") +
       (first ? '<small class="hknote">Je vindt deze uitleg terug met de knop <b>?</b> rechtsboven.</small>' : ""),
       wire: box => {
-        const i = box.querySelector("#hkq"), r = box.querySelector("#hkres");
+        const i = box.querySelector("#hkq"), r = box.querySelector("#hkres"); if (!i) return;
         const upd = () => { stack[stack.length - 1].q = i.value; const hits = search(i.value);
           r.innerHTML = hits.map(h => '<button type="button" class="hkhit" data-rule="' + esc(h.id) + '"><b>' + esc(h.name) + "</b><small>" + esc(h.sub) + "</small></button>").join("") || (i.value.trim().length > 1 ? '<small class="hknote">Niets gevonden.</small>' : ""); };
         i.addEventListener("input", upd); i.value = stack[stack.length - 1].q || ""; upd();

@@ -22,6 +22,8 @@ const BMUI = (function () {
   const areaFrom = name => { if (!ctx) return null; const k = Object.values(chars || {}).find(c => c && c.player === name), n = name === me.name && ctx.c ? ctx.c.name : k && k.name; return ctx.m.tokens.find(t => n && low(t.name) === low(n)) || null; };
   const canSend = () => !!(turn && turn.status === "waiting" && (awaitingNames().includes(me.name) || editing || myPend()));
   function setTool(t) { tool = tool === t ? "" : t; mA = mB = null; dest = null; note = ""; document.querySelectorAll("[data-tool]").forEach(b => b.setAttribute("aria-pressed", b.dataset.tool === tool)); draw(); }
+  /* Disengage en Opportunity Attacks bestaan alleen in D&D en het verwante Wizarding World-systeem */
+  const dnd = () => { const c = myChar(); return !c || !isGen(c) || DNDGenSheet.kindOf(RSof(c)) === "d20"; };
   const speeds = () => { const r = {}; allChars().forEach(c => { if (c.name) r[c.name] = Number(c.speed) || 30; }); return r; };
   function pic(name, side) {
     let n = npcs[slug(name)]; if (n && n.img) return n.img;
@@ -88,9 +90,9 @@ const BMUI = (function () {
     const { mine, canMove, sent, m, c } = ctx; let h = "";
     if (tool) h = toolBar();
     else if (canMove) {
-      h += "<span><b>" + esc(mine.name) + "</b> · nog <b>" + Math.max(0, left()) + " ft</b> van " + mine.speed * (dash ? 2 : 1) + '</span><label><input type="checkbox" id="bmdash"' + (dash ? " checked" : "") + '>Dash</label><label><input type="checkbox" id="bmdis"' + (diseng ? " checked" : "") + ">Disengage</label>";
+      h += "<span><b>" + esc(mine.name) + "</b> · nog <b>" + Math.max(0, left()) + " ft</b> van " + mine.speed * (dash ? 2 : 1) + '</span><label><input type="checkbox" id="bmdash"' + (dash ? " checked" : "") + '>Dash</label>' + (dnd() ? '<label><input type="checkbox" id="bmdis"' + (diseng ? " checked" : "") + ">Disengage</label>" : "") + "";
       if (dest) {
-        const over = dest.c > left(), oa = diseng ? [] : BattleMap.opportunity(m, mine, BattleMap.pathOf(dest));
+        const over = dest.c > left(), oa = diseng || !dnd() ? [] : BattleMap.opportunity(m, mine, BattleMap.pathOf(dest));
         h += "<span>" + BattleMap.sq(mine.x, mine.y) + " → <b>" + BattleMap.sq(dest.x, dest.y) + "</b>, " + dest.c + " ft</span>" +
           (over ? '<span class="bmwarn">⚠ Alleen met Dash (kost je actie)</span>' : "") + (oa.length ? '<span class="bmbad">⚠ Opportunity Attack van ' + esc(oa.join(" en ")) + "</span>" : "") +
           '<button type="button" class="b sm" id="bmok">' + (over ? "Dash en loop" : "Loop") + '</button><button type="button" class="b alt sm" id="bmno">Annuleer</button>';
@@ -112,7 +114,7 @@ const BMUI = (function () {
     if (tool === "measure") return "<span>📏 " + (!mA ? "Tik het beginpunt." : !mB ? "Tik het eindpunt." : "<b>" + BattleMap.feet(mA, mB) + " ft</b> van " + BattleMap.sq(mA[0], mA[1]) + " naar " + BattleMap.sq(mB[0], mB[1]) + ". Tik opnieuw voor een nieuwe meting.") + "</span>" + done;
     if (tool === "pin") return '<span>📍 Tik een vakje: de ander ziet je markering tot de volgende beurt van de DM.</span>' + (mine && mine.pin ? '<button type="button" class="b alt sm" data-unpin="1">Wis markering</button>' : "") + done;
     const a = mine && mine.area, kind = BattleMap.AREAS[areaKind], needs = BattleMap.fromToken(kind[1]);
-    let h = '<span>✨</span><select id="bmarea" aria-label="Vorm van het gebied">' + BattleMap.AREAS.map((x, i) => '<option value="' + i + '"' + (i === areaKind ? " selected" : "") + ">" + esc(x[0]) + "</option>").join("") + "</select>" +
+    let h = '<span>✨</span><select id="bmarea" aria-label="Vorm van het gebied">' + BattleMap.AREAS.map((x, i) => '<option value="' + i + '"' + (i === areaKind ? " selected" : "") + ">" + esc(dnd() ? x[0] : x[0].replace(/ \(.*\)$/, "")) + "</option>").join("") + "</select>" +
       '<span class="bmmute">' + (needs ? (ctx.mine ? "Tik de richting; het gebied begint bij jouw token." : "Je staat niet op de kaart; kies een cirkel of kubus.") : "Tik het middelpunt.") + "</span>";
     if (a) h += '<span class="bmline">' + esc(BattleMap.areaTag(ctx.m, a, ctx.mine)) + "</span>" + (canSend() ? '<label><input type="checkbox" id="bmsend"' + (areaSend ? " checked" : "") + ">Meesturen met je actie</label>" : "") + '<button type="button" class="b alt sm" data-unarea="1">Wis gebied</button>';
     return h + done;
@@ -128,7 +130,7 @@ const BMUI = (function () {
     if (!ctx || !dest || !ctx.canMove) return;
     if (dest.c > left()) dash = true;
     const t = ctx.mine;
-    moves.push({ name: t.name, from: BattleMap.sq(t.x, t.y), to: BattleMap.sq(dest.x, dest.y), ft: dest.c, dash, disengage: diseng, oa: diseng ? [] : BattleMap.opportunity(ctx.m, t, BattleMap.pathOf(dest)) });
+    moves.push({ name: t.name, from: BattleMap.sq(t.x, t.y), to: BattleMap.sq(dest.x, dest.y), ft: dest.c, dash, disengage: diseng, oa: diseng || !dnd() ? [] : BattleMap.opportunity(ctx.m, t, BattleMap.pathOf(dest)) });
     dest = null; draw();
   }
   function setTarget(name) {
@@ -195,8 +197,8 @@ const BMUI = (function () {
   function fit(keep) {
     const box = q("#bmscroll"), svg = q("#bmsvg"); if (!box || !svg || !ctx || !box.clientWidth) return;
     const vw = ctx.m.W * BattleMap.S + 30, vh = ctx.m.H * BattleMap.S + 30, narrow = innerWidth < 1000;
-    const all = Math.min((box.clientWidth - 16) / vw, (box.clientHeight - 16) / vh);
-    const k = narrow && !whole ? Math.max(all, Math.min((box.clientHeight - 16) / vh, .8), .5) : all;
+    const all = Math.min((box.clientWidth - 16) / vw, (box.clientHeight - 52) / vh);
+    const k = narrow && !whole ? Math.max(all, Math.min((box.clientHeight - 52) / vh, .8), .5) : all;
     const z = Math.max(.2, k) * Math.pow(1.3, zoom); svg.style.width = vw * z + "px"; svg.style.height = vh * z + "px"; if (!keep) focus();
   }
   /* knijpen: het punt tussen je vingers blijft op zijn plaats */

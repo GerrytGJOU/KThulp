@@ -109,6 +109,9 @@
     return best ? best.k : "";
   }
 
+  /* getalvakje met een zichtbare naam erboven: bij de dobbelpool zijn negen losse getallen anders niet uit elkaar te houden */
+  const lab = (id, name, val, max) => '<label style="display:inline-flex;flex-direction:column;width:72px;margin:0"><small>' + esc(name) + '</small>' + nin(id, "0", val, "100%", max).replace('title="0"', 'title="' + esc(name) + '"') + '</label>';
+
   /* ---------- rollers per soort: besturing, lezen, digitaal gooien, beoordelen ---------- */
   const sel = (id, title, opts, cur) => '<select id="' + id + '" title="' + esc(title) + '">' + opts.map(x => '<option value="' + x[0] + '"' + (String(cur) === String(x[0]) ? " selected" : "") + '>' + esc(x[1]) + '</option>').join("") + '</select>';
   const nin = (id, ph, val, w, max) => '<input type="number" id="' + id + '" inputmode="numeric" min="0"' + (max ? ' max="' + max + '"' : "") + ' placeholder="' + esc(ph) + '" title="' + esc(ph) + '" value="' + esc(val == null ? "" : val) + '" style="width:' + (w || 64) + 'px">';
@@ -184,8 +187,8 @@
     pool: {
       html(R, c, r, o) {
         return sel("rdif", "Difficulty (paarse dobbelstenen)", ["Simple (0)", "Easy (1)", "Average (2)", "Hard (3)", "Daunting (4)", "Formidable (5)"].map((t, i) => [i, t]), o.dif != null && o.dif !== "" ? o.dif : 2) +
-          nin("rchl", "Challenge-upgrades (rood)", o.chl, 56, 5) + nin("rbst", "Boost (blauw)", o.bst, 56, 5) + nin("rsbk", "Setback (zwart)", o.sbk, 56, 5) +
-          '<span style="display:block;width:100%"></span>' + [["rsu", "Success"], ["rfa", "Failure"], ["rad", "Advantage"], ["rth", "Threat"], ["rtr", "Triumph"], ["rde", "Despair"]].map(x => nin(x[0], x[1], o[x[0]], 74)).join("");
+          lab("rchl", "Challenge", o.chl, 5) + lab("rbst", "Boost", o.bst, 5) + lab("rsbk", "Setback", o.sbk, 5) +
+          '<span style="display:block;width:100%"></span>' + [["rsu", "Success"], ["rfa", "Failure"], ["rad", "Advantage"], ["rth", "Threat"], ["rtr", "Triumph"], ["rde", "Despair"]].map(x => lab(x[0], x[1], o[x[0]])).join("");
       },
       read(R, root, o) { ["rdif", "rchl", "rbst", "rsbk", "rsu", "rfa", "rad", "rth", "rtr", "rde"].forEach(id => { const e = root.querySelector("#" + id); if (e) o[({ rdif: "dif", rchl: "chl", rbst: "bst", rsbk: "sbk" })[id] || id] = e.value; }); },
       pool(r, o) { /* samenstelling van de pool */
@@ -206,6 +209,34 @@
     }
   };
   const roller = R => ROLLERS[kindOf(R)];
+  /* digitaal gooien. fields: de vakjes die de app vult. sig: wat de samenstelling van de worp bepaalt. all: keuzes waarbij elk vakje gevuld wordt,
+     zodat later advantage of een bonus die kiezen niets opnieuw gooit. used: welke vakjes bij de huidige keuze meetellen. */
+  const DIGI = {
+    d100: { fields: ["rnat", "rext"], sig: () => "", all: o => ({ mode: o.mode || "bonus" }), used: (R, o) => R.sys !== "dg" && o.mode ? [0, 1] : [0] },
+    d20: { fields: ["rnat", "rd2"], sig: () => "", all: o => ({ mode: o.mode || "adv" }), used: (R, o) => o.mode ? [0, 1] : [0] },
+    ose: { fields: ["rnat"], sig: (R, r) => "d" + r.die, used: () => [0] },
+    "2d6": { fields: ["rnat", "rd2"], sig: () => "", used: () => [0, 1] },
+    pool: { fields: ["rsu", "rfa", "rad", "rth", "rtr", "rde"], sig: (R, r, o) => JSON.stringify(ROLLERS.pool.pool(r, o)), used: () => [0, 1, 2, 3, 4, 5] }
+  };
+  const digi = R => DIGI[kindOf(R)];
+  /* memo = {get(sig), set(sig, waarden)}; zonder memo gooit elke tik opnieuw */
+  function digitalFill(R, root, c, r, o, memo) {
+    const D = digi(R), box = id => root.querySelector("#" + id), K = roller(R);
+    if (!memo) return K.digital(R, root, c, r, o);
+    const sig = D.sig(R, r, o), kept = memo.get(sig);
+    if (kept) { D.fields.forEach((id, i) => { const e = box(id); if (e) e.value = kept[i]; }); return; }
+    K.digital(R, root, c, r, D.all ? Object.assign({}, o, D.all(o)) : o);
+    memo.set(sig, D.fields.map(id => { const e = box(id); return e ? String(e.value) : ""; }));
+  }
+  /* staat er nog precies de digitale uitslag in de vakjes die meetellen? */
+  function isDigital(R, c, o, memo) {
+    const r = o && o.key ? findRoll(R, c, o.key) : null; if (!r || !memo) return false;
+    const D = digi(R), kept = memo.get(D.sig(R, r, o)); if (!kept) return false;
+    const key = { rnat: "nat", rext: "ext", rd2: "d2" };
+    return D.used(R, o).every(i => String(o[key[D.fields[i]] || D.fields[i]]) === String(kept[i]));
+  }
+  /* de vakjes van een worp leegmaken (een digitale uitslag hoort bij die ene worp) */
+  function rowClear(R, root, o) { digi(R).fields.forEach(id => { const e = root.querySelector("#" + id); if (e) e.value = ""; }); roller(R).read(R, root, o); }
   function evaluate(R, c, r, o) { return roller(R).eval(R, c, r, o || {}); }
 
   /* ---------- tekst voor de DM ---------- */
@@ -273,11 +304,12 @@
     const r = ctx.rollKey && findRoll(R, c, ctx.rollKey), p = ctx.panel; if (!p) return;
     if (!r) { p.style.display = "none"; return; }
     p.style.display = ""; const o = ctx.rollState, K = roller(R);
-    p.innerHTML = '<b>' + esc(r.label) + ' — ' + esc(r.disp) + '</b><div class="row" style="margin-top:6px">' + K.html(R, c, r, o) + '<button class="b alt sm" data-gdig="1" type="button">🎲 Dobbel</button><span id="rout" class="chip" style="font-size:14px;padding:5px 12px">—</span></div>' +
+    p.innerHTML = '<b>' + esc(r.label) + ' — ' + esc(r.disp) + '</b><div class="row" style="margin-top:6px">' + K.html(R, c, r, o) + '<button class="b alt sm" data-gdig="1" type="button">🎲 Gooi voor mij</button><span id="rout" class="chip" style="font-size:14px;padding:5px 12px">—</span></div>' +
       '<div class="row" style="margin-top:6px"><button class="b sm" data-gcopy="1">Kopieer worp</button>' + (ctx.canUse ? '<button class="b alt sm" data-guse="1">Gebruik in actie</button>' : "") + '</div>';
-    const upd = () => { K.read(R, p, o); const e = K.eval(R, c, r, o); p.querySelector("#rout").textContent = e ? e.text : "—"; ctx.last = e; };
+    const memo = ctx.memoFor ? ctx.memoFor(r.key) : null;
+    const upd = () => { K.read(R, p, o); const e = K.eval(R, c, r, o); p.querySelector("#rout").textContent = e ? e.text : "—"; ctx.last = e && isDigital(R, c, Object.assign({}, o, { key: r.key }), memo) ? Object.assign({}, e, { line: e.line + " (digitaal)" }) : e; };
     p.addEventListener("input", upd); p.addEventListener("change", upd); upd();
-    p.querySelector("[data-gdig]").onclick = () => { K.read(R, p, o); K.digital(R, p, c, r, o); upd(); };
+    p.querySelector("[data-gdig]").onclick = () => { K.read(R, p, o); digitalFill(R, p, c, r, o, memo); upd(); };
   }
   function editorHtml(R, c, isNew, ctx) {
     const sh = R.sheet, kind = kindOf(R), v = vars(R, c), inp = (id, l, val, t, w) => '<label><small>' + l + '</small><input type="' + (t || "text") + '" id="' + id + '" value="' + esc(val == null ? "" : val) + '"' + (w ? ' style="width:' + w + '"' : "") + '></label>';
@@ -346,16 +378,17 @@
   function rowHtml(R, c, o) {
     const list = rollList(R, c), groups = [...new Set(list.map(r => r.group))], r0 = list.find(r => r.key === o.key) || list[0];
     const opts = groups.map(g => '<optgroup label="' + esc(g) + '">' + list.filter(r => r.group === g).map(r => '<option value="' + esc(r.key) + '"' + (r.key === o.key ? " selected" : "") + '>' + esc(r.label) + ' (' + esc(r.disp) + ')</option>').join("") + '</optgroup>').join("");
-    return '<div class="row"><select id="rsel" aria-label="Welke worp" style="flex:2;min-width:150px"><option value="">🎲 Geen worp meegeven</option>' + opts + '</select>' + roller(R).html(R, c, r0, o) + '<button class="b alt sm" id="rdig" type="button">🎲</button><span id="rout" class="chip" style="font-size:13px;padding:4px 10px"></span></div>';
+    return '<div class="row"><select id="rsel" aria-label="Welke worp" style="flex:2;min-width:150px"><option value="">🎲 Geen worp meegeven</option>' + opts + '</select>' + roller(R).html(R, c, r0, o) + '<button class="b alt sm" id="rdig" type="button" title="De app gooit voor je">🎲 Gooi voor mij</button><span id="rout" class="chip" style="font-size:13px;padding:4px 10px"></span></div>';
   }
   /* o = {key, ...invoer}; leest de besturing in o en geeft de [worp:]-tekst (zonder haken) of '' */
   function rowUpdate(R, c, root, o) {
     const out = root.querySelector("#rout"); if (!out) return "";
     const K = roller(R); K.read(R, root, o);
     const r = o.key ? findRoll(R, c, o.key) : null, e = r ? K.eval(R, c, r, o) : null;
+    const nat = root.querySelector("#rnat"); if (r && r.die && nat) { nat.placeholder = nat.title = "d" + r.die; nat.max = r.die; }
     if (e) { out.textContent = e.text; return e.line; }
     out.textContent = r ? K.hint(r) : "—"; return "";
   }
-  function rowDigital(R, c, root, o) { const K = roller(R), r = o.key ? findRoll(R, c, o.key) : null; if (!r) return; K.read(R, root, o); K.digital(R, root, c, r, o); }
-  return { viewHtml, vars, stat, skillBase, skillVal, extraSkills, meterMax, derived, aboveBase, blank, rollStats, rollList, findRoll, matchCheck, evaluate, sheetText, render, rowHtml, rowUpdate, rowDigital, kindOf, esc };
+  function rowDigital(R, c, root, o, memo) { const r = o.key ? findRoll(R, c, o.key) : null; if (!r) return false; roller(R).read(R, root, o); digitalFill(R, root, c, r, o, memo); return true; }
+  return { viewHtml, vars, stat, skillBase, skillVal, extraSkills, meterMax, derived, aboveBase, blank, rollStats, rollList, findRoll, matchCheck, evaluate, sheetText, render, rowHtml, rowUpdate, rowDigital, rowClear, isDigital, kindOf, esc };
 });

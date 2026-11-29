@@ -19,6 +19,22 @@ eq("dg skill", rl.find(r => r.key === "skill:Firearms").target, 50);
 const e1 = G.evaluate(dg, c, rl.find(r => r.key === "skill:Alertness"), { nat: 34, mod: 0 });
 eq("dg worp", e1.line, "Alertness: 34 vs 50 = Success");
 const e2 = G.evaluate(dg, c, rl.find(r => r.key === "skill:Alertness"), { nat: 34, mod: 20 });
+/* digitaal gooien per spelsysteem: één keer per worp, herkenbaar, en kiezen van een bonus gooit niets opnieuw */
+RS.list().map(r => RS.get(r.id)).filter(R => R.sheet).forEach(R => {
+  const els = {}, root = { querySelector: s => els[s] || (els[s] = { value: s === "#rdif" ? "2" : "", style: {} }) };
+  const p = G.blank(R, "x"), keys = G.rollList(R, p).map(r => r.key), kept = {}, memo = { get: s => kept[s] || null, set: (s, v) => { kept[s] = v; } };
+  const o = { key: keys[0] };
+  G.rowDigital(R, p, root, o, memo); const a = G.rowUpdate(R, p, root, o);
+  eq(R.id + " digitale worp geeft een regel", a !== "", true);
+  eq(R.id + " herkend als digitaal", G.isDigital(R, p, o, memo), true);
+  G.rowDigital(R, p, root, o, memo); eq(R.id + " tweede tik geeft hetzelfde", G.rowUpdate(R, p, root, o), a);
+  const first = root.querySelector("#rnat").value || root.querySelector("#rsu").value;
+  const modeBox = R.sheet.kind === "d20" ? "#rmode" : (G.kindOf(R) === "d100" && R.sys !== "dg" ? "#rmod" : "");
+  if (modeBox) { root.querySelector(modeBox).value = R.sheet.kind === "d20" ? "adv" : "bonus"; G.rowUpdate(R, p, root, o); G.rowDigital(R, p, root, o, memo); eq(R.id + " bonus kiezen gooit niet opnieuw", root.querySelector("#rnat").value, first); eq(R.id + " met bonus nog digitaal", G.isDigital(R, p, Object.assign(o, {}), memo) && G.rowUpdate(R, p, root, o) !== "", true); }
+  const nat = G.kindOf(R) === "pool" ? "#rsu" : "#rnat"; root.querySelector(nat).value = String(Number(root.querySelector(nat).value) % 4 + 1 === Number(root.querySelector(nat).value) ? 5 : Number(root.querySelector(nat).value) % 4 + 1); G.rowUpdate(R, p, root, o);
+  eq(R.id + " zelf ingevuld telt niet als digitaal", G.isDigital(R, p, o, memo), false);
+  G.rowClear(R, root, o); eq(R.id + " vakjes leeg te maken", root.querySelector(nat).value, "");
+});
 /* tabbladen op het blad van elk spelsysteem */
 RS.list().map(r => RS.get(r.id)).filter(R => R.sheet).forEach(R => {
   const p = G.blank(R, "x"); p.name = "Proef"; p.equipment = "touw"; p.personality = "stil"; (R.sheet.extraText || []).forEach(x => { p[x[0]] = "inhoud " + x[0]; });

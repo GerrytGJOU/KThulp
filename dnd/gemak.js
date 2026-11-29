@@ -27,6 +27,10 @@
   }
   function isDamage(key, expr, value) { const v = cache()[key + "|" + expr]; return !!v && v === String(value).trim(); }
 
+  /* voor de andere spelsystemen (gensheet.js): de ingevulde vakjes van een digitale worp onder een sleutel bewaren */
+  const kept = key => cache()[key] || null;
+  const hold = (key, values) => keep(key, values);
+
   /* ---------- voorlezen ---------- */
   function speechText(md) {
     return String(md || "")
@@ -122,6 +126,6 @@
     })).join("");
   }
 
-  return { d20, isD20, damage, isDamage, speechText, speechChunks, canSpeak, speak, stop, voices, speaking: () => speaking, onSpeak: f => { onSpeakChange = f; },
+  return { d20, isD20, damage, isDamage, held: kept, hold, speechText, speechChunks, canSpeak, speak, stop, voices, speaking: () => speaking, onSpeak: f => { onSpeakChange = f; },
     SIZES, THEMES, SCENES, RATES, clean, prefs, setPref, apply, aliases, linker, _reset: () => { digi = {}; mem = null; } };
 });

@@ -6,10 +6,14 @@ const TrackUI = (function () {
   const q = s => document.querySelector(s);
   const own = () => { const c = myChar(); if (!c) return null; const p = ((getState().pcs) || {})[c.name]; return p ? { c, p } : null; };
   const editable = () => !!(turn && turn.status === "waiting");
+  /* concentratie, death saves, D&D-condities en rusten horen bij D&D en het verwante Wizarding World-systeem; andere spelsystemen houden alleen hulpbronnen over */
+  const dnd = c => !isGen(c) || DNDGenSheet.kindOf(RSof(c)) === "d20";
+  const usable = o => dnd(o.c) || Object.keys(o.p.resources || {}).length > 0;
 
   /* regel onder de vraag van de DM: knop, plus wat nu aandacht vraagt */
   function line() {
-    const o = window.Tracker && own(); if (!o) return "";
+    const o = window.Tracker && own(); if (!o || !usable(o)) return "";
+    if (!dnd(o.c)) return '<div class="trkline"><button type="button" class="b alt sm" data-track="1">🩹 Mijn status</button></div>';
     const dying = Tracker.hpCur(o.p) === 0, d = o.p.deathSaves || {};
     return '<div class="trkline"><button type="button" class="b alt sm" data-track="1">🩹 Mijn status</button>' +
       (dying ? '<span class="chip bad">☠ 0 HP · death saves ' + (d.success || 0) + " ✔ " + (d.fail || 0) + " ✘</span>" : "") +
@@ -36,16 +40,17 @@ const TrackUI = (function () {
     const btn = (attr, label, cls) => '<button type="button" class="b sm ' + (cls || "alt") + '" ' + attr + dis + ">" + label + "</button>";
     let h = "<h3>" + esc(c.name) + ' <small>HP ' + esc(cur == null ? "?" : cur) + (hp.max ? " / " + esc(hp.max) : "") + (hp.temp ? " (+" + esc(hp.temp) + ")" : "") + "</small></h3>";
     if (!editable()) h += '<p class="trkwarn">De DM is bezig; je kunt nu alleen kijken.</p>';
-    if (cur === 0) {
+    const full = dnd(c);
+    if (full && cur === 0) {
       const d = p.deathSaves || {}, dots = (n, ch) => [0, 1, 2].map(i => i < (n || 0) ? ch : "○").join(" ");
       h += '<section class="trkdying"><b>☠ Death saves</b><div>Gelukt ' + dots(d.success, "●") + " · Mislukt " + dots(d.fail, "✘") + "</div>" +
         ((d.success || 0) >= 3 ? "<p>Je bent stabiel.</p>" : (d.fail || 0) >= 3 ? "<p>Drie keer mislukt: je personage sterft.</p>" :
           '<div class="trkrow">Aan het begin van je beurt: <input type="number" id="trknat" inputmode="numeric" min="1" max="20" placeholder="d20">' + btn('data-ds="1"', "Invoeren", "") + "</div><small>10 of hoger lukt; een 1 telt als twee mislukkingen; met een 20 sta je op met 1 HP.</small>") + "</section>";
     }
-    const spells = Tracker.concentrationSpells(c);
-    h += "<section><b>◎ Concentratie</b>";
+    const spells = full ? Tracker.concentrationSpells(c) : [];
+    if (full) { h += "<section><b>◎ Concentratie</b>";
     if (p.concentration) h += '<div class="trkrow"><span class="chip">' + esc(p.concentration) + "</span>" + btn('data-conc=""', "Stop") + "</div><small>Neem je schade? Constitution save: DC 10, of de helft van de schade als dat hoger is.</small>";
-    h += '<div class="trkrow">' + spells.filter(s => s !== p.concentration).map(s => btn('data-conc="' + esc(s) + '"', esc(s))).join("") + '</div><div class="trkrow"><input type="text" id="trkspell" placeholder="Andere spreuk of effect" maxlength="60">' + btn('data-concfree="1"', "Concentreer") + "</div></section>";
+    h += '<div class="trkrow">' + spells.filter(s => s !== p.concentration).map(s => btn('data-conc="' + esc(s) + '"', esc(s))).join("") + '</div><div class="trkrow"><input type="text" id="trkspell" placeholder="Andere spreuk of effect" maxlength="60">' + btn('data-concfree="1"', "Concentreer") + "</div></section>"; }
     const res = Object.entries(p.resources || {});
     if (res.length) h += "<section><b>Hulpbronnen</b>" + res.map(([k, v]) => {
       const r = Tracker.parseRes(k, v, c);
@@ -53,12 +58,13 @@ const TrackUI = (function () {
       const val = r.die ? r.cur + (r.max ? " / " + r.max : "") + " d" + r.die : r.cur + (r.max != null ? " / " + r.max : "");
       return '<div class="trkres"><span>' + esc(k) + "</span>" + btn('data-res="' + esc(k) + '" data-d="-1" aria-label="' + esc(k) + ' gebruiken"', "−") + "<em>" + val + "</em>" + btn('data-res="' + esc(k) + '" data-d="1" aria-label="' + esc(k) + ' terug"', "+") + "</div>";
     }).join("") + "</section>";
-    const act = Tracker.conditions(p);
+    if (full) { const act = Tracker.conditions(p);
     h += '<section><b>Condities</b><div class="trkrow trkconds">' + Tracker.CONDITIONS.map(([n, , d]) => { const on = act.some(x => x.toLowerCase().indexOf(n.toLowerCase()) === 0); return btn('data-cond="' + n + '" title="' + esc(d) + '" aria-pressed="' + on + '"', n, on ? "red" : "alt"); }).join("") + "</div>" +
       act.map(x => { const d = Tracker.CONDITIONS.find(k => x.toLowerCase().indexOf(k[0].toLowerCase()) === 0); return d ? "<small><b>" + esc(x) + ":</b> " + esc(d[2]) + "</small>" : ""; }).join("") + "</section>";
     const hk = Object.keys(p.resources || {}).find(k => /hit dic?e/i.test(k));
     h += '<section><b>Rusten</b><small>Alleen als de DM in het verhaal een rust toestaat.</small><div class="trkrow">' + btn('data-rest="short"', "Korte rust") + btn('data-rest="long"', armed ? "Zeker? Lange rust" : "Lange rust") + "</div>" +
       (rest === "short" ? '<div class="trkrow">' + (hk ? '<input type="text" id="trkhd" inputmode="numeric" placeholder="Hit Dice-uitslagen, bv. 7 4">' : "") + btn('data-restgo="1"', "Korte rust uitvoeren", "") + "</div><small>Per Hit Die komt je Constitution-bonus erbij. Leeg laten mag.</small>" : "") + "</section>";
+    }
     if (note) h += '<p class="trknote">' + esc(note) + "</p>";
     return h;
   }
