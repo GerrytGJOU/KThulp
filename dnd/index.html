@@ -494,6 +494,7 @@ header>span{display:flex;align-items:center}
 <script src="settings-maps.js?v=3"></script>
 <script src="settings-editor.js?v=2"></script>
 <script src="settings-icons.js?v=1"></script>
+<script src="aiperso.js?v=1"></script>
 <script src="partytable.js?v=2"></script>
 <script src="levelup.js?v=3"></script>
 <script src="battlemap.js?v=8"></script>
@@ -506,7 +507,7 @@ header>span{display:flex;align-items:center}
 <script src="hulp-regels.js?v=1"></script>
 <script src="hulp.js?v=9"></script>
 <script src="sturing.js?v=1"></script>
-<script src="icons.js?v=3"></script>
+<script src="icons.js?v=4"></script>
 <script>
 "use strict";
 firebase.initializeApp({
@@ -2820,18 +2821,48 @@ function updateRollPanel(el){
   const upd=()=>{const nat=Number(p.querySelector('#rn').value); p.querySelector('#rt').textContent=(nat>=1&&nat<=20)?('= '+(nat+r.bonus)+(nat===20?' ✨':nat===1?' 💥':'')):'—'};
   p.querySelector('#rn').oninput=upd; upd();
 }
+/* ---------- nieuw personage met een andere AI (aiperso.js): opdracht kopiëren, antwoord inlezen, controleren en opslaan ---------- */
+let sheetImport=null, aiSet=null, aiPaste='', aiMsg='';
+function aiReset(){ sheetImport=null; aiPaste=''; aiMsg=''; }
+function aiSettings(){ return DNDSettings.list().filter(x=>premadeRuleset(x.id)===newSys) }
+function aiSetId(){ const l=aiSettings().map(x=>x.id); if(aiSet!==null&&(aiSet===''||l.includes(aiSet))) return aiSet; const d=ccDefaultSet(); return l.includes(d)?d:(l[0]||'') }
+function aiCardHtml(){
+  const cur=aiSetId();
+  return '<div class="card" id="aicard"><h3>🤖 Maken met een andere AI</h3><p style="margin:0 0 8px;font-size:14px">Kies spelsysteem en setting, kopieer de opdracht en plak die in een gesprek met een AI. Die maakt stap voor stap met je het personage. Plak het eindantwoord hieronder, controleer het blad en sla het op. Zelf invullen kan ook: het blad staat eronder.</p>'+
+    '<label><small>Setting</small><select data-aiset="1">'+aiSettings().map(x=>'<option value="'+esc(x.id)+'"'+(x.id===cur?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'<option value=""'+(cur===''?' selected':'')+'>Geen vaste setting</option></select></label>'+
+    '<div class="row" style="margin:8px 0"><button class="b" type="button" data-aicopy="1">📋 Kopieer Character Creation Prompt</button></div>'+
+    '<label><small>Antwoord van de AI (het JSON-blok, of het hele bericht)</small><textarea data-aipaste="1" style="min-height:70px">'+esc(aiPaste)+'</textarea></label>'+
+    '<div class="row" style="margin-top:6px"><button class="b" type="button" data-aiimport="1">Personage inlezen</button><label class="b alt sm" for="aifile">Bestand kiezen</label><input type="file" id="aifile" class="vh" accept=".json,.md,.txt,application/json,text/plain,text/markdown"></div>'+
+    '<p role="status" style="margin:6px 0 0;font-size:14px;color:var(--gold);white-space:pre-wrap">'+esc(aiMsg)+'</p></div>';
+}
+function aiPrompt(){
+  const id=aiSetId();
+  return DNDAiPerso.prompt({R:DNDRulesets.get(newSys),S:id?DNDSettings.get(id):null,
+    dnd:{classes:CC_CLASSES,bg:CC_BG,feats:CC_FEATS,styles:CC_STYLES,weapons:CC_W,armor:CC_ARMOR,slots:CC_SLOTS,skills:SKILLS}});
+}
+function aiImport(text){
+  try{
+    const r=DNDAiPerso.parse(text,{rulesets:DNDRulesets,current:newSys,abil:ABIL,skills:SKILLS});
+    r.rec.player=me?me.name:''; r.rec.t=Date.now(); newSys=r.ruleset; sheetImport=r.rec; aiPaste='';
+    aiMsg='✓ '+r.rec.name+' is ingelezen. Controleer het blad hieronder en druk op Opslaan.'+(r.warnings.length?'\n⚠ '+r.warnings.join('\n⚠ '):'');
+  }catch(e){ aiPaste=text; aiMsg='⚠ '+e.message }
+}
+/* een nieuw blad mag geen bestaand blad overschrijven */
+function nameTaken(name){ const k=slug(name); if(!chars[k]) return false; alert('Er bestaat al een personage "'+chars[k].name+'". Kies een andere naam.'); return true }
+/* verhalen waarin deze speler nog geen personage heeft en dat hetzelfde spelsysteem gebruiken, krijgen het nieuwe blad */
+function linkParty(up,k,c){ Object.entries(index).forEach(([id,x])=>{ if(x&&x.party&&x.party[c.player]===''&&((DNDSettings.get(x.settingId||'middenaarde').ruleset)||'dnd2024')===(c.ruleset||'dnd2024')) up['dnd/campaignIndex/'+id+'/party/'+c.player]=k }) }
 /* Generiek blad (gensheet.js) in #gsbox van de bladtab of het menu */
 function genRender(gb,el,prefix){
   const isNew=sheetEdit==='new', R=isNew?DNDRulesets.get(newSys):RSof(chars[sheetKey]);
-  const c=isNew?DNDGenSheet.blank(R,me?me.name:''):{k:sheetKey,...chars[sheetKey]};
+  const c=isNew?Object.assign(DNDGenSheet.blank(R,me?me.name:''),sheetImport&&sheetImport.ruleset===R.id?sheetImport:{}):{k:sheetKey,...chars[sheetKey]};
   const gk=(isNew?'new:'+newSys:sheetKey);
   if(!genCtx||genCtx.k!==gk) genCtx={k:gk,open:sheetOpen,rollKey:'',rollState:null};
   const redo=()=>renderSheet(el,prefix);
   Object.assign(genCtx,{R,c,tab:sheetTab,me:me&&me.name,players:storyPlayers(c.player),live:(screen==='camp'&&!isNew)?((getState().pcs||{})[c.name]||null):null,avatar,edit:isNew?'new':!!sheetEdit,
     canUse:!!(screen==='camp'&&me&&c.player===me.name),copy:copyText,alert:m=>alert(m),
     onEdit:b=>{sheetEdit=b; redo()},
-    onSave:async(t,nw)=>{ const k=slug(t.name), up={}; if(!nw&&chars[sheetKey]) t=Object.assign({},chars[sheetKey],t); delete t.k; up['dnd/characters/'+k]=t; if(!nw&&k!==sheetKey) up['dnd/characters/'+sheetKey]=null;
-      Object.entries(index).forEach(([id,x])=>{ if(x&&x.party&&x.party[t.player]===''&&((DNDSettings.get(x.settingId||'middenaarde').ruleset)||'dnd2024')===t.ruleset) up['dnd/campaignIndex/'+id+'/party/'+t.player]=k; }); sheetKey=k; sheetEdit=false; await db.ref().update(up); },
+    onSave:async(t,nw)=>{ if(nw&&nameTaken(t.name)) return; const k=slug(t.name), up={}; if(!nw&&chars[sheetKey]) t=Object.assign({},chars[sheetKey],t); delete t.k; up['dnd/characters/'+k]=t; if(!nw&&k!==sheetKey) up['dnd/characters/'+sheetKey]=null;
+      linkParty(up,k,t); aiReset(); sheetKey=k; sheetEdit=false; await db.ref().update(up); },
     onDelete:async()=>{ if(confirm('Personage definitief wissen?')){const dk=sheetKey; sheetEdit=false; sheetKey=''; await db.ref('dnd/characters/'+dk).remove();} },
     onDead:async()=>{ const c0=chars[sheetKey]; if(c0&&confirm(c0.dead?c0.name+' weer actief maken?':c0.name+' markeren als gesneuveld/gepensioneerd? (Het blad blijft bewaard, maar de DM speelt dit personage niet meer mee.)')) await db.ref('dnd/characters/'+sheetKey+'/dead').set(c0.dead?null:true); },
     memoFor:(cid&&turn)?genMemo(c.k):null, /* buiten een beurt is het blad een rekenhulp: elke tik gooit opnieuw */
@@ -2845,7 +2876,7 @@ function renderSheet(el,prefix){
   if(!sheetKey||!chars[sheetKey]){const m=myChar(); sheetKey=m?m.k:(list[0]?list[0].k:'');}
   let h=(prefix||'')+'<div class="row" style="margin-bottom:8px">'+list.map(c=>'<button class="b sm'+(c.k===sheetKey&&sheetEdit!=='new'?'':' alt')+'" data-sk="'+c.k+'">'+(c.dead?'☠ ':'')+esc(c.name)+'</button>').join('')+'<button class="b alt sm" data-newchar="1">＋ Nieuw personage</button></div>';
   const gcur=sheetEdit!=='new'&&sheetKey&&chars[sheetKey]&&isGen(chars[sheetKey]);
-  if(sheetEdit==='new'){ if(!newSys) newSys=((screen==='camp'&&curSetting().ruleset)||'dnd2024'); h+='<div class="row" style="margin-bottom:8px"><label><small>Spelsysteem</small> <select data-newsys="1">'+DNDRulesets.list().map(r=>'<option value="'+r.id+'"'+(r.id===newSys?' selected':'')+'>'+esc(r.name)+'</option>').join('')+'</select></label></div>'; h+=newSys==='dnd2024'?editorHtml({player:me?me.name:''},true):'<div id="gsbox"></div>'; }
+  if(sheetEdit==='new'){ if(!newSys) newSys=((screen==='camp'&&curSetting().ruleset)||'dnd2024'); h+='<div class="row" style="margin-bottom:8px"><label><small>Spelsysteem</small> <select data-newsys="1">'+DNDRulesets.list().map(r=>'<option value="'+r.id+'"'+(r.id===newSys?' selected':'')+'>'+esc(r.name)+'</option>').join('')+'</select></label></div>'; h+=aiCardHtml()+(newSys==='dnd2024'?editorHtml(sheetImport&&!sheetImport.ruleset?sheetImport:{player:me?me.name:''},true):'<div id="gsbox"></div>'); }
   else if(sheetEdit&&chars[sheetKey]) h+=gcur?'<div id="gsbox"></div>':editorHtml({k:sheetKey,...chars[sheetKey]},false);
   else if(luOpen&&sheetKey&&chars[sheetKey]&&window.LevelUp&&me&&chars[sheetKey].player===me.name&&LevelUp.pending(chars[sheetKey],me.name)) h+='<div id="lubox"></div>';
   else if(sheetKey&&chars[sheetKey]) h+=gcur?'<div id="gsbox"></div>':sheetHtml({k:sheetKey,...chars[sheetKey]});
@@ -2875,16 +2906,20 @@ function renderSheet(el,prefix){
       }
       if(q('[data-item]')){const k=q('[data-item]').dataset.item; ITEMRULES.open=ITEMRULES.open===k?'':k; return renderSheet(el,prefix);}
       if(q('[data-levelup]')){luOpen=true; return renderSheet(el,prefix);}
-      if(q('[data-newchar]')){sheetEdit='new'; newSys=''; return renderSheet(el,prefix);}
+      if(q('[data-newchar]')){sheetEdit='new'; newSys=''; aiSet=null; aiReset(); return renderSheet(el,prefix);}
+      if(q('[data-aicopy]')){ copyText(aiPrompt(),q('[data-aicopy]')); return; }
+      if(q('[data-aiimport]')){ aiImport(aiPaste); return renderSheet(el,prefix); }
       if(q('[data-edit]')){sheetEdit=true; return renderSheet(el,prefix);}
       if(q('[data-dead]')){ const cc0=chars[sheetKey]; if(cc0&&confirm(cc0.dead?cc0.name+' weer actief maken?':cc0.name+' markeren als gesneuveld/gepensioneerd? (Het blad blijft bewaard, maar de DM speelt dit personage niet meer mee.)')) await db.ref('dnd/characters/'+sheetKey+'/dead').set(cc0.dead?null:true); return; }
-      if(q('[data-cancel]')){sheetEdit=false; return renderSheet(el,prefix);}
+      if(q('[data-cancel]')){sheetEdit=false; aiReset(); return renderSheet(el,prefix);}
       if(q('[data-save]')){
-        const old=sheetEdit==='new'?null:chars[sheetKey]; const c=Object.assign({},old||{},readEditor(el,old));
+        const nw=sheetEdit==='new', old=nw?null:chars[sheetKey], base=nw?sheetImport:old; const c=Object.assign({},base||{},readEditor(el,base));
         if(!c.name){alert('Geef het personage een naam.');return}
+        if(nw&&nameTaken(c.name)) return;
         const k=slug(c.name), up={}; up['dnd/characters/'+k]=c;
         if(old&&k!==sheetKey) up['dnd/characters/'+sheetKey]=null;
-        sheetKey=k; sheetEdit=false; await db.ref().update(up); return;
+        if(nw) linkParty(up,k,c);
+        aiReset(); sheetKey=k; sheetEdit=false; await db.ref().update(up); return;
       }
       if(q('[data-delchar]')){ if(confirm('Personage definitief wissen?')){const dk=sheetKey; sheetEdit=false; sheetKey=''; await db.ref('dnd/characters/'+dk).remove();} return; }
       if(q('[data-roll]')){sheetRoll=q('[data-roll]').dataset.roll; el.querySelectorAll('.rl').forEach(x=>x.classList.toggle('on',x.dataset.roll===sheetRoll)); updateRollPanel(el); const p=el.querySelector('#rollpanel'); if(p) p.scrollIntoView({block:'nearest'}); return;}
@@ -2899,7 +2934,9 @@ function renderSheet(el,prefix){
         rollKey=sheetRoll; rollNat=String(nat); rollNat2=''; rollAdv=''; rollRage=sheetRage; setTab('game'); return;
       }
     });
-    el.addEventListener('change',e=>{ if(e.target.id==='shrage'){sheetRage=e.target.checked; renderSheet(el,prefix);} if(e.target.dataset&&e.target.dataset.newsys){newSys=e.target.value; renderSheet(el,prefix);} });
+    el.addEventListener('change',e=>{ if(e.target.id==='shrage'){sheetRage=e.target.checked; renderSheet(el,prefix);} if(e.target.dataset&&e.target.dataset.newsys){newSys=e.target.value; aiReset(); renderSheet(el,prefix);} if(e.target.dataset&&e.target.dataset.aiset!==undefined){aiSet=e.target.value;}
+      if(e.target.id==='aifile'){ const f=e.target.files&&e.target.files[0]; if(!f) return; if(f.size>200000){ aiMsg='⚠ Dat bestand is te groot voor een personage.'; return renderSheet(el,prefix); } f.text().then(t=>{ aiImport(t); renderSheet(el,prefix) },()=>{ aiMsg='⚠ Lezen van het bestand mislukte.'; renderSheet(el,prefix) }); } });
+    el.addEventListener('input',e=>{ if(e.target.dataset&&e.target.dataset.aipaste) aiPaste=e.target.value; });
   }
   updateRollPanel(el);
 }

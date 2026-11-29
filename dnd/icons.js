@@ -72,7 +72,7 @@
     "⚔": "swords", "🔔": "bell", "▶": "play", "◀": "back", "⏹": "stop", "⏭": "skip", "＋": "plus", "➕": "plus", "✖": "close", "✔": "check", "✅": "check",
     "🖼": "image", "⚙": "gear", "🌍": "globe", "🧾": "sheet", "🧙": "wand", "⎘": "copy", "✎": "pencil", "✍": "pencil", "📝": "pencil", "🗑": "trash", "🎭": "masks", "🆕": "sparkle", "✨": "sparkle",
     "🧵": "spool", "🛡": "shield", "📜": "scroll", "📚": "books", "👍": "thumbUp", "👎": "thumbDown", "💬": "chat", "👣": "feet", "🎲": "die", "↻": "redo", "↶": "undo", "↩": "undo",
-    "📍": "pin", "🤖": "bot", "➡": "arrowRight", "⬆": "arrowUp", "↑": "arrowUp", "❔": "help", "⚠": "warning", "◎": "ring", "🎯": "target", "📅": "calendar", "💥": "burst",
+    "📍": "pin", "🤖": "bot", "📋": "copy", "➡": "arrowRight", "⬆": "arrowUp", "↑": "arrowUp", "❔": "help", "⚠": "warning", "◎": "ring", "🎯": "target", "📅": "calendar", "💥": "burst",
     "🔊": "speaker", "🧠": "bulb", "🔍": "search", "🔎": "search", "⤢": "expand", "⌖": "crosshair", "⌛": "hourglass", "⏳": "hourglass", "🎁": "gift", "🧭": "compass",
     "👤": "user", "🤝": "users", "💎": "gem", "📖": "book", "💰": "coins", "☠": "skull", "🩹": "health", "🔒": "lock", "📱": "phone", "🧳": "bag", "🏹": "bow", "🏠": "home",
     "👋": "hand", "📏": "ruler", "🗺": "map", "✉": "mail", "🎵": "music"
