@@ -2850,8 +2850,18 @@ function aiImport(text){
 }
 /* een nieuw blad mag geen bestaand blad overschrijven */
 function nameTaken(name){ const k=slug(name); if(!chars[k]) return false; alert('Er bestaat al een personage "'+chars[k].name+'". Kies een andere naam.'); return true }
-/* verhalen waarin deze speler nog geen personage heeft en dat hetzelfde spelsysteem gebruiken, krijgen het nieuwe blad */
-function linkParty(up,k,c){ Object.entries(index).forEach(([id,x])=>{ if(x&&x.party&&x.party[c.player]===''&&((DNDSettings.get(x.settingId||'middenaarde').ruleset)||'dnd2024')===(c.ruleset||'dnd2024')) up['dnd/campaignIndex/'+id+'/party/'+c.player]=k }) }
+/* verhalen waarin deze speler nog geen personage heeft en dat hetzelfde spelsysteem gebruiken, krijgen het nieuwe blad; een nieuw blad dat
+   binnen een verhaal is gemaakt, vervangt daar ook een gesneuveld of gewist personage. Bij een nieuwe naam (old) verhuist de koppeling mee.
+   De lokale index wordt direct bijgewerkt, zodat het blad meteen in de lijst van het verhaal staat. */
+function linkParty(up,k,c,old){ Object.entries(index).forEach(([id,x])=>{ const p=x&&x.party; if(!p) return;
+  const set=n=>{ p[n]=k; up['dnd/campaignIndex/'+id+'/party/'+n]=k };
+  if(old&&old!==k) Object.keys(p).forEach(n=>{ if(p[n]===old) set(n) });
+  if(!(c.player in p)||((DNDSettings.get(x.settingId||'middenaarde').ruleset)||'dnd2024')!==(c.ruleset||'dnd2024')) return;
+  const cur=p[c.player];
+  if(cur===''||(!old&&screen==='camp'&&id===cid&&(!chars[cur]||chars[cur].dead))) set(c.player) }) }
+/* binnen een verhaal staan alleen de personages van dat verhaal op het blad: meld het als een opgeslagen blad daar niet bij hoort */
+function storyNote(k,name){ const p=screen==='camp'&&partyOf(); if(p&&!Object.values(p).includes(k)) alert(name+' is opgeslagen, maar speelt niet mee in dit verhaal. Je vindt het blad in het hoofdmenu bij Karakterblad.') }
+function sheetChars(){ return screen==='camp'?campChars():allChars() }
 /* Generiek blad (gensheet.js) in #gsbox van de bladtab of het menu */
 function genRender(gb,el,prefix){
   const isNew=sheetEdit==='new', R=isNew?DNDRulesets.get(newSys):RSof(chars[sheetKey]);
@@ -2863,7 +2873,7 @@ function genRender(gb,el,prefix){
     canUse:!!(screen==='camp'&&me&&c.player===me.name),copy:copyText,alert:m=>alert(m),
     onEdit:b=>{sheetEdit=b; redo()},
     onSave:async(t,nw)=>{ if(nw&&nameTaken(t.name)) return; const k=slug(t.name), up={}; if(!nw&&chars[sheetKey]) t=Object.assign({},chars[sheetKey],t); delete t.k; up['dnd/characters/'+k]=t; if(!nw&&k!==sheetKey) up['dnd/characters/'+sheetKey]=null;
-      linkParty(up,k,t); aiReset(); sheetKey=k; sheetEdit=false; await db.ref().update(up); },
+      linkParty(up,k,t,nw?null:sheetKey); aiReset(); storyNote(k,t.name); sheetKey=k; sheetEdit=false; await db.ref().update(up); },
     onDelete:async()=>{ if(confirm('Personage definitief wissen?')){const dk=sheetKey; sheetEdit=false; sheetKey=''; await db.ref('dnd/characters/'+dk).remove();} },
     onDead:async()=>{ const c0=chars[sheetKey]; if(c0&&confirm(c0.dead?c0.name+' weer actief maken?':c0.name+' markeren als gesneuveld/gepensioneerd? (Het blad blijft bewaard, maar de DM speelt dit personage niet meer mee.)')) await db.ref('dnd/characters/'+sheetKey+'/dead').set(c0.dead?null:true); },
     memoFor:(cid&&turn)?genMemo(c.k):null, /* buiten een beurt is het blad een rekenhulp: elke tik gooit opnieuw */
@@ -2873,8 +2883,8 @@ function genRender(gb,el,prefix){
 }
 function renderSheet(el,prefix){
   if(!el) return;
-  const list=allChars();
-  if(!sheetKey||!chars[sheetKey]){const m=myChar(); sheetKey=m?m.k:(list[0]?list[0].k:'');}
+  const list=sheetChars();
+  if(!sheetKey||!list.some(c=>c.k===sheetKey)){const m=myChar(); sheetKey=m?m.k:(list[0]?list[0].k:'');}
   let h=(prefix||'')+'<div class="row" style="margin-bottom:8px">'+list.map(c=>'<button class="b sm'+(c.k===sheetKey&&sheetEdit!=='new'?'':' alt')+'" data-sk="'+c.k+'">'+(c.dead?'☠ ':'')+esc(c.name)+'</button>').join('')+'<button class="b alt sm" data-newchar="1">＋ Nieuw personage</button></div>';
   const gcur=sheetEdit!=='new'&&sheetKey&&chars[sheetKey]&&isGen(chars[sheetKey]);
   if(sheetEdit==='new'){ if(!newSys) newSys=((screen==='camp'&&curSetting().ruleset)||'dnd2024'); h+='<div class="row" style="margin-bottom:8px"><label><small>Spelsysteem</small> <select data-newsys="1">'+DNDRulesets.list().map(r=>'<option value="'+r.id+'"'+(r.id===newSys?' selected':'')+'>'+esc(r.name)+'</option>').join('')+'</select></label></div>'; h+=aiCardHtml()+(newSys==='dnd2024'?editorHtml(sheetImport&&!sheetImport.ruleset?sheetImport:{player:me?me.name:''},true):'<div id="gsbox"></div>'); }
@@ -2919,8 +2929,8 @@ function renderSheet(el,prefix){
         if(nw&&nameTaken(c.name)) return;
         const k=slug(c.name), up={}; up['dnd/characters/'+k]=c;
         if(old&&k!==sheetKey) up['dnd/characters/'+sheetKey]=null;
-        if(nw) linkParty(up,k,c);
-        aiReset(); sheetKey=k; sheetEdit=false; await db.ref().update(up); return;
+        if(nw||k!==sheetKey) linkParty(up,k,c,nw?null:sheetKey);
+        aiReset(); storyNote(k,c.name); sheetKey=k; sheetEdit=false; await db.ref().update(up); return;
       }
       if(q('[data-delchar]')){ if(confirm('Personage definitief wissen?')){const dk=sheetKey; sheetEdit=false; sheetKey=''; await db.ref('dnd/characters/'+dk).remove();} return; }
       if(q('[data-roll]')){sheetRoll=q('[data-roll]').dataset.roll; el.querySelectorAll('.rl').forEach(x=>x.classList.toggle('on',x.dataset.roll===sheetRoll)); updateRollPanel(el); const p=el.querySelector('#rollpanel'); if(p) p.scrollIntoView({block:'nearest'}); return;}
