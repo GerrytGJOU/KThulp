@@ -103,7 +103,7 @@ h2{color:var(--gold);font-size:17px;margin:14px 0 6px}
 #partyside{flex:0 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid rgba(200,162,74,.35)}
 #partyside:empty{display:none}
 #partyside .pc{min-width:0;max-width:none}
-.dmsel{flex:none;width:auto;max-width:190px}
+
 #mapwrap{flex:1;display:flex;min-height:0;position:relative}
 #mapview{position:relative;flex:1;min-width:0;overflow:hidden;background:#14100d;touch-action:none;cursor:grab;user-select:none}
 #mapview.drag{cursor:grabbing}
@@ -292,15 +292,28 @@ input[type=file]{max-width:220px;color:var(--mute);font-size:13px}
 @media(max-width:600px){
 header{padding-top:5px;padding-bottom:4px}header h1{font-size:15px}
 #scenebar{font-size:12px;padding:2px 10px}
-#partybar{gap:6px;padding:4px 8px}
-#partybar .pc{flex:1 1 0;min-width:150px;max-width:none;gap:6px;padding:3px 6px}
-#partybar .pc .av{width:30px;height:30px}#partybar .pc b{font-size:13px}#partybar .pc small{font-size:11px}
-#partybar .hpb{margin:2px 0 1px;height:5px}#partybar .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}#partybar .chip{flex:none;font-size:10px}
+/* smalle strook: portret, naam, HP en condities; tik voor hulpbronnen en klasse */
+#partybar{gap:5px;padding:3px 8px;align-items:flex-start;scrollbar-width:none}
+#partybar .pc{flex:0 0 auto;min-width:0;max-width:220px;min-height:34px;box-sizing:border-box;gap:5px;padding:2px 9px 2px 3px;border-radius:17px;cursor:pointer}
+#partybar .pc .av{width:26px;height:26px;font-size:12px;border-width:1px}
+#partybar .pc .pi{display:grid;grid-template-columns:auto auto;column-gap:5px;align-items:center;justify-content:start}
+#partybar .pc b{grid-column:1;font-size:12px;line-height:1.15}
+#partybar .pc .pi>small{grid-column:2;grid-row:1;font-size:10px;line-height:1.15;white-space:nowrap}
+#partybar .pc .pi>small.pcclass{display:none}
+#partybar .hpb{grid-column:1/-1;margin:1px 0 0;height:4px}
+#partybar .chips{grid-column:1/-1;flex-wrap:nowrap}#partybar .chips:empty{display:none}#partybar .chip{flex:none;font-size:10px}
+#partybar:not(.open) .chip:not(.bad){display:none}#partybar:not(.open) .chip.bad{padding:0 5px;line-height:1.35}
+#partybar.open .pc{border-radius:10px;padding-bottom:4px}
+#partybar.open .pc .pi>small.pcclass{display:block;grid-column:1/-1;grid-row:auto}
+#partybar.open .chips{display:flex;flex-wrap:wrap}
 #initbar{padding:3px 8px}
 .scroll{padding:6px 8px}
 .status{padding:4px 10px;font-size:13px;max-height:17vh}
 .compose{padding:5px 8px 6px;gap:5px}
-.compose textarea{min-height:44px;height:52px}
+/* één regel hoog tot je erin tikt of er tekst staat; het inklappen wacht even, zodat een tik op een knop erboven nog raakt */
+.compose textarea{min-height:40px;height:40px;transition:height .12s ease .25s,min-height .12s ease .25s}
+.compose textarea:placeholder-shown:not(:focus){overflow:hidden;resize:none;white-space:nowrap}
+.compose textarea:focus,.compose textarea:not(:placeholder-shown){height:84px;min-height:84px;transition-delay:0s}
 .compose .b{padding:7px 11px;font-size:14px}
 .compose select,.compose input[type=text],.compose input[type=number]{padding:5px 7px}
 .rollbar:not(.open){display:none}
@@ -310,7 +323,6 @@ header{padding-top:5px;padding-bottom:4px}header h1{font-size:15px}
 #rdmg,#rdmgx{width:98px!important}#rdmglbl{flex-basis:100%}.rollbar #rout,.rollbar #rdmgout{font-size:12px!important;padding:3px 8px!important}
 .rollbar #rfree{flex-basis:110px;min-width:110px}
 #rolltgl{display:inline-block}
-.compose .dmsel{flex:1 1 110px;font-size:14px}
 nav button{padding:7px 2px;font-size:13px}
 footer{padding-top:2px;padding-bottom:2px;font-size:10px}
 }
@@ -353,10 +365,15 @@ header>span{display:flex;align-items:center}
 .hkres{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
 .inv.feat .nm{text-decoration-color:rgba(90,60,20,.9)}
 .spelltext{white-space:pre-wrap;font-size:14px;line-height:1.6}
+/* pakket A: iconen onder het bericht, DM-kaart onder Meer, compacte statusknoppen */
+.acts.icons button{min-width:40px;font-size:16px;padding:3px 9px}.acts.icons [data-act="fbnote"]{font-size:12px}.acts.icons [data-act="more"]{margin-left:auto;font-weight:bold}
+.acts button[aria-pressed="true"]{background:#7a5a1c;color:#fff;border-color:#7a5a1c}
+.acts.more{margin-top:6px;padding-top:6px;border-top:1px dashed rgba(90,60,20,.45)}
+.dmcard{margin-top:12px}.dmcard select{margin-top:6px}
+@media(max-width:600px){.status .doenrow{margin-top:3px}.status .doenrow button.b.sm{font-size:12px;padding:3px 9px}}
 /* knoppen "Mijn status" en "Wat kan ik doen?" naast elkaar */
 .doenrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:5px}.doenrow:empty{display:none}.doenrow .trkline{margin-top:0}
 /* sturing.js: grenzen en feedback */
-.acts button[data-fb][aria-pressed="true"]{background:#7a5a1c;color:#fff;border-color:#7a5a1c}
 .grens{display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid #4a3d30;padding:7px 0}.grens small{display:block;color:var(--mute)}
 #fbnote{width:100%;min-height:80px}
 </style>
@@ -412,7 +429,7 @@ header>span{display:flex;align-items:center}
 <script src="tracker-ui.js?v=1"></script>
 <script src="undo.js?v=1"></script>
 <script src="hulp-regels.js?v=1"></script>
-<script src="hulp.js?v=2"></script>
+<script src="hulp.js?v=3"></script>
 <script src="sturing.js?v=1"></script>
 <script>
 "use strict";
@@ -590,7 +607,7 @@ function latestId(){
   const ids=Object.keys(index); if(!ids.length) return null;
   return ids.sort((a,b)=>(index[b].lastPlayed||0)-(index[a].lastPlayed||0))[0];
 }
-function leaveCampaign(){DNDGemak.stop(); closeNameCard(); DNDHulp.close(); campSet=null; libCid=null; composeRound=null; standShown=''; undoRound=null; retold=''; setTimeout(ctxChanged,0); /* na de wissel van cid: titel, kop en footer volgen de setting van de campagne */
+function leaveCampaign(){DNDGemak.stop(); closeNameCard(); DNDHulp.close(); moreOpen=null; campSet=null; libCid=null; composeRound=null; standShown=''; undoRound=null; retold=''; setTimeout(ctxChanged,0); /* na de wissel van cid: titel, kop en footer volgen de setting van de campagne */
   listeners.forEach(([r,e,f])=>r.off(e,f));listeners=[];
   cid=null;turn=null;memData={};canon={};mapData=null;mapSel=null;mapView={s:1,x:0,y:0,init:false,map:null};sceneKey='';editKey=null;threadShow=10;seenNarr=null;msgs=[];oocs=[];pending={};stateStr="{}";draft="";rollDraft="";
 }
@@ -913,7 +930,7 @@ function enterCampaign(id){
   $('#thread').addEventListener('click',threadClick);
   $('#oocin').onkeydown=e=>{if(e.key==='Enter')sendOoc()};
   on(db.ref(cp('stands')).limitToLast(1),'value',s=>{undoRound=null; s.forEach(c=>{const v=c.val(); if(v&&v.undo) undoRound=v.round}); renderGame()});
-  on(db.ref(cp('turn')),'value',s=>{const old=turn; turn=s.val(); if(turnSeen) maybePing(old,turn); turnSeen=true; renderGame()});
+  on(db.ref(cp('turn')),'value',s=>{const old=turn; turn=s.val(); if(turnSeen) maybePing(old,turn); turnSeen=true; renderGame(); if(tab==='more'&&!(document.activeElement&&document.activeElement.id==='dmsel')) renderMore()});
   on(db.ref(cp('state')),'value',s=>{stateStr=s.val()||"{}";if(tab==='stand')renderStand();if(tab==='diary')renderDiary();renderGame()});
   on(db.ref(cp('world/quests')),'value',s=>{wQuests=s.val()||{};if(tab==='diary')renderDiary()});
   on(db.ref(cp('world/backstories')),'value',s=>{wBack=s.val()||{};if(tab==='diary')renderDiary()});
@@ -952,17 +969,20 @@ function renderTable(){
 function renderMore(){
   if(screen!=='camp') return;
   const ptOn=ptData&&ptData.open&&window.PartyTable, ptDot=ptOn&&me&&PartyTable.needsMe(ptData,me.name,playerNames())?' ●':'';
-  $('#morebox').innerHTML=(ptOn?'<button class="b alt more-btn" data-goto="table">🧵 Tafel der Draden'+ptDot+'</button>':'')+'<button class="b alt more-btn" data-goto="grens">🛡 Grenzen van dit verhaal'+(boundCount()?' ('+boundCount()+')':'')+'</button><button class="b alt more-btn" data-goto="stand">📜 Stand en versies</button><button class="b alt more-btn" data-goto="canon">📚 Canon (documenten)</button><button class="b alt more-btn" id="tolib">🖼 Portretten &amp; locaties van dit verhaal</button><button class="b alt more-btn" data-goto="set">⚙ Instellingen en verbruik</button>';
+  $('#morebox').innerHTML=(ptOn?'<button class="b alt more-btn" data-goto="table">🧵 Tafel der Draden'+ptDot+'</button>':'')+'<button class="b alt more-btn" data-goto="grens">🛡 Grenzen van dit verhaal'+(boundCount()?' ('+boundCount()+')':'')+'</button><button class="b alt more-btn" data-goto="stand">📜 Stand en versies</button><button class="b alt more-btn" data-goto="canon">📚 Canon (documenten)</button><button class="b alt more-btn" id="tolib">🖼 Portretten &amp; locaties van dit verhaal</button><button class="b alt more-btn" data-goto="set">⚙ Instellingen en verbruik</button>'+dmCardHtml();
+  wireDmCard();
   $('#tolib').onclick=()=>{ libWant=cid; showMenu('npcs'); };
 }
+
+document.addEventListener('click',e=>{ const p=e.target.closest('#partybar .pc'); if(p&&!e.target.closest('[data-zoom]')) p.parentNode.classList.toggle('open'); });
 
 /* ---------- samen sturen: grenzen en feedback (logica in sturing.js) ---------- */
 let memData={};
 function boundCount(){return DNDSturing.split(memData).boundaries.length}
 function myFeedback(k){return memData[DNDSturing.feedbackKey(k,me.uid)]||null}
 function feedbackButtons(k){
-  const f=myFeedback(k), btn=(dir,txt)=>'<button data-act="fb" data-fb="'+dir+'" data-k="'+k+'" aria-pressed="'+!!(f&&f.dir===dir)+'" title="Alleen de DM gebruikt dit om bij te sturen">'+txt+'</button>';
-  return btn('meer','👍 Meer hiervan')+btn('minder','👎 Minder hiervan')+(f?'<button data-act="fbnote" data-k="'+k+'">💬 '+(f.note?'Reden aanpassen':'Waarom?')+'</button>':'');
+  const f=myFeedback(k), btn=(dir,icon,l)=>'<button data-act="fb" data-fb="'+dir+'" data-k="'+k+'" aria-pressed="'+!!(f&&f.dir===dir)+'" aria-label="'+l+'" title="'+l+' (alleen de DM gebruikt dit om bij te sturen)">'+icon+'</button>';
+  return btn('meer','👍','Meer hiervan')+btn('minder','👎','Minder hiervan')+(f?'<button data-act="fbnote" data-k="'+k+'">💬 '+(f.note?'Reden aanpassen':'Waarom?')+'</button>':'');
 }
 function saveFailed(e){alert('Opslaan mislukt: '+e.message)}
 function writeFeedback(k,dir,note){
@@ -1067,7 +1087,10 @@ function renderGame(){
     let acts='';
     if(m.type==='narration'&&m._k){
       if(editKey===m._k) inner=(retold===m._k?'<small>Nieuwe versie van de DM. Kijk hem na en kies Opslaan, of Annuleer om de oude tekst te houden. Worpen en Stand veranderen niet.</small>':'')+'<textarea id="editta" style="min-height:160px;color:#2b2012;background:#fff8e6">'+esc(editDraft)+'</textarea><div class="acts"><button data-act="editsave" data-k="'+m._k+'">Opslaan</button><button data-act="editcancel">Annuleer</button></div>';
-      else acts='<div class="acts">'+(DNDGemak.canSpeak()?speakButton(m._k):'')+(m._k===lastNarr?feedbackButtons(m._k):'')+'<button data-act="edit" data-k="'+m._k+'">✎ Bewerk</button>'+(m._k===lastNarr&&canAct&&retellProvider()?'<button data-act="retell" data-k="'+m._k+'"'+(retelling?' disabled':'')+'>'+(retelling?'✍ Bezig…':'✍ Anders vertellen')+'</button>':'')+(m._k===lastNarr&&canAct&&undoRound!==null&&undoRound===m.round?'<button data-act="regen">↻ Beurt opnieuw</button>'+(bigModelName()?'<button data-act="regenbig">↻ Sterker model</button>':'')+'<button data-act="undo">↶ Terug</button>':'')+'</div>';
+      else{ const menu='<button data-act="edit" data-k="'+m._k+'">✎ Bewerk</button>'+(m._k===lastNarr&&canAct&&retellProvider()?'<button data-act="retell" data-k="'+m._k+'"'+(retelling?' disabled':'')+'>'+(retelling?'✍ Bezig…':'✍ Anders vertellen')+'</button>':'')+(m._k===lastNarr&&canAct&&undoRound!==null&&undoRound===m.round?'<button data-act="regen">↻ Beurt opnieuw</button>'+(bigModelName()?'<button data-act="regenbig">↻ Sterker model</button>':'')+'<button data-act="undo">↶ Terug</button>':'');
+        const open=moreOpen===m._k||(retelling&&m._k===lastNarr);
+        acts='<div class="acts icons">'+(DNDGemak.canSpeak()?speakButton(m._k):'')+(m._k===lastNarr?feedbackButtons(m._k):'')+
+          '<button data-act="more" data-k="'+m._k+'" aria-expanded="'+open+'" aria-label="Meer mogelijkheden bij deze beurt" title="Meer">⋯</button></div>'+(open?'<div class="acts more">'+menu+'</div>':''); }
     }
     const bew=m.edited&&editKey!==m._k?'<small class="edited">✎ aangepast door '+esc(m.edited.by||'?')+' (ronde '+esc(m.edited.round)+')</small>':'';
     let out='<div class="msg '+cls+'">'+(who?'<div class="who">'+who+'</div>':'')+inner+bew+acts+'</div>';
@@ -1139,7 +1162,7 @@ function renderGame(){
     composeRound=turn.round;
     cpz.innerHTML=`<textarea id="act" placeholder="${mine?'Je actie is ingediend. Typ hier om hem te vervangen.':'Wat doe je?'}"></textarea>
     <div class="rollbar">${rollRowHtml()}${rollExtraHtml()}</div>
-    <div class="row"><button class="b" id="send">${mine?'Actie vervangen':'Verstuur'}</button><button class="b alt" id="pass">Ik pas</button><button class="b alt" id="rolltgl" type="button">🎲 Worp</button><select id="dmsel" class="dmsel" title="Wie speelt de volgende beurt als de DM?"></select>
+    <div class="row"><button class="b" id="send">${mine?'Actie vervangen':'Verstuur'}</button><button class="b alt" id="pass">Ik pas</button><button class="b alt" id="rolltgl" type="button">🎲 Worp</button>
     ${others.length>1?'<button class="b alt" id="skip">Zonder iedereen verder</button>':''}
     ${others.map(n=>'<button class="b alt sm" data-skip="'+esc(n)+'" type="button">⏭ Zonder '+esc(n)+'</button>').join('')}</div>
     ${mine?(String(mine.text).length>60?'<div class="row mineline"><details class="otheract"><summary>Ingediend: '+esc(String(mine.text).slice(0,60).trim())+'…</summary>'+esc(mine.text)+'</details><small><a href="#" id="editmine">wijzig</a></small></div>':'<small>Ingediend: '+esc(mine.text)+' <a href="#" id="editmine">wijzig</a></small>'):''}`;
@@ -1157,12 +1180,6 @@ function renderGame(){
     $('#pass').onclick=()=>submit(true);
     const sk=$('#skip'); if(sk) sk.onclick=skipOthers;
     document.querySelectorAll('[data-skip]').forEach(b=>b.onclick=()=>skipPlayer(b));
-    const ds=$('#dmsel'); if(ds){
-      const def=(dmSelRound===turn.round&&dmSelVal)?dmSelVal:dmDefault();
-      ds.innerHTML='<option value="gemini">DM: Gemini</option>'+(cfg.anthropicKey?'<option value="anthropic">DM: Claude (API)</option>':'')+'<option value="claude">DM: Claude Code</option>';
-      ds.value=def; if(!ds.value) ds.value='gemini';
-      ds.onchange=()=>{dmSelRound=turn.round;dmSelVal=ds.value; if(!(turn.handoff&&turn.handoff.to==='claude')){try{localStorage.setItem('dnd_dm_pref',ds.value)}catch(e){}}};
-    }
   }
 }
 /* ---------- toegankelijkheid ---------- */
@@ -1356,7 +1373,18 @@ function dmDefault(){
   if(v==='anthropic'&&!cfg.anthropicKey) v=null;
   return v||(cfg.dmMode==='claude'?'claude':(cfg.dmMode==='anthropic'&&cfg.anthropicKey?'anthropic':'gemini'));
 }
-function dmChoiceVal(){const s=$('#dmsel'); if(s&&s.value) return s.value; if(dmSelRound===(turn&&turn.round)&&dmSelVal) return dmSelVal; return dmDefault();}
+function dmChoiceVal(){if(dmSelRound===(turn&&turn.round)&&dmSelVal) return dmSelVal; return dmDefault();}
+/* de keuze staat onder Meer; voor een groot moment (overdracht) geldt hij alleen deze ronde */
+function dmCardHtml(){
+  if(!turn) return '';
+  const opts=[['gemini','Gemini']].concat(cfg.anthropicKey?[['anthropic','Claude (API)']]:[],[['claude','Claude Code']]);
+  return '<div class="card dmcard"><label for="dmsel">Wie speelt de volgende beurt als de DM?</label><select id="dmsel">'+optionsHtml(opts,dmChoiceVal())+'</select>'+
+    (turn.handoff&&turn.handoff.to==='claude'?'<small style="color:var(--mute)">Groot moment: Claude Code is voorgesteld.</small>':'')+'</div>';
+}
+function wireDmCard(){
+  const s=$('#dmsel'); if(!s) return;
+  s.onchange=()=>{dmSelRound=turn.round;dmSelVal=s.value; if(!(turn.handoff&&turn.handoff.to==='claude')){try{localStorage.setItem('dnd_dm_pref',s.value)}catch(e){}}};
+}
 async function saveDmChoice(){ if(turn) await db.ref(cp('turn/dmChoice')).set(dmChoiceVal()); }
 function keyOk(){return provider()==='anthropic'?!!cfg.anthropicKey:!!cfg.geminiKey}
 function bigModelName(){return cfg.dmMode==='claude'?'':(provider()==='anthropic'?cfg.anthropicBigModel:cfg.bigModel)||''}
@@ -1620,7 +1648,7 @@ function renderParty(){
   const phtml=members.map(m=>{
     const c=m.c, hp=hpOf(c);
     const pct=hp?Math.max(0,Math.min(100,Math.round(hp.cur/hp.max*100))):0, cls=pct<=25?'low':pct<=60?'mid':'';
-    return '<div class="pc">'+avatar(m.name)+'<div class="pi"><b>'+esc(m.name)+'</b>'+(m.comp?' <small>'+esc(compClass(m.name,c)||'metgezel')+(Number(c.level)?' · level '+Number(c.level):'')+'</small>':'')+
+    return '<div class="pc">'+avatar(m.name)+'<div class="pi"><b>'+esc(m.name)+'</b>'+(m.comp?' <small class="pcclass">'+esc(compClass(m.name,c)||'metgezel')+(Number(c.level)?' · level '+Number(c.level):'')+'</small>':'')+
       (hp?'<div class="hpb"><i class="'+cls+'" style="width:'+pct+'%"></i></div><small>HP '+hp.cur+'/'+hp.max+(hp.temp?' (+'+hp.temp+')':'')+'</small>':'')+
       '<div class="chips">'+resChips(c)+condChips(c)+'</div></div></div>';
   }).join('');
@@ -1683,7 +1711,8 @@ function renderInit(){
   }).join('');
   if(bar.innerHTML!==html){ bar.innerHTML=html; const a=bar.querySelector('.ic.act'); if(a) bar.scrollLeft=Math.max(0,a.offsetLeft-bar.offsetLeft-60); }
 }
-function speakButton(k){const on=DNDGemak.speaking()===k; return '<button data-act="speak" data-k="'+k+'" aria-pressed="'+on+'">'+(on?'⏹ Stop':'🔊 Voorlezen')+'</button>'}
+function speakButton(k){const on=DNDGemak.speaking()===k, l=on?'Stop met voorlezen':'Voorlezen'; return '<button data-act="speak" data-k="'+k+'" aria-pressed="'+on+'" aria-label="'+l+'" title="'+l+'">'+(on?'⏹':'🔊')+'</button>'}
+let moreOpen=null; /* bericht waarvan het ⋯-menu open staat */
 DNDGemak.onSpeak(()=>{document.querySelectorAll('#thread [data-act="speak"]').forEach(b=>{b.outerHTML=speakButton(b.dataset.k)})});
 /* namen die de spelers al kennen: personen uit de Stand (zonder de eigen personages) en plekken die in beeld zijn geweest */
 function knownNames(){
@@ -1727,6 +1756,7 @@ function threadClick(e){
   const nm=e.target.closest('[data-nm]'); if(nm){openNameCard(nm); return}
   const b=e.target.closest('[data-act]'); if(!b) return;
   const a=b.dataset.act, k=b.dataset.k;
+  if(a==='more'){ moreOpen=moreOpen===k?null:k; renderGame(); const x=document.querySelector('#thread [data-act="more"][data-k="'+k+'"]'); if(x){ x.focus(); const m=x.closest('.msg'); if(moreOpen&&m) m.scrollIntoView({block:'nearest'}); } return; }
   if(a==='fb'){ setFeedback(k,b.dataset.fb); return; }
   if(a==='fbnote'){ askFeedbackNote(k); return; }
   if(a==='speak'){ if(DNDGemak.speaking()===k) DNDGemak.stop(); else{ const m=msgs.find(x=>x._k===k); if(m) DNDGemak.speak(k,m.text||''); } return; }
