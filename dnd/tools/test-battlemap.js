@@ -89,4 +89,5 @@ t("meten en spreukgebieden", () => {
   ok(/Cirkel, straal 20 ft op F2: raakt .*Orc 1/.test(B.areaTag(m, { shape: "circle", ft: 20, at: [5, 1] })));
   ok(/Lijn 30 ft vanaf B2 richting I2: raakt Orc 1/.test(B.areaTag(m, { shape: "line", ft: 30, at: [8, 1] }, w)));
 });
+t("herhaling zonder kaartelement doet niets", () => eq(B.replay(null, B.model(stand()), []), 0));
 console.log(pass + " geslaagd, " + fail + " mislukt"); process.exit(fail ? 1 : 0);

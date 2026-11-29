@@ -7,6 +7,94 @@ const BMUI = (function () {
   let tool = "", mA = null, mB = null, areaKind = 3, areaSend = false, whole = false, pinch = null, pinched = 0;
   const COLORS = ["#ffd86b", "#7fd0ff", "#b7f07a", "#ff9ad5"];
   const q = s => document.querySelector(s), low = s => String(s).toLowerCase();
+  /* tokenkaartje, herhaling, melding, acties per beurt en grote kaart */
+  let placeT = null, card = "", last = null, lastFor = "", lastOpen = false, bannered = "", playT = null, bannerT = null, big = false;
+  const G = window.DNDGevecht;
+  const stored = k => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } };
+  const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* privévenster */ } };
+  const snapKey = () => "dnd_kaartstand_" + cid + "_" + (me && me.uid), actKey = () => "dnd_acties_" + cid + "_" + (me && me.uid);
+  const isMyTurn = () => !!(turn && turn.status === "waiting" && me && awaitingNames().includes(me.name));
+  function economy() { const s = G.economy(stored(actKey()), turn ? turn.round : null, isMyTurn()); store(actKey(), s); return s; }
+  /* de kaart is echt in beeld (niet het verhaal, niet een ander tabblad, app niet op de achtergrond) */
+  const visible = () => { const b = q("#bmscroll"); return !!(b && b.clientWidth && b.clientHeight && !document.hidden); };
+  function schedule() { clearTimeout(playT); playT = setTimeout(seeChanges, 60); }
+  /* wat veranderde sinds je de kaart voor het laatst zag: één keer afspelen, daarna onthouden; daarna eventueel de melding dat je aan de beurt bent */
+  function seeChanges() {
+    if (!ctx || !G || !cid || !me) return;
+    if (lastFor !== snapKey()) { lastFor = snapKey(); const s = stored(lastFor); last = s && s.events || null; }
+    const snap = G.snapshot(BattleMap.model(ctx.S, speeds()), ctx.info ? ctx.info.list : []), old = stored(lastFor);
+    let wait = 0;
+    if (!old || !old.snap || old.snap.grid !== snap.grid) { last = null; store(lastFor, { snap, events: null }); lastStrip(); }
+    else {
+      const ev = G.changes(old.snap, snap, ctx.mine && ctx.mine.name);
+      if (ev.length) { if (!visible()) return; last = ev; store(lastFor, { snap, events: ev }); wait = BattleMap.replay(q("#bmsvg"), ctx.m, ev); lastStrip(); }
+      else if (JSON.stringify(old.snap) !== JSON.stringify(snap)) store(lastFor, { snap, events: last });
+    }
+    announce(wait);
+  }
+  function announce(wait) {
+    if (!visible() || !ctx.mine || ctx.mine.out || !isMyTurn() || myPend()) return;
+    const key = cid + "|" + turn.round; if (bannered === key) return; bannered = key;
+    clearTimeout(bannerT);
+    bannerT = setTimeout(() => {
+      const b = q("#bmbanner"); if (!b || !isMyTurn()) return;
+      b.textContent = "⚔ Jij bent aan de beurt"; b.hidden = false; focus();
+      bannerT = setTimeout(() => { b.hidden = true; }, 2800);
+    }, Math.max(0, wait - 1500));
+  }
+  /* de strook "Laatste beurt": de worpen van de laatste vertelling en wat er op de kaart veranderde */
+  function lastStrip() {
+    const box = q("#bmlast"); if (!box || !ctx) return;
+    const n = msgs.slice().reverse().find(x => x.type === "narration"), rolls = (n && n.rolls) || [], ev = last || [];
+    box.hidden = !rolls.length && !ev.length; if (box.hidden) return;
+    const h = '<summary>Laatste beurt' + (rolls.length ? " · " + rolls.length + (rolls.length === 1 ? " worp" : " worpen") : "") + (ev.length ? " · " + ev.length + (ev.length === 1 ? " verandering" : " veranderingen") : "") + "</summary>" +
+      (rolls.length ? '<div class="rolls">' + rolls.map(rollChip).join("") + "</div>" : "") +
+      ev.map(e => "<div>" + esc(G.describe(e, BattleMap.sq)) + "</div>").join("") +
+      (ev.length ? '<button type="button" class="b alt sm" data-replay="1">▶ Herhaal op de kaart</button>' : "");
+    if (box.dataset.h !== h) { box.dataset.h = h; box.innerHTML = h; box.open = lastOpen; }
+  }
+  /* kaartje van een aangetikt token: alleen wat de spelers ook elders zien */
+  function drawCard() {
+    const el = q("#bmcard"); if (!el) return;
+    const t = card && ctx.m.tokens.find(x => low(x.name) === low(card));
+    if (!t) { card = ""; el.hidden = true; el.dataset.h = ""; return; }
+    const e = ctx.entry(t.name), mine = ctx.mine, side = t.side === "pc" ? "Speler" : t.side === "foe" ? "Vijand" : t.side === "ally" ? "Bondgenoot" : "Onbekend";
+    const state = e ? [hpText(e), hpLabel(e)].filter(Boolean).join(" · ") : "", note = e && e.o.note ? String(e.o.note) : "";
+    const marks = window.Tracker ? Tracker.marks(personOf(t.name)) : [];
+    const explain = x => { const d = window.Tracker && Tracker.CONDITIONS.find(k => low(x.label).indexOf(low(k[0])) === 0); return '<div class="bmc"><i style="background:' + x.color + '">' + esc(x.t) + "</i><span><b>" + esc(x.label) + "</b>" + (d ? ": " + esc(d[2]) : "") + "</span></div>"; };
+    const h = '<button type="button" class="bmx" data-cardx="1" aria-label="Sluiten">✕</button><b>' + esc(t.name) + "</b> <small>" + side +
+      (mine && mine !== t ? " · op " + BattleMap.dist(mine, t) * 5 + " ft" : "") + " · vak " + BattleMap.sq(t.x, t.y) + "</small>" +
+      (state ? "<div>" + esc(state) + "</div>" : "") + (e ? hpBar(e) : "") + (note ? "<div>" + esc(note) + "</div>" : "") + marks.map(explain).join("") +
+      (t.side === "foe" && !t.out ? '<button type="button" class="b sm' + (rollTgt && low(rollTgt) === low(t.name) ? " alt" : "") + '" data-aim="' + esc(t.name) + '">' + (rollTgt && low(rollTgt) === low(t.name) ? "Niet meer richten" : "🎯 Richt op " + esc(t.name)) + "</button>" : "");
+    el.hidden = false; if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
+    clearTimeout(placeT); placeT = setTimeout(() => placeCard(t.name), 0);
+  }
+  function placeCard(name) {
+    const el = q("#bmcard"), box = q("#bmscroll"), svg = q("#bmsvg"), g = svg && svg._tok && svg._tok[name]; if (!el || el.hidden || !box || !g) return;
+    const b = box.getBoundingClientRect(), k = g.g.getBoundingClientRect(), low2 = k.top + k.height / 2 > b.top + b.height / 2;
+    el.classList.toggle("onder", !low2); /* token boven: kaartje onder, en andersom */
+    el.style.bottom = low2 ? "auto" : (el.parentNode.getBoundingClientRect().bottom - b.bottom + 6) + "px"; el.style.top = low2 ? "" : "auto";
+  }
+  function actionRow() {
+    if (!ctx.mine || !dnd() || !G) return "";
+    const s = economy();
+    return '<span class="bmacts" role="group" aria-label="Wat je deze beurt al gebruikt hebt">' + G.ACTIONS.map(([k, label]) => {
+      const forced = k === "action" && dash, on = forced || !!s.used[k];
+      return '<button type="button" data-econ="' + k + '" aria-pressed="' + on + '"' + (forced ? " disabled" : "") + ' title="' + (on ? "Gebruikt" : "Nog vrij") + '">' + (on ? "✔ " : "") + label + "</button>";
+    }).join("") + "</span>";
+  }
+  function setBig(v) {
+    big = v; const w = q("#gamewrap"); if (w) w.classList.toggle("bm-big", big);
+    const b = q("[data-big]"); if (b) { b.setAttribute("aria-pressed", big); b.title = big ? "Kleine kaart" : "Grote kaart"; }
+    fit();
+  }
+  /* vanuit de initiatieflijst: naar de kaart, het kaartje openen en het token in het midden zetten */
+  function locate(name) {
+    if (!q("#bmsvg") || !ctx) return false;
+    const t = ctx.m.tokens.find(x => low(x.name) === low(name)); if (!t) return false;
+    setTab("map"); card = t.name; draw(); focus(t); return true;
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) schedule(); });
   function reset() { moves = []; cur = null; dest = null; dash = false; diseng = false; editing = false; note = ""; mA = mB = null; areaSend = false; }
   /* gedeelde markeringen: pending/mark_<uid>, zonder "round" zodat ze nergens als actie tellen; de beurt van de DM wist ze */
   const marksNow = () => Object.entries(pending || {}).filter(([k, p]) => p && p.mark && turn && p.mround === turn.round).map(([k, p]) => p);
@@ -66,23 +154,26 @@ const BMUI = (function () {
     if (!from) return "🎯 <b>" + esc(target.name) + "</b>";
     const ft = BattleMap.dist(from, target) * 5, cov = ft > 5 ? BattleMap.cover(m, from, target) : null;
     const close = m.tokens.some(o => !o.out && BattleMap.foes(o, from) && BattleMap.dist(from, o) <= 1);
-    let sharpAny = false;
+    let sharpAny = false, ai = 0; const out = [];
     const parts = isGen(c) ? [] : attacksOf(c).map(a => {
       const base = low(a.base || a.name), w = CC_W.filter(x => base.indexOf(low(x[0])) >= 0).sort((x, y) => y[0].length - x[0].length)[0];
       const props = w ? w[5] : String(a.notes || ""), rm = /(\d+)\s*\/\s*(\d+)/.exec(props), ranged = !!w && w[2] === "r", reach = /\bReach\b/.test(props) ? 10 : 5;
       const sharp = ranged && featAtk(c, a).sharp; if (sharp) sharpAny = true;
-      const nm = esc(a.name || "Aanval"), ok = t => '<span class="bmok">✔ ' + nm + t + "</span>", warn = t => '<span class="bmwarn">' + nm + t + "</span>", no = '<span class="bmbad">✖ ' + nm + "</span>";
+      const i = ai++, nm = esc(a.name || "Aanval"), tap = canSend();
+      const chip = (cls, t) => tap ? '<button type="button" class="bmwp ' + cls + '" data-atk="' + i + '" aria-pressed="' + (rollKey === "atk:" + i) + '" title="Zet deze aanval klaar">' + t + "</button>" : '<span class="' + cls + '">' + t + "</span>";
+      const ok = t => chip("bmok", "✔ " + nm + t), warn = t => chip("bmwarn", nm + t), no = ""; const far = () => { out.push(nm); return no; };
       if (!ranged && ft <= reach) return ok("");
       if (rm && (ranged || /thrown|werp/i.test(props))) {
-        if (ft > Number(rm[2])) return no;
+        if (ft > Number(rm[2])) return far();
         if (ft > Number(rm[1])) return sharp ? ok(" (ver, geen nadeel)") : warn(": ver (nadeel)");
         if (close && !sharp) return warn(": vijand naast je (nadeel)");
         return ok(ranged ? "" : " (werpen)");
       }
-      return no;
-    });
+      return far();
+    }).filter(Boolean);
     const tc = window.Tracker ? Tracker.marks(personOf(target.name)).map(x => x.label) : [];
-    return "🎯 <b>" + esc(target.name) + "</b>" + (tc.length ? " (" + esc(tc.join(", ")) + ")" : "") + " op " + ft + " ft" + (parts.length ? ": " + parts.join(" · ") : "") + (cov ? ' · <span class="bmwarn">dekking (' + cov + ")" + (sharpAny ? ", telt niet voor je boog (half of ¾)" : "") + "</span>" : "");
+    return "🎯 <b>" + esc(target.name) + "</b>" + (tc.length ? " (" + esc(tc.join(", ")) + ")" : "") + " op " + ft + " ft" + (cov ? ' · <span class="bmwarn">dekking (' + cov + ")" + (sharpAny ? ", telt niet voor je boog (half of ¾)" : "") + "</span>" : "") +
+      (parts.length ? '<span class="bmwrow">' + parts.join("") + "</span>" : "") + (out.length ? '<span class="bmfar">Niet in bereik: ' + out.join(", ") + "</span>" : "");
   }
 
   function bar() {
@@ -97,13 +188,16 @@ const BMUI = (function () {
           (over ? '<span class="bmwarn">⚠ Alleen met Dash (kost je actie)</span>' : "") + (oa.length ? '<span class="bmbad">⚠ Opportunity Attack van ' + esc(oa.join(" en ")) + "</span>" : "") +
           '<button type="button" class="b sm" id="bmok">' + (over ? "Dash en loop" : "Loop") + '</button><button type="button" class="b alt sm" id="bmno">Annuleer</button>';
       } else if (moves.length) h += '<span class="bmok">👣 ' + moves.map(x => x.from + "→" + x.to).join(", ") + ' (gaat mee met je actie)</span><button type="button" class="b alt sm" id="bmundo">↶ Beweging terug</button>';
-      else h += '<span class="bmmute">Tik een vakje of sleep je token. Tik een vijand om te richten.</span>';
+      else if (!ctx.target) h += '<span class="bmmute">Tik een vakje of sleep je token. Tik een vijand om te richten.</span>';
     } else h += '<span class="bmmute">' + (!c ? "Je hebt geen personage op deze kaart." : !mine ? esc(c.name) + " staat nog niet op de kaart." : mine.out ? esc(mine.name) + " is uitgeschakeld." : sent ? 'Je actie is verstuurd. Wil je anders lopen: kies "wijzig".' : "Je kunt bewegen als je aan de beurt bent. Tik een vijand om afstanden te zien.") + "</span>";
-    if (ctx.target && !tool) h += '<span class="bmline">' + weaponLine() + "</span>";
+    if (ctx.target && !tool) h += '<span class="bmline bmwps">' + weaponLine() + "</span>";
+    if (!tool) h += actionRow();
     if (note) h += '<span class="bmline bmbad">' + esc(note) + "</span>";
-    if (b.innerHTML !== h) b.innerHTML = h; else return;
+    if (b.dataset.h !== h) { b.dataset.h = h; b.innerHTML = h; } else return;
     wireTool(b);
-    const d = q("#bmdash"); if (d) d.onchange = e => { if (!e.target.checked && used() > mine.speed) note = "Je loopt al verder dan je snelheid; zet eerst je beweging terug."; else { dash = e.target.checked; note = ""; } dest = null; b.innerHTML = ""; draw(); };
+    b.querySelectorAll("[data-atk]").forEach(x => x.onclick = () => { card = ""; pickAttack(Number(x.dataset.atk)); });
+    b.querySelectorAll("[data-econ]").forEach(x => x.onclick = () => { store(actKey(), G.toggle(economy(), x.dataset.econ)); draw(); });
+    const d = q("#bmdash"); if (d) d.onchange = e => { if (!e.target.checked && used() > mine.speed) note = "Je loopt al verder dan je snelheid; zet eerst je beweging terug."; else { dash = e.target.checked; note = ""; } dest = null; b.dataset.h = ""; draw(); };
     const ds = q("#bmdis"); if (ds) ds.onchange = e => { diseng = e.target.checked; draw(); };
     const ok = q("#bmok"); if (ok) ok.onclick = commit;
     const no = q("#bmno"); if (no) no.onclick = () => { dest = null; draw(); };
@@ -151,7 +245,12 @@ const BMUI = (function () {
       return saveMark({ area: { shape: k[1], ft: k[2], at: [x, y] } });
     }
     const o = BattleMap.occ(m, x, y);
-    if (o && o !== mine) { if (o.side === "foe") setTarget(o.name); else { note = "Daar staat " + o.name + "; je kunt er niet eindigen."; dest = null; draw(); } return; }
+    if (o) { /* een token: kaartje tonen; een vijand wordt meteen je doelwit (nog een keer tikken haalt dat weg) */
+      dest = null;
+      if (o.side === "foe") { setTarget(o.name); card = rollTgt ? o.name : ""; } else card = card === o.name ? "" : o.name;
+      return draw();
+    }
+    card = "";
     if (!canMove || (x === mine.x && y === mine.y)) { dest = null; draw(); return; }
     if (BattleMap.wall(m, x, y)) { note = "Daar kun je niet staan: " + (BattleMap.BLOCK[BattleMap.terrain(m, x, y)] || "buiten de kaart") + "."; dest = null; draw(); return; }
     const n = reachRoutes()[x + "," + y];
@@ -162,7 +261,7 @@ const BMUI = (function () {
   function key(e) {
     if (!ctx || tool) return;
     const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-    if (e.key === "Escape") { e.preventDefault(); cur = null; dest = null; note = ""; return draw(); }
+    if (e.key === "Escape") { e.preventDefault(); cur = null; dest = null; note = ""; card = ""; return draw(); }
     if (e.key === "Enter") { if (dest) { e.preventDefault(); cur = null; commit(); } return; }
     if (!d) return;
     e.preventDefault(); const { m, mine, canMove } = ctx; if (!canMove) return;
@@ -192,13 +291,14 @@ const BMUI = (function () {
       budget: canMove && !tool ? { routes: reachRoutes(), left: left() } : null, path: dest ? BattleMap.pathOf(dest) : null,
       target: ctx.target, aim: ctx.target && mine ? (dest ? Object.assign({}, mine, { x: dest.x, y: dest.y }) : mine) : null });
     q("#bmtitle").textContent = m.title;
-    bar();
+    bar(); drawCard(); lastStrip(); schedule();
   }
   function fit(keep) {
     const box = q("#bmscroll"), svg = q("#bmsvg"); if (!box || !svg || !ctx || !box.clientWidth) return;
     const vw = ctx.m.W * BattleMap.S + 30, vh = ctx.m.H * BattleMap.S + 30, narrow = innerWidth < 1000;
-    const all = Math.min((box.clientWidth - 16) / vw, (box.clientHeight - 52) / vh);
-    const k = narrow && !whole ? Math.max(all, Math.min((box.clientHeight - 52) / vh, .8), .5) : all;
+    const room = box.clientHeight - (parseFloat(getComputedStyle(box).paddingTop) || 0) - 8; /* de knoppenrij heeft eigen ruimte */
+    const all = Math.min((box.clientWidth - 16) / vw, room / vh);
+    const k = narrow && !whole ? Math.max(all, Math.min(room / vh, .8), .5) : all;
     const z = Math.max(.2, k) * Math.pow(1.3, zoom); svg.style.width = vw * z + "px"; svg.style.height = vh * z + "px"; if (!keep) focus();
   }
   /* knijpen: het punt tussen je vingers blijft op zijn plaats */
@@ -212,21 +312,25 @@ const BMUI = (function () {
     box.addEventListener("touchend", end); box.addEventListener("touchcancel", end);
   }
   /* als de kaart groter is dan het venster: schuif naar je eigen token */
-  function focus() {
-    const box = q("#bmscroll"), svg = q("#bmsvg"), t = ctx && (ctx.mine || ctx.m.tokens[0]); if (!t || !svg.style.width) return;
+  function focus(who) {
+    const box = q("#bmscroll"), svg = q("#bmsvg"), t = ctx && (who || ctx.mine || ctx.m.tokens[0]); if (!t || !box || !svg || !svg.style.width) return;
     const z = parseFloat(svg.style.width) / (ctx.m.W * BattleMap.S + 30), S = BattleMap.S;
     box.scrollLeft = (t.x * S + 22 + S / 2) * z - box.clientWidth / 2; box.scrollTop = (t.y * S + 22 + S / 2) * z - box.clientHeight / 2;
   }
   function setTab(t) {
     tab = t; const w = q("#gamewrap"); if (w) w.dataset.bt = t;
     document.querySelectorAll("#bmtabs button").forEach(b => b.classList.toggle("alt", b.dataset.bt !== t));
-    if (t === "map") fit(); else { const th = q("#thread"); if (th) { seenNarr = null; renderGame(); } }
+    if (t === "map") { fit(); schedule(); } else { if (big) setBig(false); const th = q("#thread"); if (th) { seenNarr = null; renderGame(); } }
   }
   function mount(col) {
-    col.innerHTML = '<div id="bmtitle"></div><div id="bmzoom"><button type="button" data-tool="measure" aria-pressed="false" title="Afstand meten" aria-label="Afstand meten">📏</button><button type="button" data-tool="pin" aria-pressed="false" title="Kijk hier: markeer een vakje" aria-label="Vakje markeren">📍</button><button type="button" data-tool="area" aria-pressed="false" title="Spreukgebied" aria-label="Spreukgebied">✨</button><button type="button" data-z="-1" aria-label="Uitzoomen">−</button><button type="button" data-z="0">Passend</button><button type="button" data-z="1" aria-label="Inzoomen">+</button></div><div id="bmscroll"><svg id="bmsvg" role="application" tabindex="0" aria-label="Gevechtskaart. Pijltjestoetsen kiezen waar je heen loopt, Enter loopt erheen, Escape annuleert."></svg></div><div id="bmbar" role="status" aria-live="polite"></div>';
+    col.innerHTML = '<div id="bmtitle"></div><div id="bmzoom"><button type="button" data-tool="measure" aria-pressed="false" title="Afstand meten" aria-label="Afstand meten">📏</button><button type="button" data-tool="pin" aria-pressed="false" title="Kijk hier: markeer een vakje" aria-label="Vakje markeren">📍</button><button type="button" data-tool="area" aria-pressed="false" title="Spreukgebied" aria-label="Spreukgebied">✨</button><button type="button" data-z="-1" aria-label="Uitzoomen">−</button><button type="button" data-z="0">Passend</button><button type="button" data-z="1" aria-label="Inzoomen">+</button><button type="button" data-big="1" aria-pressed="false" title="Grote kaart" aria-label="Grote kaart">⤢</button></div><div id="bmbanner" role="status" hidden></div><div id="bmcard" hidden></div><div id="bmscroll"><svg id="bmsvg" role="application" tabindex="0" aria-label="Gevechtskaart. Pijltjestoetsen kiezen waar je heen loopt, Enter loopt erheen, Escape annuleert."></svg></div><details id="bmlast" hidden></details><div id="bmbar" role="status" aria-live="polite"></div>';
     col.querySelectorAll("[data-z]").forEach(b => b.onclick = () => { const d = Number(b.dataset.z); if (d) zoom = Math.max(-3, Math.min(6, zoom + d)); else { zoom = 0; whole = innerWidth < 1000; } fit(); });
     col.querySelectorAll("[data-tool]").forEach(b => { b.onclick = () => setTool(b.dataset.tool); b.setAttribute("aria-pressed", b.dataset.tool === tool); });
     wirePinch(q("#bmscroll"));
+    q("[data-big]").onclick = () => setBig(!big);
+    q("#bmlast").addEventListener("toggle", e => { lastOpen = e.target.open; });
+    q("#bmlast").addEventListener("click", e => { if (e.target.closest("[data-replay]") && last && ctx) BattleMap.replay(q("#bmsvg"), ctx.m, last); });
+    q("#bmcard").addEventListener("click", e => { if (e.target.closest("[data-cardx]")) { card = ""; return draw(); } const a = e.target.closest("[data-aim]"); if (a) { setTarget(a.dataset.aim); card = ""; draw(); } });
     q("#bmsvg").addEventListener("keydown", key);
     const svg = q("#bmsvg"), own = c => ctx && !tool && ctx.canMove && c[0] === ctx.mine.x && c[1] === ctx.mine.y;
     svg.addEventListener("touchstart", e => { if (e.touches.length === 1 && own(BattleMap.cellAt(svg, e.touches[0]))) e.preventDefault(); }, { passive: false });
@@ -244,9 +348,11 @@ const BMUI = (function () {
     const wrap = q("#gamewrap"), col = q("#battlecol"), tabs = q("#bmtabs"); if (!wrap || !col) return;
     ctx = build();
     wrap.classList.toggle("battle", !!ctx);
-    if (!ctx) { col.innerHTML = ""; tabs.innerHTML = ""; lastGrid = ""; delete wrap.dataset.bt; return; }
+    if (!ctx) { col.innerHTML = ""; tabs.innerHTML = ""; lastGrid = ""; card = ""; big = false; wrap.classList.remove("bm-big", "compose-hoog"); const gr = q("#sheetgrip"); if (gr) { gr.textContent = "▴ Meer worpvelden"; gr.setAttribute("aria-expanded", false); } delete wrap.dataset.bt; return; }
+    wrap.classList.toggle("bm-big", big);
     const fresh = !q("#bmsvg"); if (fresh) mount(col);
     if (!tabs.innerHTML) { tabs.innerHTML = '<button type="button" class="b sm" data-bt="map">🗺 Kaart</button><button type="button" class="b sm" data-bt="story">📜 Verhaal</button>'; tabs.querySelectorAll("button").forEach(b => b.onclick = () => setTab(b.dataset.bt)); }
+    if (fresh) setTimeout(() => { const b = q("[data-big]"); if (b) b.setAttribute("aria-pressed", big); }, 0);
     wrap.dataset.bt = tab; tabs.querySelectorAll("button").forEach(b => b.classList.toggle("alt", b.dataset.bt !== tab));
     draw();
     const g = JSON.stringify(ctx.m.grid); if (fresh || g !== lastGrid) { lastGrid = g; fit(); }
@@ -265,5 +371,5 @@ const BMUI = (function () {
   /* "wijzig": de al verstuurde zetten weer bewerkbaar maken */
   function edit(text) { reset(); if (!window.BattleMap) return; moves = BattleMap.parseMoves(text); dash = moves.some(x => x.dash); diseng = moves.some(x => x.disengage); editing = true; areaSend = /\[gebied:/i.test(String(text)); }
   const strip = t => String(t || "").replace(/\s*\[(kaart|gebied):[^\]]*\]/gi, "");
-  return { render, draw, tags, sent, edit, strip, showStory, reset, setTab };
+  return { render, draw, tags, sent, edit, strip, showStory, reset, setTab, locate, pic };
 })();

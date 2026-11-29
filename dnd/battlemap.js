@@ -366,8 +366,34 @@
         el("text", { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 - 6, "text-anchor": "middle", "font-size": 17, fill: "#fff", stroke: "#000", "stroke-width": 4, "paint-order": "stroke" }, over).textContent = dist(view.aim, t) * 5 + " ft"; }
     }
   }
+  /* herhaling van wat er veranderde (events uit gevecht.js): na elkaar lopen en een tekst boven het token. De tokens staan al op hun nieuwe plek.
+     Geeft de totale duur in milliseconden. */
+  function replay(svg, m, events) {
+    if (!svg || !svg._tok) return 0;
+    if (!svg._fx || svg._fx.parentNode !== svg) svg._fx = el("g", { "pointer-events": "none" }, svg);
+    svg._fx.innerHTML = ""; clearTimeout(svg._fxT);
+    let at = .2; const moved = [];
+    events.forEach(ev => {
+      const t = m.tokens.find(x => x.name === ev.name), o = svg._tok[ev.name]; if (!t || !o) return;
+      if (ev.from) {
+        const end = "translate(" + t.x * S + "px," + t.y * S + "px)";
+        o.g.style.transition = "none"; o.g.style.transform = "translate(" + ev.from[0] * S + "px," + ev.from[1] * S + "px)";
+        o.g.getBoundingClientRect(); /* beginstand vastleggen voordat de overgang start */
+        o.g.style.transition = "transform .8s ease " + at + "s"; o.g.style.transform = end; moved.push(o.g); at += .8;
+      }
+      if (ev.text) {
+        const w = el("g", { class: "bmzweef" }, svg._fx); w.style.animationDelay = at + "s";
+        el("text", { x: (t.x + t.size / 2) * S, y: t.y * S + 6, "text-anchor": "middle", "font-size": ev.text.length > 6 ? 17 : 26, "font-weight": "bold",
+          fill: ev.kind === "schade" ? "#ff8a73" : ev.kind === "goed" ? "#9fe6a8" : "#fff4c4", stroke: "#000", "stroke-width": 5, "paint-order": "stroke" }, w).textContent = ev.text;
+        at += .5;
+      }
+    });
+    const ms = Math.round((at + 1.8) * 1000);
+    svg._fxT = setTimeout(() => { moved.forEach(g => { g.style.transition = ""; }); if (svg._fx) svg._fx.innerHTML = ""; }, ms);
+    return ms;
+  }
   /* vakje onder de muis of vinger */
   function cellAt(svg, ev) { const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); return [Math.floor(q.x / S), Math.floor(q.y / S)]; }
 
-  return { AREAS, feet, fromToken, areaCells, areaTokens, areaTag, BLOCK, HARD, OPEN, FLOORS, PROPS, S, prop, art, foeArt, ground, things, col, sq, parse, order, hasGrid, active, model, terrain, wall, cells, occ, foes, dist, routes, canStop, pathOf, opportunity, cover, moveTag, parseMoves, check, advance, ascii, render, cellAt };
+  return { AREAS, feet, fromToken, areaCells, areaTokens, areaTag, replay, BLOCK, HARD, OPEN, FLOORS, PROPS, S, prop, art, foeArt, ground, things, col, sq, parse, order, hasGrid, active, model, terrain, wall, cells, occ, foes, dist, routes, canStop, pathOf, opportunity, cover, moveTag, parseMoves, check, advance, ascii, render, cellAt };
 });
