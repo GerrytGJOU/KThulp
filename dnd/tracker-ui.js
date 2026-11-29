@@ -8,12 +8,14 @@ const TrackUI = (function () {
   const editable = () => !!(turn && turn.status === "waiting");
   /* concentratie, death saves, D&D-condities en rusten horen bij D&D en het verwante Wizarding World-systeem; andere spelsystemen houden alleen hulpbronnen over */
   const dnd = c => !isGen(c) || DNDGenSheet.kindOf(RSof(c)) === "d20";
-  const usable = o => dnd(o.c) || Object.keys(o.p.resources || {}).length > 0;
+  const twoD6 = c => isGen(c) && DNDGenSheet.kindOf(RSof(c)) === "2d6"; /* Avatar Legends: Fatigue en Conditions */
+  const AVATAR = ["Afraid", "Angry", "Guilty", "Insecure", "Troubled"];
+  const usable = o => dnd(o.c) || twoD6(o.c) || Object.keys(o.p.resources || {}).length > 0;
 
   /* regel onder de vraag van de DM: knop, plus wat nu aandacht vraagt */
   function line() {
     const o = window.Tracker && own(); if (!o || !usable(o)) return "";
-    if (!dnd(o.c)) return '<div class="trkline"><button type="button" class="b alt sm" data-track="1">🩹 Mijn status</button></div>';
+    if (!dnd(o.c)) return '<div class="trkline"><button type="button" class="b alt sm" data-track="1">🩹 Mijn status</button>' + (twoD6(o.c) ? Tracker.conditions(o.p).map(x => '<span class="chip bad">' + esc(x) + "</span>").join("") : "") + "</div>";
     const dying = Tracker.hpCur(o.p) === 0, d = o.p.deathSaves || {};
     return '<div class="trkline"><button type="button" class="b alt sm" data-track="1">🩹 Mijn status</button>' +
       (dying ? '<span class="chip bad">☠ 0 HP · death saves ' + (d.success || 0) + " ✔ " + (d.fail || 0) + " ✘</span>" : "") +
@@ -38,7 +40,7 @@ const TrackUI = (function () {
   function body(o) {
     const { c, p } = o, hp = p.hp && typeof p.hp === "object" ? p.hp : { current: p.hp }, cur = Tracker.hpCur(p), dis = editable() ? "" : " disabled";
     const btn = (attr, label, cls) => '<button type="button" class="b sm ' + (cls || "alt") + '" ' + attr + dis + ">" + label + "</button>";
-    let h = "<h3>" + esc(c.name) + ' <small>HP ' + esc(cur == null ? "?" : cur) + (hp.max ? " / " + esc(hp.max) : "") + (hp.temp ? " (+" + esc(hp.temp) + ")" : "") + "</small></h3>";
+    let h = "<h3>" + esc(c.name) + (twoD6(c) ? "" : ' <small>HP ' + esc(cur == null ? "?" : cur) + (hp.max ? " / " + esc(hp.max) : "") + (hp.temp ? " (+" + esc(hp.temp) + ")" : "") + "</small>") + "</h3>";
     if (!editable()) h += '<p class="trkwarn">De DM is bezig; je kunt nu alleen kijken.</p>';
     const full = dnd(c);
     if (full && cur === 0) {
@@ -46,6 +48,11 @@ const TrackUI = (function () {
       h += '<section class="trkdying"><b>☠ Death saves</b><div>Gelukt ' + dots(d.success, "●") + " · Mislukt " + dots(d.fail, "✘") + "</div>" +
         ((d.success || 0) >= 3 ? "<p>Je bent stabiel.</p>" : (d.fail || 0) >= 3 ? "<p>Drie keer mislukt: je personage sterft.</p>" :
           '<div class="trkrow">Aan het begin van je beurt: <input type="number" id="trknat" inputmode="numeric" min="1" max="20" placeholder="d20">' + btn('data-ds="1"', "Invoeren", "") + "</div><small>10 of hoger lukt; een 1 telt als twee mislukkingen; met een 20 sta je op met 1 HP.</small>") + "</section>";
+    }
+    if (twoD6(c)) {
+      const f = p.fatigue && typeof p.fatigue === "object" ? p.fatigue : { current: p.fatigue }, fc = Number(f.current != null ? f.current : f.cur) || 0, on = Tracker.conditions(p).map(x => x.toLowerCase());
+      h += '<section><b>Fatigue</b><div class="trkres"><span>Fatigue</span>' + btn('data-meter="fatigue" data-d="-1" aria-label="Fatigue wissen"', "−") + "<em>" + fc + " / " + esc(f.max || 5) + "</em>" + btn('data-meter="fatigue" data-d="1" aria-label="Fatigue markeren"', "+") + "</div></section>" +
+        '<section><b>Conditions</b><div class="trkrow trkconds">' + AVATAR.map(n => { const a = on.includes(n.toLowerCase()); return btn('data-cond="' + n + '" aria-pressed="' + a + '"', n, a ? "on" : "alt"); }).join("") + "</div></section>";
     }
     const spells = full ? Tracker.concentrationSpells(c) : [];
     if (full) { h += "<section><b>◎ Concentratie</b>";
@@ -89,6 +96,7 @@ const TrackUI = (function () {
     let op = null;
     if (d.res !== undefined) op = { op: "res", name: d.res, delta: Number(d.d) };
     else if (d.cond) op = { op: "condition", name: d.cond };
+    else if (d.meter) op = { op: "meter", name: d.meter, delta: Number(d.d), max: 5 };
     else if (d.conc !== undefined) op = { op: "concentrate", spell: d.conc };
     else if (d.concfree) { const s = val("#trkspell"); if (!s) return; op = { op: "concentrate", spell: s }; }
     else if (d.ds) { const n = Number(val("#trknat")); if (!(n >= 1 && n <= 20)) { note = "Vul je d20 in (1 t/m 20)."; el.blur(); return draw(); } op = { op: "deathSave", nat: n }; }

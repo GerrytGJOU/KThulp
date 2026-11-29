@@ -31,7 +31,7 @@ if (process.env.DND_FAKEDB && require.main !== module) {
 
 const assert = require("assert"), os = require("os"), vm = require("vm"), { spawnSync } = require("child_process");
 const DND = path.join(__dirname, "..");
-const World = require("../world.js"), BattleMap = require("../battlemap.js"), Tracker = require("../tracker.js"), Archive = require("../archive.js"), Undo = require("../undo.js"), DNDSturing = require("../sturing.js"), MapData = require("../map-data.js"), MapLib = require("../map-lib.js");
+const World = require("../world.js"), DNDPromptAdapt = require("../prompt-adapt.js"), BattleMap = require("../battlemap.js"), Tracker = require("../tracker.js"), Archive = require("../archive.js"), Undo = require("../undo.js"), DNDSturing = require("../sturing.js"), MapData = require("../map-data.js"), MapLib = require("../map-lib.js");
 const mapLib = MapLib.make(MapLib.fromLegacy(MapData)), PLACE = mapLib.ids[0];
 let pushed = 0;
 
@@ -91,7 +91,7 @@ function device(data, llm) {
     transaction: async fn => { const nx = fn(copy(getP(data, p))); if (nx === undefined) return { committed: false }; setP(data, p, nx); return { committed: true }; },
     push: () => ({ key: "-k" + String(++pushed).padStart(4, "0") }) });
   const chars = data.dnd.characters;
-  const ctx = { console: { log: () => {}, warn: (...a) => warnings.push(a.join(" ")), error: (...a) => warnings.push(a.join(" ")) }, window: { DNDWorld: World }, DNDWorld: World, BattleMap, Tracker, Archive, DNDSturing,
+  const ctx = { console: { log: () => {}, warn: (...a) => warnings.push(a.join(" ")), error: (...a) => warnings.push(a.join(" ")) }, window: { DNDWorld: World }, DNDWorld: World, DNDPromptAdapt, BattleMap, Tracker, Archive, DNDSturing,
     db: { ref: p => ref(p || "") }, cid: "T1", me: { uid: "u1", name: "Anna" }, cfg: data.dnd.config, npcs: {}, locs: {}, chars, sceneKey: "", bigNext: false, curDM: null, LEASE_MS: 3 * 60 * 1000,
     cp: (p, C) => "dnd/campaigns/" + (C || "T1") + "/" + p, tblPath: k => "dnd/" + k, keyOk: () => true, provider: () => "gemini", partyOf: () => data.dnd.campaignIndex.T1.party,
     campChars: () => Object.values(chars), pcMap: () => ({ Aria: "Anna" }), isGen: () => false, sheetText: c => c.name, listOf: x => x || [], mapOn: () => true, MapL: () => mapLib,

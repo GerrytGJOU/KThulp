@@ -309,7 +309,7 @@ input[type=file]{max-width:220px;color:var(--mute);font-size:13px}
 #trkpanel section{border-top:1px solid #4a3d30;padding:8px 0}#trkpanel section>b{color:var(--gold)}#trkpanel small{display:block;color:var(--mute);font-size:13px;margin-top:3px}
 .trkrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}.trkrow:empty{display:none}.trkrow input[type=number]{width:80px}.trkrow input[type=text]{flex:1;min-width:150px}
 .trkres{display:flex;align-items:center;gap:8px;margin-top:6px}.trkres span{flex:1;min-width:0}.trkres em{font-style:normal;min-width:64px;text-align:center;color:var(--gold)}.trkres .b{min-width:38px}
-.trkconds .b{font-size:13px;padding:4px 8px}.trkdying{background:rgba(120,30,20,.3);border-radius:8px;padding:8px 10px!important;border:1px solid #a8432f!important}
+.trkconds .b{font-size:13px;padding:4px 8px}.trkconds .b[aria-pressed="true"]{background:var(--gold);color:#1b1408}.trkdying{background:rgba(120,30,20,.3);border-radius:8px;padding:8px 10px!important;border:1px solid #a8432f!important}
 .trkwarn{color:#f0b24a;margin:4px 0}.trknote{color:#8fd49a;margin:6px 0 0}#trkpanel .b:disabled{opacity:.45}
 /* stukken en zoeken */
 .doc{background:radial-gradient(ellipse at 30% 20%,#efd9a4,#d9b878 75%,#c79f5c);color:#2b2012;border:2px solid #7a5a2a;border-radius:8px;padding:8px 14px;margin-bottom:8px}
@@ -466,7 +466,7 @@ header>span{display:flex;align-items:center}
 <script src="world.js?v=19"></script>
 <script src="items.js?v=6"></script>
 <script src="map-data.js?v=1"></script>
-<script src="settings-canon.js?v=1"></script>
+<script src="settings-canon.js?v=2"></script>
 <script src="settings-factory.js?v=1"></script>
 <script src="settings-spec.js?v=1"></script>
 <script src="dobbel.js?v=2"></script>
@@ -495,14 +495,15 @@ header>span{display:flex;align-items:center}
 <script src="settings-editor.js?v=2"></script>
 <script src="settings-icons.js?v=1"></script>
 <script src="aiperso.js?v=1"></script>
+<script src="prompt-adapt.js?v=1"></script>
 <script src="partytable.js?v=2"></script>
 <script src="levelup.js?v=3"></script>
 <script src="battlemap.js?v=8"></script>
 <script src="gevecht.js?v=1"></script>
 <script src="battle-ui.js?v=8"></script>
 <script src="archive.js?v=3"></script>
-<script src="tracker.js?v=4"></script>
-<script src="tracker-ui.js?v=2"></script>
+<script src="tracker.js?v=5"></script>
+<script src="tracker-ui.js?v=3"></script>
 <script src="undo.js?v=1"></script>
 <script src="hulp-regels.js?v=1"></script>
 <script src="hulp.js?v=9"></script>
@@ -1595,7 +1596,7 @@ ${compTxt?'# COMPANION-LEVEL (actieve companions zijn altijd van het level van d
     let out,usage,usedModel,note=null;
     let worldRejected=null;
     for(let i=0;i<2;i++){
-      const r=await callLLM(systemPrompt(curSetting().prompt,DNDRulesets.get(curSetting().ruleset)),user,note,true,{big});usage=r.usage;usedModel=r.model;
+      const r=await callLLM(DNDPromptAdapt.adapt(systemPrompt(curSetting().prompt,DNDRulesets.get(curSetting().ruleset)),DNDRulesets.get(curSetting().ruleset)),user,note,true,{big});usage=r.usage;usedModel=r.model;
       let parsed;
       try{parsed=parseDM(r.txt,allNames)}catch(e){note=e.message;if(i===1)throw new Error('Ongeldige DM-uitvoer: '+note);continue}
       if(world&&window.DNDWorld){

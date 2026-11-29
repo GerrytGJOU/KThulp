@@ -87,8 +87,8 @@
       "- Gewenst is een groep van 2 tot 6 spelers; bijfiguren (companions) zijn zeldzaam en hebben grenzen. Rekrutering en loyaliteit zijn nooit gegarandeerd.",
       "- Backstory-NPC's van de spelers krijgen eigen kennis, doelen, handelingen en gevolgen; de spelleider bewaakt canon en plausibiliteit.",
       "## Besturing en dobbelstenen",
-      "- De spelleider speelt alle NPC's (persoonlijkheid, motieven, kennis, loyaliteit, autonomie). Spelers rollen zelf (fysiek of met de dobbelknop in de app) voor hun eigen personage en geven de worp door in hun actie; de spelleider rolt voor alle NPC's en vijanden, transparant tenzij dat verborgen informatie onthult.",
-      "- " + R.label + ": zie R1 voor de kernmechaniek, kritieke uitkomsten, gevecht en bijzondere subsystemen. De app houdt de Stand bij (HP en andere meters).",
+      "- De spelleider speelt alle NPC's (persoonlijkheid, motieven, kennis, loyaliteit, autonomie). Spelers rollen zelf (fysiek of met de dobbelknop in de app) voor hun eigen personage en geven de worp door in hun actie; " + (R.family === "2d6" ? "de spelleider rolt normaal niet: NPC's en vijanden handelen door GM-moves en de gevolgen van de worpen van de spelers." : "de spelleider rolt voor alle NPC's en vijanden, transparant tenzij dat verborgen informatie onthult."),
+      "- " + R.label + ": zie R1 voor de kernmechaniek, kritieke uitkomsten, gevecht en bijzondere subsystemen. De app houdt de Stand bij (" + (R.family === "2d6" ? "Fatigue, Balance, Conditions en Growth" : "HP en andere meters") + ").",
       "",
       "## Canon en NPC's",
       p.canonNpcs,
@@ -104,7 +104,7 @@
       "- De spelleider bestuurt een afwezig personage nooit en maakt geen onomkeerbare keuzes namens die speler.",
       "",
       "## Checks en gevolgen",
-      "- Vraag alleen een worp als de uitkomst onzeker en betekenisvol is; benoem vooraf de skill of het kenmerk. Mislukking blokkeert het verhaal niet: geef gevolgen of een alternatieve weg. Sociale checks zijn geen mind control. Een check neemt nooit de handelingsautonomie van een ander personage over.",
+      "- Vraag alleen een worp als de uitkomst onzeker en betekenisvol is; benoem vooraf " + (R.family === "2d6" ? "de Move" : "de skill of het kenmerk") + ". Mislukking blokkeert het verhaal niet: geef gevolgen of een alternatieve weg. Sociale checks zijn geen mind control. Een check neemt nooit de handelingsautonomie van een ander personage over.",
       "- Kritieke uitkomsten en gevolgen volgen R1. Geen retcons om personages te redden; gevolgen worden gelogd.",
       "- Verwerk mechanics compact tussen haakjes, direct gevolgd door een levendig gevolg; de app toont worpen als chips."
     ].join("\n");

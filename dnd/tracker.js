@@ -59,10 +59,23 @@
       return k + ": " + r.cur + " → " + nv;
     },
     condition(p, c, o) {
+      /* sommige systemen (Avatar Legends) bewaren condities als aan/uit-vakjes: die vorm blijft behouden */
+      if (p.conditions && typeof p.conditions === "object" && !Array.isArray(p.conditions)) {
+        const k = Object.keys(p.conditions).find(x => lower(x) === lower(o.name)) || o.name, on = !p.conditions[k];
+        p.conditions = Object.assign({}, p.conditions, { [k]: on });
+        return "conditie " + k + (on ? " erbij" : " weg");
+      }
       const l = conditions(p), has = l.find(x => lower(x).split(/[ (]/)[0] === lower(o.name));
       p.conditions = has ? l.filter(x => x !== has) : l.concat(o.name);
       if (!has && /^(incapacitated|paralyzed|petrified|stunned|unconscious)$/i.test(o.name) && p.concentration) { const s = p.concentration; delete p.concentration; return "conditie " + o.name + " erbij; concentratie op " + s + " verbroken"; }
       return "conditie " + o.name + (has ? " weg" : " erbij");
+    },
+    /* een teller rechtstreeks op de PC, bv. fatigue {current,max} */
+    meter(p, c, o) {
+      const v = p[o.name], cur = v && typeof v === "object" ? num(v.current != null ? v.current : v.cur) : num(v), max = (v && typeof v === "object" ? num(v.max) : null) || o.max || null;
+      const old = cur === null ? 0 : cur, nv = Math.max(0, max === null ? old + o.delta : Math.min(max, old + o.delta)); if (nv === old) return null;
+      p[o.name] = v && typeof v === "object" ? Object.assign({}, v, v.cur != null ? { cur: nv } : { current: nv }) : { current: nv, max: max };
+      return o.name + ": " + old + " → " + nv;
     },
     concentrate(p, c, o) {
       const nw = String(o.spell || "").trim().slice(0, 60), old = p.concentration || "";
@@ -187,6 +200,7 @@
       const o = (old.pcs || {})[n] || {}, c = sheet(n);
       checkHp(n, p, o, c.hpMax);
       Object.entries(p.resources || {}).forEach(([k, v]) => { if (v != null && changed(v, (o.resources || {})[k])) p.resources[k] = checkRes(n, k, v, c); });
+      if (p.fatigue != null && changed(p.fatigue, o.fatigue)) p.fatigue = checkRes(n, "fatigue", p.fatigue, c);
       if (Array.isArray(o.inventory) && changed(p.inventory, o.inventory)) {
         if (!Array.isArray(p.inventory)) { err(n, "inventaris is geen lijst meer", "teruggezet"); p.inventory = o.inventory; return; }
         const now = p.inventory.map(x => lower(itemName(x))), gone = o.inventory.map(itemName).filter(x => x && now.indexOf(lower(x)) < 0);
