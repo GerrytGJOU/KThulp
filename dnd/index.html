@@ -32,7 +32,7 @@ body>*{position:relative;z-index:1}
 header{padding:10px 12px 8px 52px;border-bottom:1px solid rgba(200,162,74,.45);background:linear-gradient(180deg,rgba(11,18,32,.85),rgba(11,18,32,.4));display:flex;justify-content:space-between;align-items:center;gap:8px}
 header h1{font-size:20px;margin:0;letter-spacing:.14em;text-transform:uppercase;font-weight:normal;background:linear-gradient(180deg,#f3df9c,#b8892f);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 1px 2px #000)}
 header h1 small{font-size:.6em;letter-spacing:.1em}
-@media (max-width:430px){header h1{font-size:17px;letter-spacing:.08em}}
+@media (max-width:430px){header h1{font-size:17px;letter-spacing:.08em}header h1 small{display:none}}
 header small{color:var(--mute);white-space:nowrap}
 #menubtn{background:none;border:1px solid var(--gold);color:var(--gold);border-radius:6px;padding:4px 10px;font:inherit;font-size:14px;cursor:pointer;display:none}
 main{flex:1;min-height:0;display:flex;flex-direction:column}
@@ -332,11 +332,27 @@ body.lees-donker .chg{border-top-color:rgba(200,162,74,.45)}
 #nk h3{margin:0 0 6px;color:var(--gold)}
 #nk img.nkpers{width:110px;height:110px;object-fit:cover;object-position:top;border-radius:50%;border:2px solid var(--gold);display:block;margin:0 auto 8px;cursor:zoom-in}
 #nk img.nkplek{width:100%;border-radius:8px;margin:0 0 8px;cursor:zoom-in}
+/* hulp.js: regeluitleg, Wat kan ik doen en uitleg */
+#helpbtn{background:none;border:1px solid var(--gold);color:var(--gold);border-radius:50%;width:30px;height:30px;font:inherit;font-weight:bold;cursor:pointer;margin-left:8px;flex:none}
+header>span{display:flex;align-items:center}
+#hk{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px}
+#hk .hkbox{background:var(--panel);border:1px solid var(--gold);border-radius:10px;padding:14px 16px;width:100%;max-width:480px;max-height:88vh;overflow-y:auto;line-height:1.45}
+#hk h3{margin:4px 0 6px;color:var(--gold)}
+.hknote{display:block;color:var(--mute);margin:8px 0 0}
+.hkfacts{display:flex;flex-wrap:wrap;gap:4px 16px;margin:8px 0}.hkfacts small{color:var(--mute)}
+.hkstep{margin:0 0 10px}.hkstep>b{color:var(--gold)}
+#hk input[type=search]{width:100%;background:#0f0d0b;color:var(--text);border:1px solid #4a3d30;border-radius:6px;padding:9px;font:inherit;font-size:16px}
+.hkhit{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;background:rgba(0,0,0,.25);border:0;border-bottom:1px solid #4a3d30;color:var(--text);padding:9px 8px;font:inherit;cursor:pointer}.hkhit small{color:var(--mute);flex:none}
+.hkact{display:flex;gap:8px;align-items:center;border-bottom:1px solid #4a3d30;padding:5px 0}
+.hkname{flex:1;min-width:0;text-align:left;background:none;border:0;color:var(--text);font:inherit;cursor:pointer;padding:3px 0}.hkname small{display:block;color:var(--mute)}
+.hkres{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.inv.feat .nm{text-decoration-color:rgba(90,60,20,.9)}
+.spelltext{white-space:pre-wrap;font-size:14px;line-height:1.6}
 </style>
 </head>
 <body>
 <button class="portal-back" id="topback" aria-label="Terug" style="display:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
-<header><h1>⚔ Verhalenvuur <small>TTRPG</small></h1><span><small id="who"></small></span></header>
+<header><h1>⚔ Verhalenvuur <small>TTRPG</small></h1><span><small id="who"></small><button type="button" id="helpbtn" aria-label="Uitleg en regels opzoeken" title="Uitleg en regels opzoeken">?</button></span></header>
 <div id="netbar" role="status" aria-live="polite"></div>
 <div id="sr" class="vh" role="status" aria-live="polite"></div>
 <main id="main"><div class="center" id="boot">Laden…</div></main>
@@ -384,6 +400,8 @@ body.lees-donker .chg{border-top-color:rgba(200,162,74,.45)}
 <script src="tracker.js?v=4"></script>
 <script src="tracker-ui.js?v=1"></script>
 <script src="undo.js?v=1"></script>
+<script src="hulp-regels.js?v=1"></script>
+<script src="hulp.js?v=1"></script>
 <script>
 "use strict";
 firebase.initializeApp({
@@ -560,7 +578,7 @@ function latestId(){
   const ids=Object.keys(index); if(!ids.length) return null;
   return ids.sort((a,b)=>(index[b].lastPlayed||0)-(index[a].lastPlayed||0))[0];
 }
-function leaveCampaign(){DNDGemak.stop(); closeNameCard(); campSet=null; libCid=null; composeRound=null; standShown=''; undoRound=null; retold=''; setTimeout(ctxChanged,0); /* na de wissel van cid: titel, kop en footer volgen de setting van de campagne */
+function leaveCampaign(){DNDGemak.stop(); closeNameCard(); DNDHulp.close(); campSet=null; libCid=null; composeRound=null; standShown=''; undoRound=null; retold=''; setTimeout(ctxChanged,0); /* na de wissel van cid: titel, kop en footer volgen de setting van de campagne */
   listeners.forEach(([r,e,f])=>r.off(e,f));listeners=[];
   cid=null;turn=null;canon={};mapData=null;mapSel=null;mapView={s:1,x:0,y:0,init:false,map:null};sceneKey='';editKey=null;threadShow=10;seenNarr=null;msgs=[];oocs=[];pending={};stateStr="{}";draft="";rollDraft="";
 }
@@ -900,6 +918,7 @@ function enterCampaign(id){
   const oq=db.ref(cp('ooc')).limitToLast(200);
   on(oq,'value',s=>{oocs=[];s.forEach(c=>{oocs.push(c.val())});renderOoc()});
   setTab('game');
+  if(!DNDHulp.seen()) DNDHulp.showHelp(true);
 }
 function setTab(t){
   tab=t;
@@ -1052,7 +1071,8 @@ function renderGame(){
   } else if(Object.values(pending).some(p=>p.round===turn.round&&p.name!==me.name)){
     st+='<br><small>(blind) Een andere speler heeft ingediend.</small>';
   }
-  sb.innerHTML=st+TrackUI.line();
+  const mc0=myChar();
+  sb.innerHTML=st+TrackUI.line()+(mc0&&!isGen(mc0)?'<div><button type="button" class="b alt sm" data-doen="1">❔ Wat kan ik doen?</button></div>':'');
   if(!myTurn&&!mine){
     const mc=myChar(), esc2=s=>String(s).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
     const addr=[me.name].concat(mc&&mc.name?[mc.name]:[]).some(n=>new RegExp('(^|[^\\p{L}])'+esc2(n)+'($|[^\\p{L}])','iu').test(turn.prompt||''));
@@ -2308,6 +2328,26 @@ function wireRoll(){
   updateRoll();
 }
 
+/* ---------- Wat kan ik doen? (venster in hulp.js) ---------- */
+function openActions(){
+  const c=myChar(); if(!c||isGen(c)) return;
+  const list=rollList(c,rollRage), atks=attacksOf(c).map((a,i)=>{const r=list.find(x=>x.key==='atk:'+i); return {label:a.name||'Aanval',bonus:r?sgn(r.bonus):'',damage:a.damage||'',key:'atk:'+i}});
+  const cls=CC_CLASSES[c.class], lv=Number(c.level)||1, classFeats=cls?Object.keys(cls.feats||{}).filter(l=>Number(l)<=lv).flatMap(l=>cls.feats[l]):[];
+  const pc=(getState().pcs||{})[c.name]||{};
+  DNDHulp.showActions(DNDHulp.actionPlan({char:c,attacks:atks,classFeats,resources:listOf(pc.resources),speed:c.speed}),$('#act')?useAction:null);
+}
+/* gekozen mogelijkheid achter de actie zetten; een al ingevulde worp blijft staan */
+function useAction(it){
+  if(!$('#act')) return;
+  draft=(draft.trim()?draft.trim()+' ':'')+it.say;
+  if(it.key&&!rollNat){ rollKey=it.key; rollDmg=''; rollDmgX=''; rollCleave=false; rollHew=false; rollOpen=true; }
+  if(document.activeElement) document.activeElement.blur();
+  renderGame(); const a=$('#act'); if(!a) return; a.value=draft; saveDraft(); a.focus(); a.setSelectionRange(draft.length,draft.length);
+}
+document.addEventListener('click',e=>{ if(e.target.closest('[data-doen]')) openActions(); });
+DNDHulp.setConditions(Tracker.CONDITIONS);
+document.getElementById('helpbtn').onclick=()=>DNDHulp.showHelp(false);
+
 /* --- het blad zelf --- */
 function liveHp(c){
   if(screen!=='camp') return null;
@@ -2441,8 +2481,13 @@ function featHtml(c){
     else if(rows.length&&rows[rows.length-1].d!==undefined&&!rows[rows.length-1].h) rows[rows.length-1].d+=(rows[rows.length-1].d?' ':'')+line;
     else rows.push({n:'',d:line});
   });
-  const body=rows.map(r=>r.h?'<div class="fh">'+esc(r.h)+'</div>':'<div class="frow"><div class="fn">'+esc(r.n)+'</div><div class="fd">'+esc(r.d)+'</div></div>').join('');
+  const body=rows.map(r=>r.h?'<div class="fh">'+esc(r.h)+'</div>':'<div class="frow"><div class="fn">'+DNDHulp.linkTerms(r.n)+'</div><div class="fd">'+DNDHulp.linkTerms(r.d)+'</div></div>').join('');
   return '<details class="card inv feat" data-sec="Features"'+(sheetOpen.Features?' open':'')+'><summary>Features &amp; Traits</summary><div class="fbody">'+body+'</div></details>';
+}
+/* spreuken en regeltermen zijn aantikbaar (uitleg in hulp.js) */
+function spellHtml(c){
+  const t=[c.spellInfo,c.spells].filter(Boolean).join('\n\n'); if(!t) return '';
+  return '<details class="card" data-sec="Spellcasting"'+(sheetOpen.Spellcasting?' open':'')+'><summary>Spellcasting</summary><small style="color:var(--mute)">Tik op een onderstreept woord voor uitleg.</small><div class="spelltext">'+DNDHulp.linkSpells(t)+'</div></details>';
 }
 function sheetHtml(c){
   const pb=pbOf(c), rage=sheetRage, list=rollList(c,rage), by=k=>list.find(r=>r.key===k);
@@ -2467,7 +2512,7 @@ function sheetHtml(c){
   if((c.attacks||[]).length) h+='<div class="card"><h3>Attacks</h3>'+attacksOf(c).map((a,i)=>rlRow(by('atk:'+i),'<b>'+esc(a.name)+'</b> <small>'+esc([a.damage,a.notes,featNote(c,a)].filter(Boolean).join(' · '))+'</small>')).join('')+'</div>';
   const txt=(t,v)=>v?'<details class="card" data-sec="'+t+'"'+(sheetOpen[t]?' open':'')+'><summary>'+t+'</summary><div style="white-space:pre-wrap;font-size:14px">'+esc(v)+'</div></details>':'';
   const cur=c.currency||{};
-  h+=txt('Spellcasting',[c.spellInfo,c.spells].filter(Boolean).join('\n\n'))+invHtml(c)+featHtml(c)+txt('Languages &amp; Proficiencies',[c.languages,c.proficiencies].filter(Boolean).join('\n\n'))+txt('Uiterlijk',c.appearance)+txt('Persoonlijkheid',c.personality)+txt('Backstory',c.backstory)+((me&&c.player===me.name)?txt('Geheimen &amp; DM-haken (alleen jij ziet dit)',[c.secrets&&'Geheimen:\n'+c.secrets,c.dmHooks].filter(Boolean).join('\n\n')):'');
+  h+=spellHtml(c)+invHtml(c)+featHtml(c)+txt('Languages &amp; Proficiencies',[c.languages,c.proficiencies].filter(Boolean).join('\n\n'))+txt('Uiterlijk',c.appearance)+txt('Persoonlijkheid',c.personality)+txt('Backstory',c.backstory)+((me&&c.player===me.name)?txt('Geheimen &amp; DM-haken (alleen jij ziet dit)',[c.secrets&&'Geheimen:\n'+c.secrets,c.dmHooks].filter(Boolean).join('\n\n')):'');
   h+='<div class="row" style="margin-bottom:8px"><button class="b alt sm" data-edit="1">✎ Bewerk blad</button>'+(c.k&&c.k!=='_preview'?'<button class="b alt sm" data-dead="1">'+(c.dead?'↩ Weer actief maken':'☠ Gesneuveld / gepensioneerd')+'</button>':'')+'</div>';
   h+='<div id="rollpanel" class="card rollpanel"></div>';
   return '<div class="psh">'+h+'</div>';
