@@ -405,17 +405,6 @@ header>span{display:flex;align-items:center}
 @media(max-width:600px){.status .doenrow{margin-top:3px}.status .doenrow button.b.sm{font-size:12px;padding:3px 9px}}
 /* knoppen "Mijn status" en "Wat kan ik doen?" naast elkaar */
 .doenrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:5px}.doenrow:empty{display:none}.doenrow .trkline{margin-top:0}
-/* scènekop: het beeld van de huidige plek boven het verhaal */
-#scenebar.scene{position:relative;flex:none;height:150px;padding:0;overflow:hidden;transition:height .15s ease .25s}
-#scenebar.scene img{display:block;width:100%;height:100%;object-fit:cover;cursor:zoom-in}
-.scenetext{position:absolute;left:0;right:0;bottom:0;padding:22px 12px 5px;background:linear-gradient(transparent,rgba(8,6,4,.92));pointer-events:none;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-shadow:0 1px 3px #000}
-.scenetext b{font-size:16px;font-weight:normal;letter-spacing:.04em;margin-right:10px}.scenetext span{color:var(--text);font-size:12px}
-@media(max-width:600px){#scenebar.scene{height:90px}.scenetext b{font-size:14px}}
-/* tijdens typen, bij een open worp, in een gevecht en op een laag scherm blijft alleen de regel tekst over */
-#gamemain:has(#act:focus) #scenebar.scene,#gamemain:has(.rollbar.open) #scenebar.scene,.battle #scenebar.scene{height:24px;transition-delay:0s}
-#gamemain:has(#act:focus) #scenebar.scene img,#gamemain:has(.rollbar.open) #scenebar.scene img,.battle #scenebar.scene img{visibility:hidden}
-@media(max-height:700px){#scenebar.scene{height:24px}#scenebar.scene img{visibility:hidden}}
-@media(min-width:1000px){#gamemain:has(.rollbar.open) #scenebar.scene{height:150px}#gamemain:has(.rollbar.open) #scenebar.scene img,#gamemain:has(#act:focus) #scenebar.scene img{visibility:visible}#gamemain:has(#act:focus) #scenebar.scene{height:150px}}
 /* karakterblad in tabbladen; de balk blijft bovenaan staan bij het scrollen */
 .shtabs{display:flex;gap:4px;position:sticky;top:-10px;z-index:3;padding:6px 0;margin-bottom:4px;background:linear-gradient(180deg,rgba(15,13,11,.97) 75%,transparent)}
 .shtabs button{flex:1;min-width:0;min-height:36px;padding:6px 2px;font:inherit;font-size:14px;cursor:pointer;border-radius:6px;border:2px solid #7a5a2a;background:rgba(32,27,23,.9);color:#d9c690}
@@ -428,19 +417,29 @@ header>span{display:flex;align-items:center}
 .tile:hover,.tile:focus-visible{border-color:var(--gold)}
 .tile .ti{font-size:26px;line-height:1.1;color:var(--gold)}.tile .ti .vicon{width:30px;height:30px;color:var(--gold)}
 .tile b{font-size:15px}.tile small{color:var(--mute);font-size:12px;line-height:1.3}
-/* scènekop klein (instelling "Lezen en voorlezen" of de knop op de kop) */
-.scenesize{position:absolute;top:4px;right:6px;width:32px;height:28px;padding:0;font:inherit;font-size:15px;line-height:1;cursor:pointer;color:var(--gold);background:rgba(14,10,8,.75);border:1px solid rgba(200,162,74,.6);border-radius:6px}
-body.scene-klein #scenebar.scene{height:46px}
-body.scene-klein .scenetext{padding-top:10px;padding-right:48px}
-body.scene-klein .scenesize{top:9px}
-body.scene-klein .battle #scenebar.scene{height:24px}
-#gamemain:has(#act:focus) .scenesize,#gamemain:has(.rollbar.open) .scenesize,.battle .scenesize{display:none}
-@media(max-height:700px){body.scene-klein #scenebar.scene{height:24px}.scenesize{display:none}}
-@media(min-width:1000px){body.scene-klein #scenebar.scene,body.scene-klein #gamemain:has(.rollbar.open) #scenebar.scene,body.scene-klein #gamemain:has(#act:focus) #scenebar.scene{height:64px}#gamemain:has(.rollbar.open) .scenesize,#gamemain:has(#act:focus) .scenesize{display:block}}
+/* invoerscherm compact: één regel met gegevens en knoppen, een tekstvak van één regel dat groeit, "Ingediend" naast de knoppen */
+.status{padding-top:5px;padding-bottom:5px}.status>b{display:block;line-height:1.35}
+.stmeta{display:flex;flex-wrap:wrap;align-items:center;gap:3px 12px;margin-top:2px}.stmeta .doenrow{margin:0 0 0 auto}.stmeta .trkline{margin-top:0}
+.status .doenrow button.b.sm{font-size:12px;padding:2px 9px;min-height:28px}
+.compose{padding-top:5px;padding-bottom:5px;gap:5px}
+.compose textarea{min-height:40px;height:40px;transition:height .12s ease .25s,min-height .12s ease .25s}
+.compose textarea:placeholder-shown:not(:focus){overflow:hidden;resize:none;white-space:nowrap}
+.compose textarea:focus,.compose textarea:not(:placeholder-shown){height:84px;min-height:84px;transition-delay:0s}
+.compose .b{padding:6px 12px;font-size:14px}.rollbar input[hidden]{display:none}
+.compose .mineline{display:flex;flex:1 1 180px;min-width:0;align-items:baseline;gap:8px}.mineline .otheract{margin:0;min-width:0;flex:0 1 auto;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.mineline .otheract[open]{white-space:normal}.mineline:has([open]){flex-basis:100%}
+.mineline a{color:var(--gold)}
+@media(min-width:1000px){.rollbar #rsel{flex:0 1 180px;width:180px}}
+@media(max-width:600px){.rxadds .lang{display:none}.rollbar .rxadds .b{min-width:40px}.status{max-height:21vh}
+#gamemain:has(.rollbar.open) .status{max-height:19vh}
+#gamemain:has(.rollbar.open) .stq:not(.heel){display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#gamemain:has(.rollbar.open) .stq.heel+.stmeta{margin-bottom:2px}#gamemain:has(.rollbar.open) .status:has(.stq.heel){max-height:34vh}
+#gamemain:has(.rollbar.open) .stmeta>small{display:none}}
 .tiles.menutiles{margin-top:14px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}@media(max-width:600px){.menutiles .tile:last-child:nth-child(odd){grid-column:1/-1;min-height:0}}
 /* omslagkaarten op het hoofdmenu */
 .cover{position:relative;display:block;width:100%;height:118px;padding:0;border:1px solid #5a4a36;border-radius:8px;overflow:hidden;background:radial-gradient(ellipse at 50% 20%,#34291f,#16110d);color:var(--text);font:inherit;text-align:left;cursor:pointer}
 .cover.hero{height:170px;margin-bottom:8px}
+@media(min-width:700px){.cover.hero{max-width:360px;height:150px;margin-left:auto;margin-right:auto}}
 .cover img{display:block;width:100%;height:100%;object-fit:cover}
 .cover .emblem{display:flex;align-items:center;justify-content:center;height:100%;padding-bottom:26px;box-sizing:border-box;opacity:.85}.cover .emblem svg{width:62px;height:62px}.cover.hero .emblem svg{width:84px;height:84px}
 .cover .ct{position:absolute;left:0;right:0;bottom:0;padding:26px 10px 7px;background:linear-gradient(transparent,rgba(8,6,4,.92));text-shadow:0 1px 3px #000}
@@ -471,7 +470,7 @@ body.scene-klein .battle #scenebar.scene{height:24px}
 <script src="settings-factory.js?v=1"></script>
 <script src="settings-spec.js?v=1"></script>
 <script src="dobbel.js?v=2"></script>
-<script src="gemak.js?v=3"></script>
+<script src="gemak.js?v=4"></script>
 <script src="settings-rulesets.js?v=1"></script>
 <script src="settings-rulesets-d100.js?v=1"></script>
 <script src="settings-rulesets-other.js?v=4"></script>
@@ -505,9 +504,9 @@ body.scene-klein .battle #scenebar.scene{height:24px}
 <script src="tracker-ui.js?v=2"></script>
 <script src="undo.js?v=1"></script>
 <script src="hulp-regels.js?v=1"></script>
-<script src="hulp.js?v=8"></script>
+<script src="hulp.js?v=9"></script>
 <script src="sturing.js?v=1"></script>
-<script src="icons.js?v=2"></script>
+<script src="icons.js?v=3"></script>
 <script>
 "use strict";
 firebase.initializeApp({
@@ -1082,7 +1081,6 @@ function renderMore(){
   $('#tolib').onclick=()=>{ libWant=cid; showMenu('npcs'); };
 }
 
-document.addEventListener('click',e=>{ const b=e.target.closest('[data-scenesize]'); if(b){ DNDGemak.setPref('scene',b.dataset.scenesize); renderGame(); const n=$('#scenebar .scenesize'); if(n) n.focus(); } });
 document.addEventListener('click',e=>{ const p=e.target.closest('#partybar .pc'); if(p&&!e.target.closest('[data-zoom]')) p.parentNode.classList.toggle('open'); });
 
 /* ---------- samen sturen: grenzen en feedback (logica in sturing.js) ---------- */
@@ -1192,7 +1190,7 @@ function renderGame(){
     } else if(m.type==='narration') inner=story(txt)+(chips?'<div class="rolls">'+chips+'</div>':'')+chg;
     else if(pts.length) inner='<div class="mrow"><div class="pts"><img class="pt" src="'+npcs[pts[0][0]].img+'" data-zoom="'+pts[0][0]+'" alt="'+esc(pts[0][1])+'"></div><div class="mtxt">'+body+'</div></div>';
     else inner=body;
-    if(m.type==='narration'&&m.loc&&m.loc!==sceneArt()&&locs[m.loc]&&locs[m.loc].img) inner='<img class="locpic" src="'+locs[m.loc].img+'" data-zoom="loc:'+m.loc+'" alt="'+esc(locs[m.loc].name||'')+'" title="'+esc(locs[m.loc].name||'')+'">'+inner;
+    if(m.type==='narration'&&m.loc&&locs[m.loc]&&locs[m.loc].img) inner='<img class="locpic" src="'+locs[m.loc].img+'" data-zoom="loc:'+m.loc+'" alt="'+esc(locs[m.loc].name||'')+'" title="'+esc(locs[m.loc].name||'')+'">'+inner;
     let acts='';
     if(m.type==='narration'&&m._k){
       if(editKey===m._k) inner=(retold===m._k?'<small>Nieuwe versie van de DM. Kijk hem na en kies Opslaan, of Annuleer om de oude tekst te houden. Worpen en Stand veranderen niet.</small>':'')+'<textarea id="editta" style="min-height:160px;color:#2b2012;background:#fff8e6">'+esc(editDraft)+'</textarea><div class="acts"><button data-act="editsave" data-k="'+m._k+'">Opslaan</button><button data-act="editcancel">Annuleer</button></div>';
@@ -1250,17 +1248,17 @@ function renderGame(){
     $('#retry').onclick=()=>resolve(true); return;
   }
   const others=aw.filter(n=>n!==me.name);
-  let st='<b>➡️ '+esc(turn.prompt||'Aan zet')+'</b>';
-  st+='<br><small>Ronde '+turn.round+' · Wacht op: '+(aw.length?esc(aw.join(', ')):'—')+'</small>';
-  const checks=turn.checks&&turn.checks[me.name];
-  if(checks) st+='<br>🎲 <b>Worp gevraagd:</b> '+esc(checks);
+  let st='<b class="stq'+(promptOpen===turn.round?' heel':'')+'">➡️ '+esc(turn.prompt||'Aan zet')+'</b>';
+  const checks=turn.checks&&turn.checks[me.name], mc0=myChar();
+  st+='<div class="stmeta"><small>Ronde '+turn.round+' · Wacht op: '+(aw.length?esc(aw.join(', ')):'—')+'</small>'+
+    (checks?'<span class="stcheck">🎲 <b>Worp gevraagd:</b> '+esc(checks)+'</span>':'')+
+    '<span class="doenrow">'+TrackUI.line()+(mc0&&!isGen(mc0)?'<button type="button" class="b alt sm" data-doen="1">❔ Wat kan ik doen?</button>':'')+'</span></div>';
   if(!turn.blind){
     Object.values(pending).filter(p=>p.round===turn.round&&p.name!==me.name).forEach(p=>{const tx=String(p.text||'').replace(/\[kaart:\s*([^\]]*)\]/gi,'👣 $1').replace(/\[gebied:\s*([^\]]*)\]/gi,'✨ $1'), pv=tx.length>70?tx.slice(0,70).trim()+'…':tx; st+=tx.length>70?'<details class="otheract"><summary>'+esc(p.name)+': '+esc(pv)+'</summary>'+esc(tx)+'</details>':'<br><small>'+esc(p.name)+': '+esc(tx)+'</small>'});
   } else if(Object.values(pending).some(p=>p.round===turn.round&&p.name!==me.name)){
     st+='<br><small>(blind) Een andere speler heeft ingediend.</small>';
   }
-  const mc0=myChar();
-  sb.innerHTML=st+'<div class="doenrow">'+TrackUI.line()+(mc0&&!isGen(mc0)?'<button type="button" class="b alt sm" data-doen="1">❔ Wat kan ik doen?</button>':'')+'</div>';
+  sb.innerHTML=st;
   if(!myTurn&&!mine){
     const mc=myChar(), esc2=s=>String(s).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
     const addr=[me.name].concat(mc&&mc.name?[mc.name]:[]).some(n=>new RegExp('(^|[^\\p{L}])'+esc2(n)+'($|[^\\p{L}])','iu').test(turn.prompt||''));
@@ -1273,8 +1271,8 @@ function renderGame(){
     <div class="rollbar">${rollRowHtml()}${rollExtraHtml()}</div>
     <div class="row"><button class="b" id="send">${mine?'Actie vervangen':'Verstuur'}</button><button class="b alt" id="pass">Ik pas</button><button class="b alt" id="rolltgl" type="button">🎲 Worp</button>
     ${others.length>1?'<button class="b alt" id="skip">Zonder iedereen verder</button>':''}
-    ${others.map(n=>'<button class="b alt sm" data-skip="'+esc(n)+'" type="button">⏭ Zonder '+esc(n)+'</button>').join('')}</div>
-    ${mine?(String(mine.text).length>60?'<div class="row mineline"><details class="otheract"><summary>Ingediend: '+esc(String(mine.text).slice(0,60).trim())+'…</summary>'+esc(mine.text)+'</details><small><a href="#" id="editmine">wijzig</a></small></div>':'<small>Ingediend: '+esc(mine.text)+' <a href="#" id="editmine">wijzig</a></small>'):''}`;
+    ${others.map(n=>'<button class="b alt sm" data-skip="'+esc(n)+'" type="button">⏭ Zonder '+esc(n)+'</button>').join('')}
+    ${mine?'<div class="mineline">'+(String(mine.text).length>60?'<details class="otheract"><summary>Ingediend: '+esc(String(mine.text).slice(0,60).trim())+'…</summary>'+esc(mine.text)+'</details>':'<small class="otheract">Ingediend: '+esc(mine.text)+'</small>')+'<small><a href="#" id="editmine">wijzig</a></small></div>':''}</div>`;
     const em=$('#editmine'); if(em) em.onclick=e=>{e.preventDefault(); const sp=rollSplit(mine.text); BMUI.edit(mine.text); draft=BMUI.strip(sp.text); rollExtras=sp.rolls; rollDraft='';rollKey='';rollNat='';rollNat2='';rollAdv='';rollO={};rollFree='';rollDmg='';rollDmgX='';rollTgt='';rollCleave=false;rollHew=false; if(document.activeElement) document.activeElement.blur(); renderGame(); const a=$('#act'); if(a) a.focus()};
     $('#act').value=draft;
     $('#act').oninput=e=>draft=e.target.value; wireRoll();
@@ -1746,24 +1744,13 @@ function renderGoal(){
   const b=$('#goalbar'); if(!b) return; const c=myChar(), g=goalOf(getState(),c&&c.name), t=g?'🎯 Doel: '+g:'';
   if(b.textContent!==t) b.textContent=t; b.onclick=()=>{ diaryTab='opd'; setTab('diary'); };
 }
-/* met een beeld van de huidige plek wordt de locatieregel een scènekop; zonder beeld blijft het de gewone regel */
-function sceneArt(){if(DNDGemak.prefs().scene==='uit') return ''; const k=sceneSlug(); return k&&locs[k]&&locs[k].img?k:''}
-function renderScene(sb,loc,bits){
-  const k=sceneArt();
-  if(!k){ if(sb.dataset.sig){ sb.className=''; delete sb.dataset.sig; } sb.textContent=bits.join(' · '); return; }
-  const l=locs[k], title=loc||l.name||'', rest=bits.filter((b,i)=>!(loc&&i===0)).join(' · '), small=DNDGemak.prefs().scene==='klein', sig=[k,title,rest,l.img.length,small].join('|');
-  if(sb.dataset.sig===sig) return;
-  sb.dataset.sig=sig; sb.className='scene';
-  sb.innerHTML='<img src="'+l.img+'" data-zoom="loc:'+k+'" alt="'+esc(l.name||title)+'"><div class="scenetext"><b>📍 '+esc(title)+'</b><span>'+esc(rest)+'</span></div>'+
-    '<button type="button" class="scenesize" data-scenesize="'+(small?'groot':'klein')+'" aria-label="Scènebeeld '+(small?'groter':'kleiner')+'" title="Scènebeeld '+(small?'groter':'kleiner')+'">'+(small?'▾':'▴')+'</button>';
-}
 function renderParty(){
   renderGoal();
   const S=getState(), sb=$('#scenebar'), pb=$('#partybar'), ps=$('#partyside'); if(!sb||!pb) return;
   const g=S.inGame||{}, pcs=Object.entries(S.pcs||{});
   const loc=g.location||g.plaats||(pcs[0]&&pcs[0][1]&&pcs[0][1].location)||'';
   const bits=[loc&&'📍 '+loc,g.date&&'📅 '+g.date,g.timeOfDay].filter(Boolean);
-  renderScene(sb,loc,bits);
+  sb.textContent=bits.join(' · ');
   const members=[...pcs.map(([k,v])=>({name:(v&&v.name)||k,c:v||{}})),...Object.entries(S.companions||{}).map(([k,v])=>({name:(v&&v.name)||k,c:v||{},comp:true}))];
   const phtml=members.map(m=>{
     const c=m.c, hp=hpOf(c);
@@ -2008,7 +1995,6 @@ function renderSide(){
   const q=listOf((S.quests||{}).open).map(t=>'<div class="q">'+esc(t)+'</div>').join('')||'<small style="color:var(--mute)">Geen open opdrachten.</small>';
   const html=locationCard()+'<h2>Personen</h2>'+peopleHtml(S)+'<h2>Opdrachten</h2>'+q;
   if(html!==lastSide){lastSide=html; el.innerHTML=html;}
-  const art=sceneArt(); el.querySelectorAll('img.locimg').forEach(i=>{i.hidden=!!art&&i.dataset.zoom==='loc:'+art});
 }
 async function loadMemories(C){
   const arr=DNDSturing.split((await db.ref(cp('memories',C)).get()).val()).memories;
@@ -2461,11 +2447,16 @@ function rollReset(){rollOpen=null;rollTgt='';rollCleave=false;rollHew=false;rol
 function rollExtraHtml(){
   if(!myChar()&&!rollExtras.length) return '';
   return (rollExtras.length?'<div class="row rxlist">'+rollExtras.map((x,i)=>'<span class="chip">🎲 '+esc(x)+' <button type="button" class="rxdel" data-rxdel="'+i+'" aria-label="Worp verwijderen">✕</button></span>').join('')+'</div>':'')+
-    '<div class="row rxadds"><button type="button" class="b alt sm" id="rxadd">➕ Nog een worp</button><input type="text" id="rfree" placeholder="Andere dobbels (bv. Cleave 4+3 = 7)" value="'+esc(rollFree)+'"></div>';
+    '<div class="row rxadds"><button type="button" class="b alt sm" id="rxadd" aria-label="Nog een worp" title="Nog een worp">➕<span class="lang"> Nog een worp</span></button>'+
+    (rollFree?'':'<button type="button" class="b alt sm" id="rfreebtn" aria-label="Eigen dobbels" title="Zelf dobbels of een uitslag typen">✎<span class="lang"> Eigen dobbels</span></button>')+
+    '<input type="text" id="rfree" aria-label="Eigen dobbels" placeholder="Andere dobbels (bv. Cleave 4+3 = 7)" value="'+esc(rollFree)+'"'+(rollFree?'':' hidden')+'></div>';
 }
+let promptOpen=null; /* ronde waarvan de vraag van de DM helemaal is uitgeklapt */
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('#statusbar .stq'); if(!b||!turn) return; promptOpen=b.classList.toggle('heel')?turn.round:null; });
 function wireRollExtra(){
   const redraw=()=>{ if(document.activeElement) document.activeElement.blur(); renderGame(); };
   const fr=$('#rfree'); if(fr) fr.oninput=e=>{rollFree=e.target.value};
+  const fb=$('#rfreebtn'); if(fb&&fr) fb.onclick=()=>{ fr.hidden=false; fb.remove(); fr.focus(); };
   const add=$('#rxadd'); if(add) add.onclick=()=>{ const x=rollDraft.trim(); if(!x){alert('Vul eerst de worp hierboven in (kies de worp en je dobbel). Daarna kun je een volgende toevoegen.');return} rollExtras.push(x); rollTgt='';rollCleave=false;rollHew=false; rollDmg='';rollDmgX=''; rollDraft='';rollKey='';rollNat='';rollNat2='';rollAdv='';rollO={}; redraw(); };
   document.querySelectorAll('[data-rxdel]').forEach(b=>b.onclick=()=>{rollExtras.splice(Number(b.dataset.rxdel),1); redraw();});
 }
@@ -2512,7 +2503,7 @@ function updateRoll(){
     if(info&&info.sharp) l+=' [Sharpshooter]'; r=Object.assign({},r,{label:l+(rollTgt?' → '+rollTgt:'')}); }
   const nat2=Number(rollNat2), ok1=nat>=1&&nat<=20, ok2=!rollAdv||(nat2>=1&&nat2<=20);
   if(r&&ok1&&ok2){ const use=!rollAdv?nat:(rollAdv==='dis'?Math.min(nat,nat2):Math.max(nat,nat2)); rollDraft=rollAdv?rollTextAdv(r,nat,nat2,rollAdv):rollText(r,nat); out.textContent='= '+(use+r.bonus)+(use===20?' ✨':use===1?' 💥':''); }
-  else { rollDraft=''; out.textContent=r?('bonus '+sgn(r.bonus)+' · vul '+(rollAdv?'beide d20\'s':'je d20')+' in'):(String(rollNat).trim()?'kies eerst welke worp →':'—'); }
+  else { rollDraft=''; out.textContent=r?('bonus '+sgn(r.bonus)):(String(rollNat).trim()?'kies eerst welke worp →':'—'); }
   if(rollDraft&&DNDGemak.isD20(digiKey(rollKey),nat,rollAdv?nat2:null)) rollDraft+=' (digitaal)';
   const row=$('#rdmgrow'); if(!row) return;
   const d=info; row.style.display=d?'':'none'; if(!d) return;
@@ -3647,8 +3638,7 @@ function readingCardHtml(){
   const G=DNDGemak, p=G.prefs();
   return '<div class="card"><h3>📖 Lezen en voorlezen</h3><small style="color:var(--mute)">Geldt alleen op dit apparaat en wordt meteen toegepast.</small><br><br>'+
     '<label for="lsize">Lettergrootte van verhaal en dagboek</label><select id="lsize" data-lees="size">'+optionsHtml(G.SIZES,p.size)+'</select><br><br>'+
-    '<label for="ltheme">Achtergrond van de DM-tekst</label><select id="ltheme" data-lees="theme">'+optionsHtml(G.THEMES,p.theme)+'</select><br><br>'+
-    '<label for="lscene">Scènebeeld boven het verhaal</label><select id="lscene" data-lees="scene">'+optionsHtml(G.SCENES,p.scene)+'</select>'+
+    '<label for="ltheme">Achtergrond van de DM-tekst</label><select id="ltheme" data-lees="theme">'+optionsHtml(G.THEMES,p.theme)+'</select>'+
     (G.canSpeak()?'<br><br><label for="lrate">Voorleessnelheid</label><select id="lrate" data-lees="rate">'+optionsHtml(G.RATES,p.rate)+'</select><br><br>'+
       '<label for="lvoice">Stem</label><select id="lvoice" data-lees="voice">'+voiceOptions()+'</select>'+
       (G.voices().length?'':'<br><small style="color:var(--mute)">Nog geen Nederlandse stem gevonden. Klinkt de test niet Nederlands, installeer er dan een in de spraakinstellingen van je apparaat.</small>')+

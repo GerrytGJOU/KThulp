@@ -77,12 +77,11 @@
   const PKEY = "dnd_lezen";
   const SIZES = [["1", "Normaal"], ["1.15", "Groot"], ["1.3", "Extra groot"], ["1.5", "Grootst"]];
   const THEMES = [["perkament", "Perkament (standaard)"], ["donker", "Donker"], ["wit", "Wit met zwarte letters"]];
-  const SCENES = [["groot", "Groot"], ["klein", "Klein"], ["uit", "Uit (alleen de plaatsnaam)"]];
   const RATES = [["0.8", "Rustig"], ["1", "Normaal"], ["1.2", "Vlot"], ["1.4", "Snel"]];
   function clean(p) {
     p = p || {};
     const pick = (list, v) => list.some(x => x[0] === String(v)) ? String(v) : null;
-    return { size: Number(pick(SIZES, p.size) || 1), theme: pick(THEMES, p.theme) || "perkament", scene: pick(SCENES, p.scene) || "groot", rate: Number(pick(RATES, p.rate) || 1), voice: typeof p.voice === "string" ? p.voice : "" };
+    return { size: Number(pick(SIZES, p.size) || 1), theme: pick(THEMES, p.theme) || "perkament", rate: Number(pick(RATES, p.rate) || 1), voice: typeof p.voice === "string" ? p.voice : "" };
   }
   let mem = null;
   function prefs() { if (!mem) mem = clean(read("localStorage", PKEY)); return mem; }
@@ -91,7 +90,6 @@
     const p = prefs(), b = g.document.body;
     b.style.setProperty("--lees", String(p.size));
     THEMES.forEach(t => b.classList.toggle("lees-" + t[0], t[0] === p.theme));
-    SCENES.forEach(t => b.classList.toggle("scene-" + t[0], t[0] === p.scene));
   }
   function setPref(k, v) { mem = clean(Object.assign({}, prefs(), { [k]: v })); write("localStorage", PKEY, mem); apply(); }
 
@@ -127,5 +125,5 @@
   }
 
   return { d20, isD20, damage, isDamage, held: kept, hold, speechText, speechChunks, canSpeak, speak, stop, voices, speaking: () => speaking, onSpeak: f => { onSpeakChange = f; },
-    SIZES, THEMES, SCENES, RATES, clean, prefs, setPref, apply, aliases, linker, _reset: () => { digi = {}; mem = null; } };
+    SIZES, THEMES, RATES, clean, prefs, setPref, apply, aliases, linker, _reset: () => { digi = {}; mem = null; } };
 });

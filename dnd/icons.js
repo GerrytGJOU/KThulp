@@ -94,8 +94,10 @@
   const maskUrl = name => "url(\"data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + P[name] + '"/></svg>') + "\")";
   const css = () => ".vicon{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.22em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}" +
     ".b.alt .vicon,h2 .vicon,h3 .vicon,summary .vicon,#scenebar .vicon,#goalbar .vicon{color:var(--gold)}.vicon-play,.vicon-stop,.vicon-back{fill:currentColor}header h1 .vicon{color:var(--gold)}" +
-    "nav button[data-t]::before{content:\"\";display:block;width:21px;height:21px;margin:0 auto 2px;background:currentColor;-webkit-mask:var(--nav) center/contain no-repeat;mask:var(--nav) center/contain no-repeat}" +
-    "@media(max-width:600px){nav button[data-t]{padding:4px 2px 3px;font-size:11.5px;line-height:1.2}nav button[data-t]::before{width:18px;height:18px;margin-bottom:1px}}" +
+    /* platte onderbalk: icoon naast het woord; alleen op een smal scherm eronder */
+    "nav button[data-t]{display:flex;align-items:center;justify-content:center;gap:7px;padding:6px 4px;line-height:1.2}" +
+    "nav button[data-t]::before{content:\"\";flex:none;width:17px;height:17px;background:currentColor;-webkit-mask:var(--nav) center/contain no-repeat;mask:var(--nav) center/contain no-repeat}" +
+    "@media(max-width:479px){nav button[data-t]{flex-direction:column;gap:0;padding:3px 2px 2px;font-size:11px;line-height:1.15}nav button[data-t]::before{width:16px;height:16px}}" +
     Object.keys(NAV).map(k => 'nav button[data-t="' + k + '"]{--nav:' + maskUrl(NAV[k]) + "}").join("");
 
   /* Alleen deze onderdelen van de bediening; nooit verhaaltekst, ingetypte tekst of tekenvlakken. */

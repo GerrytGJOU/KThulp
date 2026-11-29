@@ -23,8 +23,8 @@ t("voorlezen in korte stukken zonder tekst te verliezen", () => {
 });
 t("lege tekst", () => assert.deepStrictEqual(G.speechChunks(""), []));
 
-t("onbekende instellingen vallen terug op standaard", () => assert.deepStrictEqual(G.clean({ size: "9", theme: "roze", rate: "x", voice: 3 }), { size: 1, theme: "perkament", scene: "groot", rate: 1, voice: "" }));
-t("geldige instellingen blijven", () => assert.deepStrictEqual(G.clean({ size: 1.3, theme: "wit", scene: "klein", rate: "0.8", voice: "v" }), { size: 1.3, theme: "wit", scene: "klein", rate: 0.8, voice: "v" }));
+t("onbekende instellingen vallen terug op standaard", () => assert.deepStrictEqual(G.clean({ size: "9", theme: "roze", rate: "x", voice: 3 }), { size: 1, theme: "perkament", rate: 1, voice: "" }));
+t("geldige instellingen blijven", () => assert.deepStrictEqual(G.clean({ size: 1.3, theme: "wit", rate: "0.8", voice: "v" }), { size: 1.3, theme: "wit", rate: 0.8, voice: "v" }));
 
 const E = [{ kind: "p", key: "elrond", name: "Elrond" }, { kind: "p", key: "bilbo_baggins", name: "Bilbo Baggins" }, { kind: "p", key: "frodo_baggins", name: "Frodo Baggins" },
   { kind: "p", key: "gloin", name: "Glóin" }, { kind: "p", key: "oude_wilg", name: "Oude Wilg" }, { kind: "l", key: "huis_van_elrond", name: "Huis van Elrond" }];
