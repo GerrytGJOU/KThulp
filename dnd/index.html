@@ -319,6 +319,19 @@ button.b.sm,label.b.sm,.compose .b,#trk button.b,.dtabs button,.ccstep{min-heigh
 #goalbar{display:block;width:100%;min-height:32px;padding:4px 12px;font:inherit;font-size:13px;text-align:left;color:var(--text);background:rgba(11,18,32,.6);border:0;border-bottom:1px solid rgba(200,162,74,.3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;flex:none}
 #goalbar:empty,.battle #goalbar{display:none}
 @media(min-width:1000px){#goalbar{display:none}}
+/* gemak.js: leesinstellingen, tikbare namen, voorlezen */
+#thread .msg,#oocthread .msg,#diarybox>:not(.dtabs){zoom:var(--lees,1)}
+body.lees-donker .msg.dm{background:rgba(30,25,20,.95);color:var(--text);box-shadow:0 3px 12px rgba(0,0,0,.55)}
+body.lees-wit .msg.dm{background:#fff;color:#111;box-shadow:0 3px 12px rgba(0,0,0,.55)}
+body.lees-donker .msg.dm .who,body.lees-donker .ptn{color:var(--gold)}
+body.lees-donker .chg{border-top-color:rgba(200,162,74,.45)}
+.nm{cursor:pointer;text-decoration:underline dotted;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:rgba(160,120,40,.85)}
+.nm:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#nk{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9998;display:flex;align-items:center;justify-content:center;padding:16px}
+#nk .nkbox{background:var(--panel);border:1px solid var(--gold);border-radius:10px;padding:14px 16px;width:100%;max-width:420px;max-height:84vh;overflow-y:auto}
+#nk h3{margin:0 0 6px;color:var(--gold)}
+#nk img.nkpers{width:110px;height:110px;object-fit:cover;object-position:top;border-radius:50%;border:2px solid var(--gold);display:block;margin:0 auto 8px;cursor:zoom-in}
+#nk img.nkplek{width:100%;border-radius:8px;margin:0 0 8px;cursor:zoom-in}
 </style>
 </head>
 <body>
@@ -339,6 +352,7 @@ button.b.sm,label.b.sm,.compose .b,#trk button.b,.dtabs button,.ccstep{min-heigh
 <script src="settings-factory.js?v=1"></script>
 <script src="settings-spec.js?v=1"></script>
 <script src="dobbel.js?v=2"></script>
+<script src="gemak.js?v=1"></script>
 <script src="settings-rulesets.js?v=1"></script>
 <script src="settings-rulesets-d100.js?v=1"></script>
 <script src="settings-rulesets-other.js?v=4"></script>
@@ -546,7 +560,7 @@ function latestId(){
   const ids=Object.keys(index); if(!ids.length) return null;
   return ids.sort((a,b)=>(index[b].lastPlayed||0)-(index[a].lastPlayed||0))[0];
 }
-function leaveCampaign(){campSet=null; libCid=null; composeRound=null; standShown=''; undoRound=null; retold=''; setTimeout(ctxChanged,0); /* na de wissel van cid: titel, kop en footer volgen de setting van de campagne */
+function leaveCampaign(){DNDGemak.stop(); closeNameCard(); campSet=null; libCid=null; composeRound=null; standShown=''; undoRound=null; retold=''; setTimeout(ctxChanged,0); /* na de wissel van cid: titel, kop en footer volgen de setting van de campagne */
   listeners.forEach(([r,e,f])=>r.off(e,f));listeners=[];
   cid=null;turn=null;canon={};mapData=null;mapSel=null;mapView={s:1,x:0,y:0,init:false,map:null};sceneKey='';editKey=null;threadShow=10;seenNarr=null;msgs=[];oocs=[];pending={};stateStr="{}";draft="";rollDraft="";
 }
@@ -954,6 +968,7 @@ function renderGame(){
   let lastNarr=null; for(let i=msgs.length-1;i>=0;i--) if(msgs[i].type==='narration'){lastNarr=msgs[i]._k;break;}
   const canAct=turn&&(turn.status==='waiting'||turn.status==='error');
   const shown=Math.min(msgs.length,threadShow), hidden=msgs.length-shown;
+  const link=DNDGemak.linker(knownNames());
   th.innerHTML=(hidden>0?'<div style="text-align:center;margin:6px 0"><button class="b alt" data-act="older">↑ Toon eerdere berichten ('+hidden+' verborgen)</button><div><small style="color:var(--mute)">De DM kent de oudere beurten wel: via de samenvatting, het logboek en de stand.</small></div></div>':'')+msgs.slice(msgs.length-shown).map(m=>{
     const cls=m.type==='narration'?'dm':m.type==='action'||m.type==='pass'?'action':m.type==='system'?'system':'';
     const pts=portraitsFor(m);
@@ -967,15 +982,17 @@ function renderGame(){
     const body=md(txt)+(chips?'<div class="rolls">'+chips+'</div>':'')+chg;
     const ptHtml=p=>'<div class="pts"><img class="pt" src="'+npcs[p[0]].img+'" data-zoom="'+p[0]+'" alt="'+esc(p[1])+'" title="'+esc(p[1])+'"><div class="ptn">'+esc(ptName(p[1]))+'</div></div>';
     let inner;
+    const seen=new Set(), story=t=>m.type==='narration'?link(md(t),seen):md(t);
     if(m.type==='narration'&&pts.length){
-      inner=narrBlocks(txt,pts).map(x=>{const bd=md(x.b); return x.pt?'<div class="mrow">'+ptHtml(x.pt)+'<div class="mtxt">'+bd+'</div></div>':'<div class="mpar">'+bd+'</div>'}).join('')+(chips?'<div class="rolls">'+chips+'</div>':'')+chg;
-    } else if(pts.length) inner='<div class="mrow"><div class="pts"><img class="pt" src="'+npcs[pts[0][0]].img+'" data-zoom="'+pts[0][0]+'" alt="'+esc(pts[0][1])+'"></div><div class="mtxt">'+body+'</div></div>';
+      inner=narrBlocks(txt,pts).map(x=>{const bd=story(x.b); return x.pt?'<div class="mrow">'+ptHtml(x.pt)+'<div class="mtxt">'+bd+'</div></div>':'<div class="mpar">'+bd+'</div>'}).join('')+(chips?'<div class="rolls">'+chips+'</div>':'')+chg;
+    } else if(m.type==='narration') inner=story(txt)+(chips?'<div class="rolls">'+chips+'</div>':'')+chg;
+    else if(pts.length) inner='<div class="mrow"><div class="pts"><img class="pt" src="'+npcs[pts[0][0]].img+'" data-zoom="'+pts[0][0]+'" alt="'+esc(pts[0][1])+'"></div><div class="mtxt">'+body+'</div></div>';
     else inner=body;
     if(m.type==='narration'&&m.loc&&locs[m.loc]&&locs[m.loc].img) inner='<img class="locpic" src="'+locs[m.loc].img+'" data-zoom="loc:'+m.loc+'" alt="'+esc(locs[m.loc].name||'')+'" title="'+esc(locs[m.loc].name||'')+'">'+inner;
     let acts='';
     if(m.type==='narration'&&m._k){
       if(editKey===m._k) inner=(retold===m._k?'<small>Nieuwe versie van de DM. Kijk hem na en kies Opslaan, of Annuleer om de oude tekst te houden. Worpen en Stand veranderen niet.</small>':'')+'<textarea id="editta" style="min-height:160px;color:#2b2012;background:#fff8e6">'+esc(editDraft)+'</textarea><div class="acts"><button data-act="editsave" data-k="'+m._k+'">Opslaan</button><button data-act="editcancel">Annuleer</button></div>';
-      else acts='<div class="acts"><button data-act="edit" data-k="'+m._k+'">✎ Bewerk</button>'+(m._k===lastNarr&&canAct&&retellProvider()?'<button data-act="retell" data-k="'+m._k+'"'+(retelling?' disabled':'')+'>'+(retelling?'✍ Bezig…':'✍ Anders vertellen')+'</button>':'')+(m._k===lastNarr&&canAct&&undoRound!==null&&undoRound===m.round?'<button data-act="regen">↻ Beurt opnieuw</button>'+(bigModelName()?'<button data-act="regenbig">↻ Sterker model</button>':'')+'<button data-act="undo">↶ Terug</button>':'')+'</div>';
+      else acts='<div class="acts">'+(DNDGemak.canSpeak()?speakButton(m._k):'')+'<button data-act="edit" data-k="'+m._k+'">✎ Bewerk</button>'+(m._k===lastNarr&&canAct&&retellProvider()?'<button data-act="retell" data-k="'+m._k+'"'+(retelling?' disabled':'')+'>'+(retelling?'✍ Bezig…':'✍ Anders vertellen')+'</button>':'')+(m._k===lastNarr&&canAct&&undoRound!==null&&undoRound===m.round?'<button data-act="regen">↻ Beurt opnieuw</button>'+(bigModelName()?'<button data-act="regenbig">↻ Sterker model</button>':'')+'<button data-act="undo">↶ Terug</button>':'')+'</div>';
     }
     const bew=m.edited&&editKey!==m._k?'<small class="edited">✎ aangepast door '+esc(m.edited.by||'?')+' (ronde '+esc(m.edited.round)+')</small>':'';
     let out='<div class="msg '+cls+'">'+(who?'<div class="who">'+who+'</div>':'')+inner+bew+acts+'</div>';
@@ -1590,9 +1607,51 @@ function renderInit(){
   }).join('');
   if(bar.innerHTML!==html){ bar.innerHTML=html; const a=bar.querySelector('.ic.act'); if(a) bar.scrollLeft=Math.max(0,a.offsetLeft-bar.offsetLeft-60); }
 }
+function speakButton(k){const on=DNDGemak.speaking()===k; return '<button data-act="speak" data-k="'+k+'" aria-pressed="'+on+'">'+(on?'⏹ Stop':'🔊 Voorlezen')+'</button>'}
+DNDGemak.onSpeak(()=>{document.querySelectorAll('#thread [data-act="speak"]').forEach(b=>{b.outerHTML=speakButton(b.dataset.k)})});
+/* namen die de spelers al kennen: personen uit de Stand (zonder de eigen personages) en plekken die in beeld zijn geweest */
+function knownNames(){
+  const S=getState(), pcs=new Set(Object.keys(S.pcs||{}).concat(allChars().map(c=>c.name||'')).map(slug)), out=[];
+  Object.entries(S.npcs||{}).forEach(([k,v])=>{const name=String((v&&typeof v==='object'&&v.name)||k); if(!pcs.has(slug(name))) out.push({kind:'p',key:slug(name),name})});
+  const seen=new Set([sceneSlug()]); msgs.forEach(m=>{if(m.loc) seen.add(m.loc); if(m.newLoc) seen.add(m.newLoc)});
+  seen.forEach(k=>{if(k&&locs[k]&&locs[k].name) out.push({kind:'l',key:k,name:locs[k].name})});
+  return out;
+}
+/* kaartje bij een aangetikte naam: alleen wat ook in het Dagboek staat, nooit DM-notities of verborgen gegevens uit het wereldregister */
+function nameCardHtml(kind,key,said){
+  const e=knownNames().find(x=>x.kind===kind&&x.key===key); if(!e) return null;
+  const S=getState(); let h='';
+  if(kind==='l'){ const l=locs[key]||{}; h='<h3>📍 '+esc(e.name)+'</h3>'+(l.img?'<img class="nkplek" src="'+l.img+'" data-zoom="loc:'+key+'" alt="">':'')+(l.desc?'<div>'+esc(l.desc)+'</div>':''); }
+  else{
+    const raw=Object.entries(S.npcs||{}).find(([k,v])=>slug(String((v&&typeof v==='object'&&v.name)||k))===key), v=raw&&raw[1], o=v&&typeof v==='object'?v:{status:v}, n=npcs[key];
+    h='<h3>'+esc(e.name)+'</h3>'+(n&&n.img?'<img class="nkpers" src="'+n.img+'" data-zoom="'+key+'" alt="'+esc(e.name)+'">':'')+
+      [['Waar',o.location],['Stand',o.status],['Houding',o.attitude]].filter(x=>x[1]&&typeof x[1]!=='object').map(x=>'<div><small style="color:var(--mute)">'+x[0]+':</small> '+esc(x[1])+'</div>').join('');
+    const facts=[]; Object.values(wBack||{}).forEach(b=>{const w=wNpcs&&wNpcs[b.npc], nm=(w&&w.name)||(S.npcs&&S.npcs[b.npc]&&S.npcs[b.npc].name)||b.npc; if(slug(nm)!==key) return; (b.layers||[]).forEach(l=>{if((b.revealed||{})[l.n]&&l.know) facts.push(l.know)})});
+    const mine=myChar()&&myChar().name, pc=mine&&(S.pcs||{})[mine];
+    const words=[...DNDGemak.aliases([e]).keys()].map(x=>x.toLowerCase());
+    listOf(pc&&pc.knowledge).forEach(t=>{const low=String(t).toLowerCase(); if(words.some(w=>low.indexOf(w)>=0)) facts.push(t)});
+    if(facts.length) h+='<h2>Wat je weet</h2>'+facts.map(t=>'<div class="q">'+esc(t)+'</div>').join('');
+  }
+  return h+'<div class="row" style="margin-top:10px"><button class="b" type="button" data-nksearch="'+esc(said||e.name)+'">Zoek in het verhaal</button><button class="b alt" type="button" data-nkclose="1">Sluiten</button></div>';
+}
+let nameCardFrom=null;
+function closeNameCard(){const o=$('#nk'); if(!o) return; o.remove(); if(nameCardFrom&&nameCardFrom.isConnected) nameCardFrom.focus(); nameCardFrom=null}
+function openNameCard(el){
+  const id=el.dataset.nm, i=id.indexOf(':'), h=nameCardHtml(id.slice(0,i),id.slice(i+1),el.textContent); if(!h) return;
+  closeNameCard(); nameCardFrom=el;
+  const o=document.createElement('div'); o.id='nk'; o.innerHTML='<div class="nkbox" role="dialog" aria-modal="true" tabindex="-1">'+h+'</div>';
+  o.onclick=ev=>{ const s=ev.target.closest('[data-nksearch]'); if(s){ const q=s.dataset.nksearch; closeNameCard(); searchQ=q; diaryTab='zoek'; searchData=null; setTab('diary'); return; } if(ev.target===o||ev.target.closest('[data-nkclose]')) closeNameCard(); };
+  document.body.appendChild(o); o.firstChild.focus();
+}
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape') closeNameCard();
+  else if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('nm')){ e.preventDefault(); openNameCard(e.target); }
+});
 function threadClick(e){
+  const nm=e.target.closest('[data-nm]'); if(nm){openNameCard(nm); return}
   const b=e.target.closest('[data-act]'); if(!b) return;
   const a=b.dataset.act, k=b.dataset.k;
+  if(a==='speak'){ if(DNDGemak.speaking()===k) DNDGemak.stop(); else{ const m=msgs.find(x=>x._k===k); if(m) DNDGemak.speak(k,m.text||''); } return; }
   if(a==='doc'){ openDocs.add(k); closedSecs.delete('stukken'); diaryTab='stuk'; setTab('diary'); const d=[...document.querySelectorAll('details[data-doc]')].find(x=>x.dataset.doc===k); if(d) d.scrollIntoView({block:'start'}); }
   else if(a==='older'){const th=$('#thread'), h0=th.scrollHeight, t0=th.scrollTop; threadShow+=20; renderGame(); th.scrollTop=t0+(th.scrollHeight-h0);}
   else if(a==='retell') retell(k);
@@ -2145,6 +2204,7 @@ function dmgRowHtml(){
     '<label id="rhewwrap" style="font-size:13px" title="Great Weapon Master: telt alleen na een critical of als je iemand op 0 HP brengt; kost je Bonus Action"><input type="checkbox" id="rhew"'+(rollHew?' checked':'')+'> Hew-aanval (na crit of kill)</label></div>'+
     '<div class="row" id="rdmgrow" style="display:none"><span id="rdmglbl" style="font-size:13px;color:var(--gold)"></span>'+
     '<input type="text" id="rdmg" inputmode="tel" aria-label="Uitkomst van de schadedobbels" value="'+esc(rollDmg)+'" style="width:130px">'+
+    '<button class="b alt sm" id="rdmgdig" type="button" title="De app gooit de schadedobbels voor je" aria-label="Gooi de schade voor mij">🎲 Schade</button>'+
     '<input type="text" id="rdmgx" inputmode="tel" aria-label="Extra schadedobbels" placeholder="extra dobbels" title="Extra schade, bv. Dreadful Strike of Hunter\'s Mark" value="'+esc(rollDmgX)+'" style="width:130px">'+
     '<span id="rdmgout" class="chip" style="font-size:13px;padding:4px 10px"></span></div>';
 }
@@ -2180,9 +2240,12 @@ function rollRowHtml(){
     '<input type="number" id="rnat" aria-label="Uitslag van de d20" inputmode="numeric" min="1" max="20" placeholder="d20" value="'+esc(rollNat)+'">'+
     (rollAdv?'<input type="number" id="rnat2" aria-label="Tweede d20" inputmode="numeric" min="1" max="20" placeholder="2e d20" value="'+esc(rollNat2)+'">':'')+
     '<select id="radv" aria-label="Voordeel of nadeel"><option value="">Normaal</option><option value="adv"'+(rollAdv==='adv'?' selected':'')+'>Voordeel</option><option value="dis"'+(rollAdv==='dis'?' selected':'')+'>Nadeel</option></select>'+
+    '<button class="b alt sm" id="rdig" type="button" title="De app gooit de d20 voor je">🎲 Gooi voor mij</button>'+
     '<span id="rout" class="chip" style="font-size:13px;padding:4px 10px"></span>'+
     ((c.rageSkills&&c.rageSkills.length)?'<label style="font-size:13px"><input type="checkbox" id="rrage"'+(rollRage?' checked':'')+'> Rage</label>':'')+'</div>'+dmgRowHtml();
 }
+/* sleutel van een digitale worp: per verhaal, ronde, personage, volgnummer binnen de actie en soort worp */
+function digiKey(key,who){return [cid,turn?turn.round:0,who||(myChar()||{}).k,rollExtras.length,key].join('|')}
 function updateRoll(){
   const c=myChar(), out=$('#rout'); if(!c||!out||isGen(c)) return;
   let r=rollKey?findRoll(c,rollKey,rollRage):null; const nat=Number(rollNat);
@@ -2202,6 +2265,7 @@ function updateRoll(){
   const nat2=Number(rollNat2), ok1=nat>=1&&nat<=20, ok2=!rollAdv||(nat2>=1&&nat2<=20);
   if(r&&ok1&&ok2){ const use=!rollAdv?nat:(rollAdv==='dis'?Math.min(nat,nat2):Math.max(nat,nat2)); rollDraft=rollAdv?rollTextAdv(r,nat,nat2,rollAdv):rollText(r,nat); out.textContent='= '+(use+r.bonus)+(use===20?' ✨':use===1?' 💥':''); }
   else { rollDraft=''; out.textContent=r?('bonus '+sgn(r.bonus)+' · vul '+(rollAdv?'beide d20\'s':'je d20')+' in'):(String(rollNat).trim()?'kies eerst welke worp →':'—'); }
+  if(rollDraft&&DNDGemak.isD20(digiKey(rollKey),nat,rollAdv?nat2:null)) rollDraft+=' (digitaal)';
   const row=$('#rdmgrow'); if(!row) return;
   const d=info; row.style.display=d?'':'none'; if(!d) return;
   const crit=ok1&&ok2&&(!rollAdv?nat:(rollAdv==='dis'?Math.min(nat,nat2):Math.max(nat,nat2)))===20;
@@ -2209,9 +2273,10 @@ function updateRoll(){
   $('#rdmglbl').textContent='Schade '+(dice?dice+' ':'')+(d.mod?sgn(d.mod):'')+(d.type?' '+d.type:'')+(d.gwm?' · incl. +'+d.gwm+' Great Weapon Master':'')+(crit&&d.dice?' · critical: dubbele dobbels':'')+
     (crit&&d.canHew&&!rollHew?' · Hew beschikbaar: ➕ Nog een worp en vink Hew aan':'')+(d.sharp?' · Sharpshooter: geen nadeel van dichtbij of ver, half en ¾ cover tellen niet':'');
   const inp=$('#rdmg'); inp.style.display=d.dice?'':'none'; inp.placeholder='uitslag '+dice;
+  const db1=$('#rdmgdig'); if(db1){ db1.style.display=d.dice?'':'none'; db1.dataset.dice=dice||''; }
   const res=(d.dice?rollDmg.trim():true)?dmgText(d,rollDmg,rollDmgX):null;
   $('#rdmgout').textContent=res?'= '+res.total:'vul je schadeworp in';
-  if(res&&(d.dice||rollDraft||rollDmgX.trim())) rollDraft=(rollDraft?rollDraft+' · ':d.name+(rollTgt?' → '+rollTgt:'')+' · ')+res.text;
+  if(res&&(d.dice||rollDraft||rollDmgX.trim())) rollDraft=(rollDraft?rollDraft+' · ':d.name+(rollTgt?' → '+rollTgt:'')+' · ')+res.text+(d.dice&&DNDGemak.isDamage(digiKey(rollKey),dice,rollDmg)?' (schade digitaal)':'');
 }
 function wireRoll(){
   wireRollExtra();
@@ -2230,9 +2295,12 @@ function wireRoll(){
   const cl=$('#rcleave'), hw=$('#rhew');
   if(cl) cl.onchange=e=>{rollCleave=e.target.checked; if(rollCleave){rollHew=false; if(hw) hw.checked=false} updateRoll()};
   if(hw) hw.onchange=e=>{rollHew=e.target.checked; if(rollHew){rollCleave=false; if(cl) cl.checked=false} updateRoll()};
-  sel.onchange=e=>{rollKey=e.target.value; rollCleave=false; const cb=$('#rcleave'); if(cb) cb.checked=false; if(hw) hw.checked=false; rollDmg=''; rollDmgX=''; $('#rdmg').value=''; $('#rdmgx').value=''; updateRoll()};
+  sel.onchange=e=>{ if(DNDGemak.isD20(digiKey(rollKey),rollNat,null)){rollNat='';rollNat2=''; $('#rnat').value=''; const x=$('#rnat2'); if(x) x.value=''} /* een digitale uitslag hoort bij die ene worp */ rollKey=e.target.value; rollCleave=false; const cb=$('#rcleave'); if(cb) cb.checked=false; if(hw) hw.checked=false; rollDmg=''; rollDmgX=''; $('#rdmg').value=''; $('#rdmgx').value=''; updateRoll()};
   $('#rdmg').oninput=e=>{rollDmg=e.target.value; updateRoll()};
   $('#rdmgx').oninput=e=>{rollDmgX=e.target.value; updateRoll()};
+  const dg=$('#rdig'); if(dg) dg.onclick=()=>{ if(!rollKey){ $('#rout').textContent='kies eerst welke worp →'; sel.focus(); return; }
+    const v=DNDGemak.d20(digiKey(rollKey)); rollNat=String(v[0]); $('#rnat').value=rollNat; if(rollAdv){ rollNat2=String(v[1]); const x=$('#rnat2'); if(x) x.value=rollNat2; } updateRoll(); };
+  const dd=$('#rdmgdig'); if(dd) dd.onclick=()=>{ if(!dd.dataset.dice) return; rollDmg=DNDGemak.damage(digiKey(rollKey),dd.dataset.dice); $('#rdmg').value=rollDmg; updateRoll(); };
   $('#rnat').oninput=e=>{rollNat=e.target.value; updateRoll()};
   const n2=$('#rnat2'); if(n2) n2.oninput=e=>{rollNat2=e.target.value; updateRoll()};
   const ad=$('#radv'); if(ad) ad.onchange=e=>{rollAdv=e.target.value; if(!rollAdv) rollNat2=''; e.target.blur(); renderGame(); };
@@ -2444,7 +2512,7 @@ function updateRollPanel(el){
   const cur=p.querySelector('#rn'), keep=cur?cur.value:'';
   const mine=screen==='camp'&&me&&cc.player===me.name;
   p.style.display='';
-  p.innerHTML='<b>'+esc(r.label)+' '+sgn(r.bonus)+'</b><div class="row" style="margin-top:6px"><input type="number" id="rn" inputmode="numeric" min="1" max="20" placeholder="natural d20" value="'+esc(keep)+'" style="width:130px"><span id="rt" class="chip" style="font-size:14px;padding:5px 12px">—</span></div>'+
+  p.innerHTML='<b>'+esc(r.label)+' '+sgn(r.bonus)+'</b><div class="row" style="margin-top:6px"><input type="number" id="rn" inputmode="numeric" min="1" max="20" placeholder="natural d20" value="'+esc(keep)+'" style="width:130px"><button class="b alt sm" data-dig="1" type="button">🎲 Gooi voor mij</button><span id="rt" class="chip" style="font-size:14px;padding:5px 12px">—</span></div>'+
     '<div class="row" style="margin-top:6px"><button class="b sm" data-copy="1">Kopieer worp</button>'+(mine?'<button class="b alt sm" data-use="1">Gebruik in actie</button>':'')+'</div>';
   const upd=()=>{const nat=Number(p.querySelector('#rn').value); p.querySelector('#rt').textContent=(nat>=1&&nat<=20)?('= '+(nat+r.bonus)+(nat===20?' ✨':nat===1?' 💥':'')):'—'};
   p.querySelector('#rn').oninput=upd; upd();
@@ -2515,14 +2583,15 @@ function renderSheet(el,prefix){
       }
       if(q('[data-delchar]')){ if(confirm('Personage definitief wissen?')){const dk=sheetKey; sheetEdit=false; sheetKey=''; await db.ref('dnd/characters/'+dk).remove();} return; }
       if(q('[data-roll]')){sheetRoll=q('[data-roll]').dataset.roll; el.querySelectorAll('.rl').forEach(x=>x.classList.toggle('on',x.dataset.roll===sheetRoll)); updateRollPanel(el); const p=el.querySelector('#rollpanel'); if(p) p.scrollIntoView({block:'nearest'}); return;}
+      if(q('[data-dig]')){ const i=el.querySelector('#rn'); i.value=cid&&turn?DNDGemak.d20(digiKey(sheetRoll,sheetKey))[0]:DNDDice.rnd(20); /* buiten een beurt is het blad een rekenhulp: elke tik gooit opnieuw */ i.dispatchEvent(new Event('input')); return; }
       if(q('[data-copy]')){
         const c={k:sheetKey,...chars[sheetKey]}, r=findRoll(c,sheetRoll,sheetRage), nat=Number(el.querySelector('#rn').value);
-        if(r&&nat>=1&&nat<=20) copyText('[worp: '+rollText(r,nat)+']',q('[data-copy]')); else alert('Vul eerst je natural d20 in.');
+        if(r&&nat>=1&&nat<=20) copyText('[worp: '+rollText(r,nat)+(DNDGemak.isD20(digiKey(sheetRoll,sheetKey),nat)?' (digitaal)':'')+']',q('[data-copy]')); else alert('Vul eerst je natural d20 in.');
         return;
       }
       if(q('[data-use]')){
         const nat=Number(el.querySelector('#rn').value); if(!(nat>=1&&nat<=20)){alert('Vul eerst je natural d20 in.');return}
-        rollKey=sheetRoll; rollNat=String(nat); rollRage=sheetRage; setTab('game'); return;
+        rollKey=sheetRoll; rollNat=String(nat); rollNat2=''; rollAdv=''; rollRage=sheetRage; setTab('game'); return;
       }
     });
     el.addEventListener('change',e=>{ if(e.target.id==='shrage'){sheetRage=e.target.checked; renderSheet(el,prefix);} if(e.target.dataset&&e.target.dataset.newsys){newSys=e.target.value; renderSheet(el,prefix);} });
@@ -3262,13 +3331,35 @@ function renderCanon(){
   };
 }
 
+/* ---------- leesinstellingen (per apparaat, direct toegepast) ---------- */
+function optionsHtml(list,cur){return list.map(o=>'<option value="'+esc(o[0])+'"'+(String(cur)===String(o[0])?' selected':'')+'>'+esc(o[1])+'</option>').join('')}
+function voiceOptions(){return optionsHtml([['','Automatisch (Nederlands)']].concat(DNDGemak.voices().map(v=>[v.voiceURI,v.name])),DNDGemak.prefs().voice)}
+function readingCardHtml(){
+  const G=DNDGemak, p=G.prefs();
+  return '<div class="card"><h3>📖 Lezen en voorlezen</h3><small style="color:var(--mute)">Geldt alleen op dit apparaat en wordt meteen toegepast.</small><br><br>'+
+    '<label for="lsize">Lettergrootte van verhaal en dagboek</label><select id="lsize" data-lees="size">'+optionsHtml(G.SIZES,p.size)+'</select><br><br>'+
+    '<label for="ltheme">Achtergrond van de DM-tekst</label><select id="ltheme" data-lees="theme">'+optionsHtml(G.THEMES,p.theme)+'</select>'+
+    (G.canSpeak()?'<br><br><label for="lrate">Voorleessnelheid</label><select id="lrate" data-lees="rate">'+optionsHtml(G.RATES,p.rate)+'</select><br><br>'+
+      '<label for="lvoice">Stem</label><select id="lvoice" data-lees="voice">'+voiceOptions()+'</select>'+
+      (G.voices().length?'':'<br><small style="color:var(--mute)">Nog geen Nederlandse stem gevonden. Klinkt de test niet Nederlands, installeer er dan een in de spraakinstellingen van je apparaat.</small>')+
+      '<br><br><button class="b alt sm" id="ltest" type="button">🔊 Test de stem</button>':'<br><br><small style="color:var(--mute)">Deze browser kan niet voorlezen.</small>')+'</div>';
+}
+function wireReadingCard(){
+  document.querySelectorAll('[data-lees]').forEach(x=>x.onchange=()=>DNDGemak.setPref(x.dataset.lees,x.value));
+  const t=$('#ltest'); if(t) t.onclick=()=>DNDGemak.speak('test','Het vuur knettert zacht. Waar gaat de reis vandaag heen?');
+}
+/* stemmen komen in sommige browsers pas later binnen */
+if(window.speechSynthesis&&speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged',()=>{const s=$('#lvoice'); if(s&&document.activeElement!==s) s.innerHTML=voiceOptions()});
+window.addEventListener('pagehide',()=>DNDGemak.stop());
+DNDGemak.apply();
+
 /* ---------- Instellingen (globaal) ---------- */
 function renderSet(){
   const box=$('#setbox'); if(!box) return;
   if(box.contains(document.activeElement)&&document.activeElement.tagName==='INPUT') return;
   const ph=k=>cfg[k]?'(ingesteld; leeg laten = ongewijzigd)':'plak hier';
   const nperm=('Notification' in window)?Notification.permission:'niet ondersteund';
-  box.innerHTML=(screen==='camp'?BACK:'')+`<div class="card"><h3>🔔 Melding als je aan de beurt bent</h3>
+  box.innerHTML=(screen==='camp'?BACK:'')+readingCardHtml()+`<div class="card"><h3>🔔 Melding als je aan de beurt bent</h3>
   <label><input type="checkbox" id="snotify" ${notifyOn()?'checked':''}> Geluid, trilling en een titel-melding wanneer het jouw beurt is</label><br>
   <small style="color:var(--mute)">Systeemmelding (ook als dit tabblad op de achtergrond staat): <b>${esc(nperm)}</b>. Een melding komt alleen zolang deze pagina open staat; een echte push naar je telefoon bij een gesloten pagina kan niet zonder server.</small><br><br>
   <button class="b alt sm" id="snperm">Systeemmeldingen toestaan</button> <button class="b alt sm" id="sntest">Test de melding</button></div>
@@ -3288,6 +3379,7 @@ function renderSet(){
   <div class="card"><button class="b" id="ssave">Opslaan</button></div>
   ${screen==='camp'?'<div class="card"><h3>Verbruik (dit verhaal)</h3><div id="usage">…</div></div>':''}`;
   $('#sdm').value=cfg.dmMode||'gemini'; $('#ssumby').value=cfg.summaryBy||'app'; $('#stemp').value=cfg.temperature!=null?cfg.temperature:0.9;
+  wireReadingCard();
   $('#snotify').onchange=e=>{try{localStorage.setItem('dnd_notify',e.target.checked?'1':'0')}catch(x){}};
   $('#snperm').onclick=async()=>{ if(!('Notification' in window)){alert('Dit apparaat of deze browser ondersteunt geen systeemmeldingen (op iPhone alleen vanuit een aan het beginscherm toegevoegde app).');return} try{const r=await Notification.requestPermission(); alert('Systeemmeldingen: '+r)}catch(x){alert('Toestemming vragen mislukt')} renderSet(); };
   $('#sntest').onclick=()=>{ beep(); try{navigator.vibrate&&navigator.vibrate([120,60,120])}catch(x){} if('Notification' in window&&Notification.permission==='granted'){try{new Notification(uiName()+': jouw beurt',{body:'Dit is een test.',tag:'dnd-test'})}catch(x){}} };
