@@ -429,8 +429,9 @@ header>span{display:flex;align-items:center}
 <script src="tracker-ui.js?v=1"></script>
 <script src="undo.js?v=1"></script>
 <script src="hulp-regels.js?v=1"></script>
-<script src="hulp.js?v=3"></script>
+<script src="hulp.js?v=4"></script>
 <script src="sturing.js?v=1"></script>
+<script src="icons.js?v=1"></script>
 <script>
 "use strict";
 firebase.initializeApp({
@@ -520,7 +521,7 @@ function deepMerge(t,p){
 function sysMsg(text){return {type:'system',author:'systeem',text,t:Date.now()}}
 function on(ref,ev,fn){ref.on(ev,fn);listeners.push([ref,ev,fn])}
 function copyText(t,btn){
-  const done=()=>{if(btn){const o=btn.textContent;btn.textContent='Gekopieerd ✓';setTimeout(()=>btn.textContent=o,1500)}};
+  const done=()=>{if(btn){const o=btn.innerHTML;btn.textContent='Gekopieerd ✓';setTimeout(()=>btn.innerHTML=o,1500)}};
   if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done,()=>fallback());
   else fallback();
   function fallback(){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');done()}catch(e){alert('Kopiëren mislukt; selecteer de tekst handmatig.')}a.remove()}
