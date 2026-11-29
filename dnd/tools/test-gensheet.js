@@ -19,6 +19,16 @@ eq("dg skill", rl.find(r => r.key === "skill:Firearms").target, 50);
 const e1 = G.evaluate(dg, c, rl.find(r => r.key === "skill:Alertness"), { nat: 34, mod: 0 });
 eq("dg worp", e1.line, "Alertness: 34 vs 50 = Success");
 const e2 = G.evaluate(dg, c, rl.find(r => r.key === "skill:Alertness"), { nat: 34, mod: 20 });
+/* tabbladen op het blad van elk spelsysteem */
+RS.list().map(r => RS.get(r.id)).filter(R => R.sheet).forEach(R => {
+  const p = G.blank(R, "x"); p.name = "Proef"; p.equipment = "touw"; p.personality = "stil"; (R.sheet.extraText || []).forEach(x => { p[x[0]] = "inhoud " + x[0]; });
+  const html = G.viewHtml(R, p, { me: "x", open: {}, tab: "uitrusting" }), tabs = [...html.matchAll(/data-shtab="(\w+)"/g)].map(m => m[1]), panes = [...html.matchAll(/data-shpane="(\w+)"( hidden)?/g)];
+  const spells = (R.sheet.extraText || []).some(x => /^(spells|magicschool)$/.test(x[0]));
+  eq(R.id + " tabbladen", tabs.join(), ["acties", "spreuken", "uitrusting", "verhaal"].filter(t => t !== "spreuken" || spells).join());
+  eq(R.id + " alleen het gekozen tabblad zichtbaar", panes.filter(m => !m[2]).map(m => m[1]).join(), "uitrusting");
+  eq(R.id + " elke tekst staat er nog", ["touw", "stil"].concat((R.sheet.extraText || []).map(x => "inhoud " + x[0])).every(t => html.indexOf(t) >= 0), true);
+  eq(R.id + " onbekend tabblad valt terug op acties", /data-shpane="acties">/.test(G.viewHtml(R, p, { open: {}, tab: "spreukjes" })), true);
+});
 eq("dg worp +20", e2.line, "Alertness: 34 vs 70 (+20) = Success");
 eq("dg ongeldig", G.evaluate(dg, c, rl[0], { nat: 0 }), null);
 eq("dg 22 crit", G.evaluate(dg, c, rl.find(r => r.key === "skill:Search"), { nat: 22 }).j.label, "Critical Success");

@@ -226,6 +226,7 @@
   }
 
   /* ---------- weergave ---------- */
+  const TABS = [["acties", "Acties"], ["spreuken", "Spreuken"], ["uitrusting", "Uitrusting"], ["verhaal", "Verhaal"]];
   const mtr = (s, k) => { const v = s && s[k]; if (v == null) return null; if (typeof v === "object") { const cur = num(v.current != null ? v.current : v.cur, NaN), max = num(v.max, NaN); return isFinite(cur) ? { cur, max: isFinite(max) ? max : null } : null; } return isFinite(Number(v)) ? { cur: Number(v), max: null } : null; };
   function skillRow(R, c, s, ctx, key) {
     const kind = kindOf(R), on = ctx.rollKey === key ? " on" : "";
@@ -240,6 +241,8 @@
     const strip = sh.meters.map(m => { const l = live && mtr(live, m.k); const txt = l ? l.cur + (l.max != null ? " / " + l.max : "") : (m.start ? m.start(v) + " / " + mm[m.k] : String(mm[m.k])); return '<div' + (m.k === "luck" || m.k === "san" ? ' data-gr="' + m.k + '" class="rl"' : "") + '><small>' + esc(m.label) + '</small><b>' + esc(txt) + '</b></div>'; }).join("") + dv.map(d => '<div><small>' + esc(d.label) + '</small><b>' + esc(d.val) + '</b></div>').join("") + (sh.numbers || []).filter(n => !n.hide).map(n => '<div><small>' + esc(n.label) + '</small><b>' + esc(nums(R, c)[n.k]) + '</b></div>').join("");
     let h = '<div class="card sh"' + (c.dead ? ' style="opacity:.7"' : "") + '><div class="ppl">' + (ctx.avatar ? ctx.avatar(c.name) : "") + '<div><h3 style="margin:0">' + (c.dead ? "☠ " : "") + esc(c.name) + (c.dead ? ' <small style="color:var(--red)">(gesneuveld)</small>' : "") + '</h3><small style="color:var(--mute)">' + esc(R.label) + (c.profession ? " · " + esc(c.profession) : "") + (c.age ? " · " + esc(c.age) + " jaar" : "") + '</small><br><small style="color:var(--mute)">' + esc(c.player ? "Speler: " + c.player : "") + '</small></div></div></div>';
     h += '<div class="sh-strip">' + strip + '</div>';
+    /* onder de kop en de meters: tabbladen, net als bij het D&D-blad (wisselen regelt index.html) */
+    const top = h, panes = {}; h = "";
     const statTitle = sh.statMult > 1 ? "Stats (× " + sh.statMult + ")" : (kind === "pool" ? "Characteristics" : "Kenmerken");
     const statRows = sh.stats.map(k => { const r = findRoll(R, c, "stat:" + k); return '<div class="rl' + (ctx.rollKey === r.key ? " on" : "") + '" data-gr="' + r.key + '"><span><b>' + k + '</b> ' + (kind === "d100" || kind === "ose" || kind === "d20" ? stat(R, c, k) : "") + ' <small>' + esc(sh.statLabels[k] || "") + '</small></span><b>' + (kind === "d100" || kind === "ose" || kind === "d20" ? r.disp : kind === "2d6" ? sgn(stat(R, c, k)) : stat(R, c, k)) + '</b></div>'; }).join("");
     const grp = sh.skills.some(s => s.group) ? [...new Set(sh.skills.map(s => s.group || ""))] : [""];
@@ -249,12 +252,22 @@
     if (kind === "d20") h += '<div class="card"><h3>Initiative, saving throws en spells</h3>' + rollList(R, c).filter(r => r.key === "init" || r.key === "spellatk" || r.key.indexOf("save:") === 0).map(r => '<div class="rl' + (ctx.rollKey === r.key ? " on" : "") + '" data-gr="' + esc(r.key) + '"><span>' + esc(r.label) + '</span><b>' + esc(r.disp) + '</b></div>').join("") + '</div>';
     if (kind === "ose") h += '<div class="card"><h3>Attack en saving throws</h3>' + rollList(R, c).filter(r => r.rt === "atk" || r.rt === "save").map(r => '<div class="rl' + (ctx.rollKey === r.key ? " on" : "") + '" data-gr="' + esc(r.key) + '"><span>' + esc(r.label) + '</span><b>' + esc(r.disp) + '</b></div>').join("") + '</div>';
     (sh.lists || []).forEach(l => { const a = (c.lists && c.lists[l.k]) || []; if (a.length) h += '<div class="card"><h3>' + esc(l.label) + '</h3>' + a.map(x => '<div class="rl"><span>' + esc(x.name) + '</span><b>' + esc(x.score) + '</b></div>').join("") + '</div>'; });
-    const txt = (t, v2) => v2 ? '<details class="card" data-sec="' + esc(t) + '"' + (ctx.open && ctx.open[t] ? " open" : "") + '><summary>' + esc(t) + '</summary><div style="white-space:pre-wrap;font-size:14px">' + esc(v2) + '</div></details>' : "";
-    h += txt("Uitrusting", c.equipment) + (sh.extraText || []).map(x => txt(x[1].split(",")[0], c[x[0]])).join("") + txt("Persoonlijkheid", c.personality) + txt("Uiterlijk", c.appearance) + txt("Backstory", c.backstory) + (mine ? txt("Geheimen & DM-haken (alleen jij ziet dit)", [c.secrets && "Geheimen:\n" + c.secrets, c.dmHooks].filter(Boolean).join("\n\n")) : "");
-    if (sh.note) h += '<p style="color:var(--mute);font-size:13px">' + esc(sh.note) + '</p>';
+    /* open: staat hij standaard open (spreuken en uitrusting hebben een eigen tabblad) */
+    const txt = (t, v2, open) => v2 ? '<details class="card" data-sec="' + esc(t) + '"' + ((ctx.open && ctx.open[t] !== undefined ? ctx.open[t] : open) ? " open" : "") + '><summary>' + esc(t) + '</summary><div style="white-space:pre-wrap;font-size:14px">' + esc(v2) + '</div></details>' : "";
+    /* elk vrij tekstveld van het spelsysteem hoort bij een tabblad; wat niet herkend wordt komt bij het verhaal */
+    const tabOf = x => /^(spells|magicschool)$/.test(x[0]) ? "spreuken" : /^(talents|force|training|conditions|feats)$/.test(x[0]) ? "acties" : x[0] === "armor" ? "uitrusting" : "verhaal";
+    const extraTxt = (tab, open) => (sh.extraText || []).filter(x => tabOf(x) === tab).map(x => txt(x[1].split(",")[0], c[x[0]], open)).join("");
+    panes.acties = h + extraTxt("acties") + (sh.note ? '<p style="color:var(--mute);font-size:13px">' + esc(sh.note) + '</p>' : "");
+    panes.spreuken = extraTxt("spreuken", true);
+    panes.uitrusting = txt("Uitrusting", c.equipment, true) + extraTxt("uitrusting", true);
+    h = extraTxt("verhaal") + txt("Persoonlijkheid", c.personality) + txt("Uiterlijk", c.appearance) + txt("Backstory", c.backstory) + (mine ? txt("Geheimen & DM-haken (alleen jij ziet dit)", [c.secrets && "Geheimen:\n" + c.secrets, c.dmHooks].filter(Boolean).join("\n\n")) : "");
     h += '<div class="row" style="margin-bottom:8px"><button class="b alt sm" data-gedit="1">✎ Bewerk blad</button>' + (c.k && c.k !== "_preview" ? '<button class="b alt sm" data-gdead="1">' + (c.dead ? "↩ Weer actief maken" : "☠ Gesneuveld / gepensioneerd") + '</button>' : "") + '</div>';
-    h += '<div id="gsroll" class="card rollpanel" style="display:none"></div>';
-    return '<div class="psh">' + h + '</div>';
+    panes.verhaal = h;
+    const tabs = TABS.filter(t => panes[t[0]]), cur = tabs.some(t => t[0] === ctx.tab) ? ctx.tab : "acties";
+    return '<div class="psh">' + top + '<div class="shtabs" role="tablist" aria-label="Onderdelen van het karakterblad">' +
+      tabs.map(t => '<button type="button" role="tab" data-shtab="' + t[0] + '" aria-selected="' + (t[0] === cur) + '">' + t[1] + '</button>').join("") + '</div>' +
+      tabs.map(t => '<div role="tabpanel" data-shpane="' + t[0] + '"' + (t[0] === cur ? "" : " hidden") + '>' + panes[t[0]] + '</div>').join("") +
+      '<div id="gsroll" class="card rollpanel" style="display:none"></div></div>';
   }
   function rollPanel(R, c, ctx) {
     const r = ctx.rollKey && findRoll(R, c, ctx.rollKey), p = ctx.panel; if (!p) return;
@@ -344,5 +357,5 @@
     out.textContent = r ? K.hint(r) : "—"; return "";
   }
   function rowDigital(R, c, root, o) { const K = roller(R), r = o.key ? findRoll(R, c, o.key) : null; if (!r) return; K.read(R, root, o); K.digital(R, root, c, r, o); }
-  return { vars, stat, skillBase, skillVal, extraSkills, meterMax, derived, aboveBase, blank, rollStats, rollList, findRoll, matchCheck, evaluate, sheetText, render, rowHtml, rowUpdate, rowDigital, kindOf, esc };
+  return { viewHtml, vars, stat, skillBase, skillVal, extraSkills, meterMax, derived, aboveBase, blank, rollStats, rollList, findRoll, matchCheck, evaluate, sheetText, render, rowHtml, rowUpdate, rowDigital, kindOf, esc };
 });
