@@ -373,6 +373,27 @@ header>span{display:flex;align-items:center}
 @media(max-width:600px){.status .doenrow{margin-top:3px}.status .doenrow button.b.sm{font-size:12px;padding:3px 9px}}
 /* knoppen "Mijn status" en "Wat kan ik doen?" naast elkaar */
 .doenrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:5px}.doenrow:empty{display:none}.doenrow .trkline{margin-top:0}
+/* scènekop: het beeld van de huidige plek boven het verhaal */
+#scenebar.scene{position:relative;flex:none;height:150px;padding:0;overflow:hidden;transition:height .15s ease .25s}
+#scenebar.scene img{display:block;width:100%;height:100%;object-fit:cover;cursor:zoom-in}
+.scenetext{position:absolute;left:0;right:0;bottom:0;padding:22px 12px 5px;background:linear-gradient(transparent,rgba(8,6,4,.92));pointer-events:none;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-shadow:0 1px 3px #000}
+.scenetext b{font-size:16px;font-weight:normal;letter-spacing:.04em;margin-right:10px}.scenetext span{color:var(--text);font-size:12px}
+@media(max-width:600px){#scenebar.scene{height:90px}.scenetext b{font-size:14px}}
+/* tijdens typen, bij een open worp, in een gevecht en op een laag scherm blijft alleen de regel tekst over */
+#gamemain:has(#act:focus) #scenebar.scene,#gamemain:has(.rollbar.open) #scenebar.scene,.battle #scenebar.scene{height:24px;transition-delay:0s}
+#gamemain:has(#act:focus) #scenebar.scene img,#gamemain:has(.rollbar.open) #scenebar.scene img,.battle #scenebar.scene img{visibility:hidden}
+@media(max-height:700px){#scenebar.scene{height:24px}#scenebar.scene img{visibility:hidden}}
+@media(min-width:1000px){#gamemain:has(.rollbar.open) #scenebar.scene{height:150px}#gamemain:has(.rollbar.open) #scenebar.scene img,#gamemain:has(#act:focus) #scenebar.scene img{visibility:visible}#gamemain:has(#act:focus) #scenebar.scene{height:150px}}
+/* omslagkaarten op het hoofdmenu */
+.cover{position:relative;display:block;width:100%;height:118px;padding:0;border:1px solid #5a4a36;border-radius:8px;overflow:hidden;background:radial-gradient(ellipse at 50% 20%,#34291f,#16110d);color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.cover.hero{height:170px;margin-bottom:8px}
+.cover img{display:block;width:100%;height:100%;object-fit:cover}
+.cover .emblem{display:flex;align-items:center;justify-content:center;height:100%;padding-bottom:26px;box-sizing:border-box;opacity:.85}.cover .emblem svg{width:62px;height:62px}.cover.hero .emblem svg{width:84px;height:84px}
+.cover .ct{position:absolute;left:0;right:0;bottom:0;padding:26px 10px 7px;background:linear-gradient(transparent,rgba(8,6,4,.92));text-shadow:0 1px 3px #000}
+.cover .ct b{display:block;font-size:17px;color:#f3df9c;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.cover.hero .ct b{font-size:21px}
+.cover .ct small{color:var(--text)}
+.save .row{justify-content:space-between;flex-wrap:nowrap;align-items:flex-start;margin-top:6px}
+#savelist{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:0 10px;align-items:start}
 /* sturing.js: grenzen en feedback */
 .grens{display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid #4a3d30;padding:7px 0}.grens small{display:block;color:var(--mute)}
 #fbnote{width:100%;min-height:80px}
@@ -431,7 +452,7 @@ header>span{display:flex;align-items:center}
 <script src="hulp-regels.js?v=1"></script>
 <script src="hulp.js?v=4"></script>
 <script src="sturing.js?v=1"></script>
-<script src="icons.js?v=1"></script>
+<script src="icons.js?v=2"></script>
 <script>
 "use strict";
 firebase.initializeApp({
@@ -624,6 +645,7 @@ function showMenu(view){
   if(view==='create') return menuCreate();
   main.innerHTML=`<div class="scroll">
   <div class="card">
+    <div id="herobox"></div>
     <button class="b" id="goon" style="width:100%;font-size:19px;padding:14px">▶ Ga verder</button>
     <div id="goonsub" style="text-align:center;color:var(--mute);font-size:14px;margin:4px 0 10px"></div>
     <button class="b alt" id="newst" style="width:100%">＋ Nieuw verhaal</button>
@@ -760,16 +782,40 @@ function partyLine(x){
   const l=Object.entries(x.party).map(([n,k])=>'<b>'+esc(n)+'</b> '+(k&&chars[k]?'('+esc(chars[k].name)+')':'<span style="color:#d9a441">(nog geen personage)</span>'));
   return l.length?'<br><small>🎭 '+l.join(' · ')+'</small>':'';
 }
+/* omslag van een verhaal: het beeld van de plek waar het nu is; zonder beeld het embleem van de setting */
+const covers={}; /* verhaal -> {at, img, name} */
+function coverArt(i){
+  const c=covers[i], x=index[i]||{};
+  if(c&&c.img) return '<img src="'+c.img+'" alt="">';
+  return '<span class="emblem">'+(window.DNDSettingIcons?DNDSettingIcons.svg(x.settingId||'middenaarde'):'')+'</span>';
+}
+function coverHtml(i,kind){
+  const x=index[i], c=covers[i];
+  return '<button type="button" class="cover '+kind+'" data-open="'+i+'" data-cover="'+i+'" aria-label="Open '+esc(x.title)+'"><span class="art">'+coverArt(i)+'</span><span class="ct"><b>'+esc(x.title)+'</b><small>'+esc((c&&c.name)||'')+'</small></span></button>';
+}
+/* één keer per verhaal en laatste speelmoment ophalen; alleen de huidige plek en dat ene beeld */
+async function loadCover(i){
+  const at=(index[i]&&index[i].lastPlayed)||0; if(covers[i]&&covers[i].at===at) return;
+  const c=covers[i]=Object.assign({},covers[i],{at});
+  try{
+    const k=(await db.ref(cp('scene',i)).get()).val(); const l=k?(await db.ref(tblPath('locations',i)+'/'+k).get()).val():null;
+    c.img=(l&&l.img)||''; c.name=(l&&l.name)||'';
+  }catch(e){ delete covers[i]; return; }
+  if(screen!=='menu') return;
+  document.querySelectorAll('[data-cover]').forEach(b=>{ if(b.dataset.cover!==i) return; b.querySelector('.art').innerHTML=coverArt(i); b.querySelector('.ct small').textContent=covers[i].name; });
+}
 function renderIndex(){
   if(screen!=='menu'||!$('#savelist')) return;
   const id=latestId(), g=$('#goon');
   g.disabled=!id;
   $('#goonsub').innerHTML=id?(esc(index[id].title)+' · ronde '+(index[id].round||0)+' · '+new Date(index[id].lastPlayed||index[id].created||0).toLocaleDateString('nl-NL')+partyLine(index[id])):'Nog geen verhaal: begin met "Nieuw verhaal".';
   const ids=Object.keys(index).sort((a,b)=>(index[b].lastPlayed||0)-(index[a].lastPlayed||0));
+  const hero=$('#herobox'); if(hero){ hero.innerHTML=id?coverHtml(id,'hero'):''; }
   $('#savelist').innerHTML=ids.map(i=>{const x=index[i];
-    return '<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div style="min-width:0"><b>'+esc(x.title)+'</b><br><small style="color:var(--mute)">ronde '+(x.round||0)+' · '+new Date(x.lastPlayed||0).toLocaleDateString('nl-NL')+'</small>'+partyLine(x)+'</div><button class="b sm" data-open="'+i+'">Open</button></div>'+
+    return '<div class="card save">'+(i===id?'':coverHtml(i,''))+'<div class="row"><div style="min-width:0">'+(i===id?'<b>'+esc(x.title)+'</b><br>':'')+'<small style="color:var(--mute)">ronde '+(x.round||0)+' · '+new Date(x.lastPlayed||0).toLocaleDateString('nl-NL')+'</small>'+partyLine(x)+'</div><button class="b sm" data-open="'+i+'">Open</button></div>'+
     '<details><summary>Beheer</summary><div class="row"><button class="b alt sm" data-ren="'+i+'">Hernoem</button><button class="b red sm" data-del="'+i+'">Wis</button></div></details></div>'}).join('')||'<small>Geen savegames.</small>';
-  $('#savelist').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>enterCampaign(b.dataset.open));
+  main.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>enterCampaign(b.dataset.open));
+  ids.forEach(loadCover);
   $('#savelist').querySelectorAll('[data-ren]').forEach(b=>b.onclick=()=>{const v=prompt('Nieuwe naam:',index[b.dataset.ren].title);if(v&&v.trim())db.ref('dnd/campaignIndex/'+b.dataset.ren+'/title').set(v.trim())});
   $('#savelist').querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
     const x=index[b.dataset.del];
@@ -1084,7 +1130,7 @@ function renderGame(){
     } else if(m.type==='narration') inner=story(txt)+(chips?'<div class="rolls">'+chips+'</div>':'')+chg;
     else if(pts.length) inner='<div class="mrow"><div class="pts"><img class="pt" src="'+npcs[pts[0][0]].img+'" data-zoom="'+pts[0][0]+'" alt="'+esc(pts[0][1])+'"></div><div class="mtxt">'+body+'</div></div>';
     else inner=body;
-    if(m.type==='narration'&&m.loc&&locs[m.loc]&&locs[m.loc].img) inner='<img class="locpic" src="'+locs[m.loc].img+'" data-zoom="loc:'+m.loc+'" alt="'+esc(locs[m.loc].name||'')+'" title="'+esc(locs[m.loc].name||'')+'">'+inner;
+    if(m.type==='narration'&&m.loc&&m.loc!==sceneArt()&&locs[m.loc]&&locs[m.loc].img) inner='<img class="locpic" src="'+locs[m.loc].img+'" data-zoom="loc:'+m.loc+'" alt="'+esc(locs[m.loc].name||'')+'" title="'+esc(locs[m.loc].name||'')+'">'+inner;
     let acts='';
     if(m.type==='narration'&&m._k){
       if(editKey===m._k) inner=(retold===m._k?'<small>Nieuwe versie van de DM. Kijk hem na en kies Opslaan, of Annuleer om de oude tekst te houden. Worpen en Stand veranderen niet.</small>':'')+'<textarea id="editta" style="min-height:160px;color:#2b2012;background:#fff8e6">'+esc(editDraft)+'</textarea><div class="acts"><button data-act="editsave" data-k="'+m._k+'">Opslaan</button><button data-act="editcancel">Annuleer</button></div>';
@@ -1638,13 +1684,23 @@ function renderGoal(){
   const b=$('#goalbar'); if(!b) return; const c=myChar(), g=goalOf(getState(),c&&c.name), t=g?'🎯 Doel: '+g:'';
   if(b.textContent!==t) b.textContent=t; b.onclick=()=>{ diaryTab='opd'; setTab('diary'); };
 }
+/* met een beeld van de huidige plek wordt de locatieregel een scènekop; zonder beeld blijft het de gewone regel */
+function sceneArt(){const k=sceneSlug(); return k&&locs[k]&&locs[k].img?k:''}
+function renderScene(sb,loc,bits){
+  const k=sceneArt();
+  if(!k){ if(sb.dataset.sig){ sb.className=''; delete sb.dataset.sig; } sb.textContent=bits.join(' · '); return; }
+  const l=locs[k], title=loc||l.name||'', rest=bits.filter((b,i)=>!(loc&&i===0)).join(' · '), sig=[k,title,rest,l.img.length].join('|');
+  if(sb.dataset.sig===sig) return;
+  sb.dataset.sig=sig; sb.className='scene';
+  sb.innerHTML='<img src="'+l.img+'" data-zoom="loc:'+k+'" alt="'+esc(l.name||title)+'"><div class="scenetext"><b>📍 '+esc(title)+'</b><span>'+esc(rest)+'</span></div>';
+}
 function renderParty(){
   renderGoal();
   const S=getState(), sb=$('#scenebar'), pb=$('#partybar'), ps=$('#partyside'); if(!sb||!pb) return;
   const g=S.inGame||{}, pcs=Object.entries(S.pcs||{});
   const loc=g.location||g.plaats||(pcs[0]&&pcs[0][1]&&pcs[0][1].location)||'';
   const bits=[loc&&'📍 '+loc,g.date&&'📅 '+g.date,g.timeOfDay].filter(Boolean);
-  sb.textContent=bits.join(' · ');
+  renderScene(sb,loc,bits);
   const members=[...pcs.map(([k,v])=>({name:(v&&v.name)||k,c:v||{}})),...Object.entries(S.companions||{}).map(([k,v])=>({name:(v&&v.name)||k,c:v||{},comp:true}))];
   const phtml=members.map(m=>{
     const c=m.c, hp=hpOf(c);
@@ -1888,6 +1944,7 @@ function renderSide(){
   const q=listOf((S.quests||{}).open).map(t=>'<div class="q">'+esc(t)+'</div>').join('')||'<small style="color:var(--mute)">Geen open opdrachten.</small>';
   const html=locationCard()+'<h2>Personen</h2>'+peopleHtml(S)+'<h2>Opdrachten</h2>'+q;
   if(html!==lastSide){lastSide=html; el.innerHTML=html;}
+  const art=sceneArt(); el.querySelectorAll('img.locimg').forEach(i=>{i.hidden=!!art&&i.dataset.zoom==='loc:'+art});
 }
 async function loadMemories(C){
   const arr=DNDSturing.split((await db.ref(cp('memories',C)).get()).val()).memories;

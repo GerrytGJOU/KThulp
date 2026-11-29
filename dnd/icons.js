@@ -99,7 +99,7 @@
     Object.keys(NAV).map(k => 'nav button[data-t="' + k + '"]{--nav:' + maskUrl(NAV[k]) + "}").join("");
 
   /* Alleen deze onderdelen van de bediening; nooit verhaaltekst, ingetypte tekst of tekenvlakken. */
-  const ZONES = "button,h1,h2,h3,h4,summary,label,.chip,.rc,.edited,.trkline,.dmbusy,#scenebar,#statusbar,#goalbar,.msg.loc b,small,.invgold,.hkstep";
+  const ZONES = "button,h1,h2,h3,h4,summary,label,.chip,.rc,.edited,.trkline,.dmbusy,#scenebar,#statusbar,#goalbar,.msg.loc b,small,.invgold,.hkstep,#initbar";
   const SKIP = "textarea,input,select,svg,script,style,.mtxt,.mpar,.otheract>:not(summary)";
   function decorateText(node) {
     const text = node.nodeValue, parent = node.parentNode; if (!parent || !text || !find().test(text)) return;
