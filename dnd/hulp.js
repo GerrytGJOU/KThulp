@@ -105,6 +105,7 @@
     ["Het verhaal", "Op <b>Spel</b> lees je wat de DM vertelt. Tik op een <u>gestippelde naam</u> voor wat je over die persoon of plek weet. Met <b>🔊</b> hoor je de tekst. Tik op een kaart in de partybalk voor hulpbronnen en condities."],
     ["Jouw beurt", "Typ onderin wat je doet, in gewone woorden. Vraagt de DM een worp, open dan <b>🎲 Worp</b>: kies de worp, vul je dobbelsteen in of tik <b>Gooi voor mij</b>. Daarna <b>Verstuur</b>."],
     ["Weet je niet wat kan?", "Speel je D&amp;D, tik dan <b>❔ Wat kan ik doen?</b> voor je aanvallen, spreuken en andere mogelijkheden. Alles wat je zelf bedenkt mag ook."],
+    ["Het scènebeeld", "Boven het verhaal zie je waar je bent. Met het pijltje op het beeld maak je het kleiner of groter; uitzetten kan onder <b>Instellingen</b>."],
     ["Terugkijken", "<b>Dagboek</b> bewaart samenvattingen, opdrachten, brieven en wat je weet, met een zoekfunctie. <b>Karakter</b> is je blad, met tabbladen voor acties, spreuken, uitrusting en verhaal. <b>Kaart</b> opent bij de partij; met ⤢ zie je de hele wereld."],
     ["Samen sturen", "Onder de laatste vertelling geef je met <b>👍</b> en <b>👎</b> aan waar je meer of minder van wilt; onder <b>⋯</b> staan bewerken en terugdraaien. Onder <b>Meer → Grenzen van dit verhaal</b> zet je wat niet mag voorkomen. De DM houdt er rekening mee."],
     ["Instellen", "Onder <b>Meer → Instellingen</b> kies je lettergrootte, achtergrond, voorleesstem en een melding als je aan de beurt bent. Daar staat ook hoe je de app op je beginscherm zet."]

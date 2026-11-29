@@ -396,6 +396,16 @@ header>span{display:flex;align-items:center}
 .tile:hover,.tile:focus-visible{border-color:var(--gold)}
 .tile .ti{font-size:26px;line-height:1.1;color:var(--gold)}.tile .ti .vicon{width:30px;height:30px;color:var(--gold)}
 .tile b{font-size:15px}.tile small{color:var(--mute);font-size:12px;line-height:1.3}
+/* scènekop klein (instelling "Lezen en voorlezen" of de knop op de kop) */
+.scenesize{position:absolute;top:4px;right:6px;width:32px;height:28px;padding:0;font:inherit;font-size:15px;line-height:1;cursor:pointer;color:var(--gold);background:rgba(14,10,8,.75);border:1px solid rgba(200,162,74,.6);border-radius:6px}
+body.scene-klein #scenebar.scene{height:46px}
+body.scene-klein .scenetext{padding-top:10px;padding-right:48px}
+body.scene-klein .scenesize{top:9px}
+body.scene-klein .battle #scenebar.scene{height:24px}
+#gamemain:has(#act:focus) .scenesize,#gamemain:has(.rollbar.open) .scenesize,.battle .scenesize{display:none}
+@media(max-height:700px){body.scene-klein #scenebar.scene{height:24px}.scenesize{display:none}}
+@media(min-width:1000px){body.scene-klein #scenebar.scene,body.scene-klein #gamemain:has(.rollbar.open) #scenebar.scene,body.scene-klein #gamemain:has(#act:focus) #scenebar.scene{height:64px}#gamemain:has(.rollbar.open) .scenesize,#gamemain:has(#act:focus) .scenesize{display:block}}
+.tiles.menutiles{margin-top:14px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}@media(max-width:600px){.menutiles .tile:last-child:nth-child(odd){grid-column:1/-1;min-height:0}}
 /* omslagkaarten op het hoofdmenu */
 .cover{position:relative;display:block;width:100%;height:118px;padding:0;border:1px solid #5a4a36;border-radius:8px;overflow:hidden;background:radial-gradient(ellipse at 50% 20%,#34291f,#16110d);color:var(--text);font:inherit;text-align:left;cursor:pointer}
 .cover.hero{height:170px;margin-bottom:8px}
@@ -429,7 +439,7 @@ header>span{display:flex;align-items:center}
 <script src="settings-factory.js?v=1"></script>
 <script src="settings-spec.js?v=1"></script>
 <script src="dobbel.js?v=2"></script>
-<script src="gemak.js?v=1"></script>
+<script src="gemak.js?v=2"></script>
 <script src="settings-rulesets.js?v=1"></script>
 <script src="settings-rulesets-d100.js?v=1"></script>
 <script src="settings-rulesets-other.js?v=4"></script>
@@ -462,7 +472,7 @@ header>span{display:flex;align-items:center}
 <script src="tracker-ui.js?v=1"></script>
 <script src="undo.js?v=1"></script>
 <script src="hulp-regels.js?v=1"></script>
-<script src="hulp.js?v=5"></script>
+<script src="hulp.js?v=6"></script>
 <script src="sturing.js?v=1"></script>
 <script src="icons.js?v=2"></script>
 <script>
@@ -664,9 +674,7 @@ function showMenu(view){
     <div id="newform"></div>
   </div>
   <h2>Savegames</h2><div id="savelist"></div>
-  <div class="row" style="margin-top:14px"><button class="b alt" id="tonpcs" style="flex:1">🖼 Portretten &amp; NPC's</button><button class="b alt" id="toset" style="flex:1">⚙ Instellingen</button></div>
-  <div class="row" style="margin-top:8px"><button class="b alt" id="tosettings" style="flex:1">🌍 Settings</button></div>
-  <div class="row" style="margin-top:8px"><button class="b alt" id="tochars" style="flex:1">🧾 Karakterblad</button><button class="b alt" id="tocreate" style="flex:1">🧙 Personage maken</button></div>
+  <div class="tiles menutiles">${tile('id="tocreate"','🧙','Personage maken','Stap voor stap een nieuw personage')+tile('id="tochars"','🧾','Karakterblad','Bladen bekijken en bewerken')+tile('id="tonpcs"','🖼',"Portretten en NPC's",'Beelden van personen en plekken')+tile('id="tosettings"','🌍','Settings','Werelden bekijken, kopiëren en maken')+tile('id="toset"','⚙','Instellingen','Lezen, melding, DM en sleutels')}</div>
   </div>`;
   $('#goon').onclick=()=>{const id=latestId(); if(id) enterCampaign(id)};
   $('#newst').onclick=newStoryForm;
@@ -1025,10 +1033,10 @@ function renderTable(){
   if(screen!=='camp'||!window.PartyTable) return;
   PartyTable.render($('#tablebox'),{data:ptData,cid:cid,me:me,players:playerNames(),npcs:npcs,esc:esc,db:db,base:cp('partyTable')});
 }
+function tile(attr,icon,title,sub){return '<button type="button" class="tile" '+attr+'><span class="ti">'+icon+'</span><b>'+title+'</b><small>'+sub+'</small></button>'}
 function renderMore(){
   if(screen!=='camp') return;
   const ptOn=ptData&&ptData.open&&window.PartyTable, ptDot=ptOn&&me&&PartyTable.needsMe(ptData,me.name,playerNames())?' ●':'';
-  const tile=(attr,icon,title,sub)=>'<button type="button" class="tile" '+attr+'><span class="ti">'+icon+'</span><b>'+title+'</b><small>'+sub+'</small></button>';
   $('#morebox').innerHTML='<div class="tiles">'+(ptOn?tile('data-goto="table"','🧵','Tafel der Draden'+ptDot,'Gesprekken en keuzes over de partij'):'')+
     tile('data-goto="grens"','🛡','Grenzen'+(boundCount()?' ('+boundCount()+')':''),'Wat niet in dit verhaal voorkomt')+
     tile('data-goto="stand"','📜','Stand en versies','Wat de DM bijhoudt, met eerdere versies')+
@@ -1039,6 +1047,7 @@ function renderMore(){
   $('#tolib').onclick=()=>{ libWant=cid; showMenu('npcs'); };
 }
 
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-scenesize]'); if(b){ DNDGemak.setPref('scene',b.dataset.scenesize); renderGame(); const n=$('#scenebar .scenesize'); if(n) n.focus(); } });
 document.addEventListener('click',e=>{ const p=e.target.closest('#partybar .pc'); if(p&&!e.target.closest('[data-zoom]')) p.parentNode.classList.toggle('open'); });
 
 /* ---------- samen sturen: grenzen en feedback (logica in sturing.js) ---------- */
@@ -1703,14 +1712,15 @@ function renderGoal(){
   if(b.textContent!==t) b.textContent=t; b.onclick=()=>{ diaryTab='opd'; setTab('diary'); };
 }
 /* met een beeld van de huidige plek wordt de locatieregel een scènekop; zonder beeld blijft het de gewone regel */
-function sceneArt(){const k=sceneSlug(); return k&&locs[k]&&locs[k].img?k:''}
+function sceneArt(){if(DNDGemak.prefs().scene==='uit') return ''; const k=sceneSlug(); return k&&locs[k]&&locs[k].img?k:''}
 function renderScene(sb,loc,bits){
   const k=sceneArt();
   if(!k){ if(sb.dataset.sig){ sb.className=''; delete sb.dataset.sig; } sb.textContent=bits.join(' · '); return; }
-  const l=locs[k], title=loc||l.name||'', rest=bits.filter((b,i)=>!(loc&&i===0)).join(' · '), sig=[k,title,rest,l.img.length].join('|');
+  const l=locs[k], title=loc||l.name||'', rest=bits.filter((b,i)=>!(loc&&i===0)).join(' · '), small=DNDGemak.prefs().scene==='klein', sig=[k,title,rest,l.img.length,small].join('|');
   if(sb.dataset.sig===sig) return;
   sb.dataset.sig=sig; sb.className='scene';
-  sb.innerHTML='<img src="'+l.img+'" data-zoom="loc:'+k+'" alt="'+esc(l.name||title)+'"><div class="scenetext"><b>📍 '+esc(title)+'</b><span>'+esc(rest)+'</span></div>';
+  sb.innerHTML='<img src="'+l.img+'" data-zoom="loc:'+k+'" alt="'+esc(l.name||title)+'"><div class="scenetext"><b>📍 '+esc(title)+'</b><span>'+esc(rest)+'</span></div>'+
+    '<button type="button" class="scenesize" data-scenesize="'+(small?'groot':'klein')+'" aria-label="Scènebeeld '+(small?'groter':'kleiner')+'" title="Scènebeeld '+(small?'groter':'kleiner')+'">'+(small?'▾':'▴')+'</button>';
 }
 function renderParty(){
   renderGoal();
@@ -3584,7 +3594,8 @@ function readingCardHtml(){
   const G=DNDGemak, p=G.prefs();
   return '<div class="card"><h3>📖 Lezen en voorlezen</h3><small style="color:var(--mute)">Geldt alleen op dit apparaat en wordt meteen toegepast.</small><br><br>'+
     '<label for="lsize">Lettergrootte van verhaal en dagboek</label><select id="lsize" data-lees="size">'+optionsHtml(G.SIZES,p.size)+'</select><br><br>'+
-    '<label for="ltheme">Achtergrond van de DM-tekst</label><select id="ltheme" data-lees="theme">'+optionsHtml(G.THEMES,p.theme)+'</select>'+
+    '<label for="ltheme">Achtergrond van de DM-tekst</label><select id="ltheme" data-lees="theme">'+optionsHtml(G.THEMES,p.theme)+'</select><br><br>'+
+    '<label for="lscene">Scènebeeld boven het verhaal</label><select id="lscene" data-lees="scene">'+optionsHtml(G.SCENES,p.scene)+'</select>'+
     (G.canSpeak()?'<br><br><label for="lrate">Voorleessnelheid</label><select id="lrate" data-lees="rate">'+optionsHtml(G.RATES,p.rate)+'</select><br><br>'+
       '<label for="lvoice">Stem</label><select id="lvoice" data-lees="voice">'+voiceOptions()+'</select>'+
       (G.voices().length?'':'<br><small style="color:var(--mute)">Nog geen Nederlandse stem gevonden. Klinkt de test niet Nederlands, installeer er dan een in de spraakinstellingen van je apparaat.</small>')+
