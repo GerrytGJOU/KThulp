@@ -8,6 +8,11 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="favicon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Verhalenvuur">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#14110f">
 <title>Verhalenvuur TTRPG</title>
 <style>
@@ -348,6 +353,12 @@ header>span{display:flex;align-items:center}
 .hkres{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
 .inv.feat .nm{text-decoration-color:rgba(90,60,20,.9)}
 .spelltext{white-space:pre-wrap;font-size:14px;line-height:1.6}
+/* knoppen "Mijn status" en "Wat kan ik doen?" naast elkaar */
+.doenrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:5px}.doenrow:empty{display:none}.doenrow .trkline{margin-top:0}
+/* sturing.js: grenzen en feedback */
+.acts button[data-fb][aria-pressed="true"]{background:#7a5a1c;color:#fff;border-color:#7a5a1c}
+.grens{display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid #4a3d30;padding:7px 0}.grens small{display:block;color:var(--mute)}
+#fbnote{width:100%;min-height:80px}
 </style>
 </head>
 <body>
@@ -401,7 +412,8 @@ header>span{display:flex;align-items:center}
 <script src="tracker-ui.js?v=1"></script>
 <script src="undo.js?v=1"></script>
 <script src="hulp-regels.js?v=1"></script>
-<script src="hulp.js?v=1"></script>
+<script src="hulp.js?v=2"></script>
+<script src="sturing.js?v=1"></script>
 <script>
 "use strict";
 firebase.initializeApp({
@@ -580,7 +592,7 @@ function latestId(){
 }
 function leaveCampaign(){DNDGemak.stop(); closeNameCard(); DNDHulp.close(); campSet=null; libCid=null; composeRound=null; standShown=''; undoRound=null; retold=''; setTimeout(ctxChanged,0); /* na de wissel van cid: titel, kop en footer volgen de setting van de campagne */
   listeners.forEach(([r,e,f])=>r.off(e,f));listeners=[];
-  cid=null;turn=null;canon={};mapData=null;mapSel=null;mapView={s:1,x:0,y:0,init:false,map:null};sceneKey='';editKey=null;threadShow=10;seenNarr=null;msgs=[];oocs=[];pending={};stateStr="{}";draft="";rollDraft="";
+  cid=null;turn=null;memData={};canon={};mapData=null;mapSel=null;mapView={s:1,x:0,y:0,init:false,map:null};sceneKey='';editKey=null;threadShow=10;seenNarr=null;msgs=[];oocs=[];pending={};stateStr="{}";draft="";rollDraft="";
 }
 let menuView='home';
 function updateBack(){const b=$('#topback'); if(b) b.style.display=(screen==='camp'||menuView!=='home')?'flex':'none';}
@@ -893,6 +905,7 @@ function enterCampaign(id){
   <section class="tab" id="t-stand"><div class="scroll" id="standbox"></div></section>
   <section class="tab" id="t-canon"><div class="scroll" id="canonbox"></div></section>
   <section class="tab" id="t-set"><div class="scroll" id="setbox"></div></section>
+  <section class="tab" id="t-grens"><div class="scroll" id="grensbox"></div></section>
   <nav><button data-t="game">Spel</button><button data-t="diary">Dagboek</button><button data-t="sheet">Karakter</button><button data-t="map">Kaart</button><button data-t="more">Meer</button></nav>`;
   document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>setTab(b.dataset.t));
   ['input','change','click'].forEach(ev=>$('#compose').addEventListener(ev,saveDraft));
@@ -917,15 +930,16 @@ function enterCampaign(id){
   on(mq,'value',s=>{msgs=[];s.forEach(c=>{msgs.push({...c.val(),_k:c.key})});renderGame()});
   const oq=db.ref(cp('ooc')).limitToLast(200);
   on(oq,'value',s=>{oocs=[];s.forEach(c=>{oocs.push(c.val())});renderOoc()});
+  on(db.ref(cp('memories')),'value',s=>{memData=s.val()||{}; if(tab==='grens')renderBounds(); if(tab==='more')renderMore(); if(tab==='diary'&&diaryTab==='weet')loadMemories(cid); renderGame()});
   setTab('game');
   if(!DNDHulp.seen()) DNDHulp.showHelp(true);
 }
 function setTab(t){
   tab=t;
   document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.id==='t-'+t));
-  const navT=(t==='stand'||t==='canon'||t==='set'||t==='table')?'more':t;
+  const navT=(t==='stand'||t==='canon'||t==='set'||t==='table'||t==='grens')?'more':t;
   document.querySelectorAll('nav button').forEach(x=>{const on=x.dataset.t===navT; x.classList.toggle('on',on); if(on) x.setAttribute('aria-current','page'); else x.removeAttribute('aria-current')});
-  ({game:renderGame,ooc:renderOoc,diary:renderDiary,map:renderMap,more:renderMore,sheet:renderSheetTab,stand:renderStand,canon:renderCanon,set:renderSet,table:renderTable})[t]();
+  ({game:renderGame,ooc:renderOoc,diary:renderDiary,map:renderMap,more:renderMore,sheet:renderSheetTab,stand:renderStand,canon:renderCanon,set:renderSet,table:renderTable,grens:renderBounds})[t]();
 }
 document.addEventListener('click',e=>{const g=e.target.closest('[data-goto]'); if(g&&screen==='camp') setTab(g.dataset.goto)});
 const BACK='<button class="b alt sm" data-goto="more" style="margin-bottom:8px">‹ Meer</button>';
@@ -938,8 +952,50 @@ function renderTable(){
 function renderMore(){
   if(screen!=='camp') return;
   const ptOn=ptData&&ptData.open&&window.PartyTable, ptDot=ptOn&&me&&PartyTable.needsMe(ptData,me.name,playerNames())?' ●':'';
-  $('#morebox').innerHTML=(ptOn?'<button class="b alt more-btn" data-goto="table">🧵 Tafel der Draden'+ptDot+'</button>':'')+'<button class="b alt more-btn" data-goto="stand">📜 Stand en versies</button><button class="b alt more-btn" data-goto="canon">📚 Canon (documenten)</button><button class="b alt more-btn" id="tolib">🖼 Portretten &amp; locaties van dit verhaal</button><button class="b alt more-btn" data-goto="set">⚙ Instellingen en verbruik</button>';
+  $('#morebox').innerHTML=(ptOn?'<button class="b alt more-btn" data-goto="table">🧵 Tafel der Draden'+ptDot+'</button>':'')+'<button class="b alt more-btn" data-goto="grens">🛡 Grenzen van dit verhaal'+(boundCount()?' ('+boundCount()+')':'')+'</button><button class="b alt more-btn" data-goto="stand">📜 Stand en versies</button><button class="b alt more-btn" data-goto="canon">📚 Canon (documenten)</button><button class="b alt more-btn" id="tolib">🖼 Portretten &amp; locaties van dit verhaal</button><button class="b alt more-btn" data-goto="set">⚙ Instellingen en verbruik</button>';
   $('#tolib').onclick=()=>{ libWant=cid; showMenu('npcs'); };
+}
+
+/* ---------- samen sturen: grenzen en feedback (logica in sturing.js) ---------- */
+let memData={};
+function boundCount(){return DNDSturing.split(memData).boundaries.length}
+function myFeedback(k){return memData[DNDSturing.feedbackKey(k,me.uid)]||null}
+function feedbackButtons(k){
+  const f=myFeedback(k), btn=(dir,txt)=>'<button data-act="fb" data-fb="'+dir+'" data-k="'+k+'" aria-pressed="'+!!(f&&f.dir===dir)+'" title="Alleen de DM gebruikt dit om bij te sturen">'+txt+'</button>';
+  return btn('meer','👍 Meer hiervan')+btn('minder','👎 Minder hiervan')+(f?'<button data-act="fbnote" data-k="'+k+'">💬 '+(f.note?'Reden aanpassen':'Waarom?')+'</button>':'');
+}
+function saveFailed(e){alert('Opslaan mislukt: '+e.message)}
+function writeFeedback(k,dir,note){
+  const m=msgs.find(x=>x._k===k); if(!m) return Promise.resolve();
+  return db.ref(cp('memories/'+DNDSturing.feedbackKey(k,me.uid))).set(DNDSturing.feedback({dir,msg:k,round:m.round,by:me.name,narration:m.text,note},Date.now())).catch(saveFailed);
+}
+/* nog een keer dezelfde knop haalt de feedback weer weg */
+function setFeedback(k,dir){
+  const f=myFeedback(k);
+  if(f&&f.dir===dir) return db.ref(cp('memories/'+DNDSturing.feedbackKey(k,me.uid))).remove().catch(saveFailed);
+  return writeFeedback(k,dir,f?f.note:'');
+}
+function askFeedbackNote(k){
+  const f=myFeedback(k); if(!f) return;
+  DNDHulp.open({label:'Reden bij je feedback',html:'<h3>'+(f.dir==='meer'?'Meer':'Minder')+' hiervan</h3><label for="fbnote">Wat precies? (mag leeg blijven)</label><textarea id="fbnote" maxlength="300" placeholder="bv. de gesprekken met Elrond, minder lange beschrijvingen">'+esc(f.note||'')+'</textarea><div class="row" style="margin-top:8px"><button type="button" class="b" id="fbsave">Bewaar</button></div>',
+    wire:box=>{box.querySelector('#fbsave').onclick=()=>{const v=box.querySelector('#fbnote').value; DNDHulp.close(); writeFeedback(k,f.dir,v)}}},true);
+}
+function renderBounds(){
+  if(screen!=='camp') return;
+  const box=$('#grensbox'), typed=box.querySelector('#gtopic'), keep=typed?typed.value:'', lv=box.querySelector('#glevel'), keepL=lv?lv.value:'nooit', focus=document.activeElement===typed;
+  const l=DNDSturing.split(memData).boundaries, have=new Set(l.map(x=>x.topic.toLowerCase()));
+  box.innerHTML=BACK+'<div class="card"><h3>🛡 Grenzen van dit verhaal</h3><div>Wat wil je niet in dit verhaal tegenkomen? De DM houdt zich eraan. Er staat niet bij wie een grens heeft gezet en je hoeft niets uit te leggen.</div></div>'+
+    '<div class="card">'+(l.map(x=>'<div class="grens"><div><b>'+esc(x.topic)+'</b><small>'+esc(DNDSturing.levelLabel(x.level))+'</small></div><button type="button" class="b alt sm" data-gdel="'+esc(x.k)+'" aria-label="Grens weghalen: '+esc(x.topic)+'">✕</button></div>').join('')||'<small style="color:var(--mute)">Nog geen grenzen.</small>')+'</div>'+
+    '<div class="card"><label for="gtopic">Onderwerp</label><input type="text" id="gtopic" maxlength="120" placeholder="bv. spinnen" value="'+esc(keep)+'"><br><br><label for="glevel">Hoe streng?</label><select id="glevel">'+optionsHtml(DNDSturing.LEVELS,keepL)+'</select><br><br><button type="button" class="b" id="gadd">Voeg toe</button>'+
+    '<div class="row" style="margin-top:10px">'+DNDSturing.SUGGESTIONS.filter(s=>!have.has(s.toLowerCase())).map(s=>'<button type="button" class="b alt sm" data-gsug="'+esc(s)+'">'+esc(s)+'</button>').join('')+'</div></div>';
+  const add=()=>{ const g=DNDSturing.boundary(box.querySelector('#gtopic').value,box.querySelector('#glevel').value,Date.now()); if(!g) return;
+    const old=l.find(x=>x.topic.toLowerCase()===g.topic.toLowerCase()), ref=old?db.ref(cp('memories/'+old.k)):db.ref(cp('memories')).push();
+    box.querySelector('#gtopic').value=''; ref.set(g).catch(saveFailed); };
+  box.querySelector('#gadd').onclick=add;
+  box.querySelector('#gtopic').onkeydown=e=>{if(e.key==='Enter') add()};
+  box.querySelectorAll('[data-gsug]').forEach(b=>b.onclick=()=>{box.querySelector('#gtopic').value=b.dataset.gsug; box.querySelector('#gadd').focus()});
+  box.querySelectorAll('[data-gdel]').forEach(b=>b.onclick=()=>{const x=l.find(y=>y.k===b.dataset.gdel); if(x&&confirm('Grens "'+x.topic+'" weghalen? Overleg dit eerst met wie hem kan hebben gezet.')) db.ref(cp('memories/'+x.k)).remove().catch(saveFailed)});
+  if(focus) box.querySelector('#gtopic').focus();
 }
 
 /* ---------- spel ---------- */
@@ -1011,7 +1067,7 @@ function renderGame(){
     let acts='';
     if(m.type==='narration'&&m._k){
       if(editKey===m._k) inner=(retold===m._k?'<small>Nieuwe versie van de DM. Kijk hem na en kies Opslaan, of Annuleer om de oude tekst te houden. Worpen en Stand veranderen niet.</small>':'')+'<textarea id="editta" style="min-height:160px;color:#2b2012;background:#fff8e6">'+esc(editDraft)+'</textarea><div class="acts"><button data-act="editsave" data-k="'+m._k+'">Opslaan</button><button data-act="editcancel">Annuleer</button></div>';
-      else acts='<div class="acts">'+(DNDGemak.canSpeak()?speakButton(m._k):'')+'<button data-act="edit" data-k="'+m._k+'">✎ Bewerk</button>'+(m._k===lastNarr&&canAct&&retellProvider()?'<button data-act="retell" data-k="'+m._k+'"'+(retelling?' disabled':'')+'>'+(retelling?'✍ Bezig…':'✍ Anders vertellen')+'</button>':'')+(m._k===lastNarr&&canAct&&undoRound!==null&&undoRound===m.round?'<button data-act="regen">↻ Beurt opnieuw</button>'+(bigModelName()?'<button data-act="regenbig">↻ Sterker model</button>':'')+'<button data-act="undo">↶ Terug</button>':'')+'</div>';
+      else acts='<div class="acts">'+(DNDGemak.canSpeak()?speakButton(m._k):'')+(m._k===lastNarr?feedbackButtons(m._k):'')+'<button data-act="edit" data-k="'+m._k+'">✎ Bewerk</button>'+(m._k===lastNarr&&canAct&&retellProvider()?'<button data-act="retell" data-k="'+m._k+'"'+(retelling?' disabled':'')+'>'+(retelling?'✍ Bezig…':'✍ Anders vertellen')+'</button>':'')+(m._k===lastNarr&&canAct&&undoRound!==null&&undoRound===m.round?'<button data-act="regen">↻ Beurt opnieuw</button>'+(bigModelName()?'<button data-act="regenbig">↻ Sterker model</button>':'')+'<button data-act="undo">↶ Terug</button>':'')+'</div>';
     }
     const bew=m.edited&&editKey!==m._k?'<small class="edited">✎ aangepast door '+esc(m.edited.by||'?')+' (ronde '+esc(m.edited.round)+')</small>':'';
     let out='<div class="msg '+cls+'">'+(who?'<div class="who">'+who+'</div>':'')+inner+bew+acts+'</div>';
@@ -1072,7 +1128,7 @@ function renderGame(){
     st+='<br><small>(blind) Een andere speler heeft ingediend.</small>';
   }
   const mc0=myChar();
-  sb.innerHTML=st+TrackUI.line()+(mc0&&!isGen(mc0)?'<div><button type="button" class="b alt sm" data-doen="1">❔ Wat kan ik doen?</button></div>':'');
+  sb.innerHTML=st+'<div class="doenrow">'+TrackUI.line()+(mc0&&!isGen(mc0)?'<button type="button" class="b alt sm" data-doen="1">❔ Wat kan ik doen?</button>':'')+'</div>';
   if(!myTurn&&!mine){
     const mc=myChar(), esc2=s=>String(s).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
     const addr=[me.name].concat(mc&&mc.name?[mc.name]:[]).some(n=>new RegExp('(^|[^\\p{L}])'+esc2(n)+'($|[^\\p{L}])','iu').test(turn.prompt||''));
@@ -1387,14 +1443,14 @@ async function resolve(retry,forceGemini){
     const hist=recent.slice(-10).filter(m=>m.type!=='system').map(m=>(m.type==='narration'?'DM':m.author)+': '+m.text).join('\n\n');
     const logs=[];lS.forEach(c=>{logs.push(c.val())});
     const sums=[]; smS.forEach(c=>{sums.push(c.val().text)});
-    const mems=[]; meS.forEach(c=>{mems.push('- '+c.val().text)});
+    const memBlocks=DNDSturing.dmBlocks(meS.val()).join('\n\n');
     const world=woS.val()||null; const worldTxt=(world&&window.DNDWorld)?DNDWorld.worldContext(world,{hay:hay,region:world.sceneRegion,maxChars:4500}):'';
     const compTxt=(world&&window.DNDWorld)?DNDWorld.companionSheets(world,DNDWorld.partyLevel(campChars(C))):'';
     const notes=dnS.val()||{}; const notesTxt=Object.entries(notes).map(([k,v])=>'- '+k+': '+v).join('\n');
     const sheets=campChars(C).filter(c=>c.player&&!c.dead).map(c=>isGen(c)?DNDGenSheet.sheetText(RSof(c),c):sheetText(c)).join('\n\n');
     const npcNames=Object.values(npcs).filter(n=>!n.forPlayer).map(n=>n.name);
     const user=
-`# SPELERS (awaiting bevat altijd de SPELERNAAM, nooit de naam van het personage)\n${allNames.map(n=>{const pk=party&&party[n]; const c=pk?chars[pk]:Object.values(chars||{}).find(x=>x&&x.player===n);return n+(c?' (speelt '+c.name+')':'')}).join(', ')}\n\n# CANON\n${canonTxt||'(nog leeg)'}\n\n# KARAKTERBLADEN (rekenkundig leidend; de Stand heeft de actuele HP)\n${sheets||'(geen)'}\n\n# SAMENVATTING VAN EERDERE RONDES\n${sums.join('\n')||'(nog geen)'}\n\n# HERINNERINGEN VAN DE SPELERS (bindend)\n${mems.join('\n')||'(geen)'}\n\n# BEKENDE NPC'S (voor "speakers")\n${npcNames.join(', ')||'(nog geen)'}\n\n# LOGBOEK (laatste 40)\n${logs.slice(-40).map(l=>'- ['+(l.inGameDate||'')+'] '+l.fact).join('\n')||'(leeg)'}\n\n# ACTUELE STAND\n${JSON.stringify(Archive.compact(state))}\n\n# OPEN OPDRACHTEN (een echt nieuwe scène sluit hierop aan; gewone beurten en dialoog hoeven dat niet)\n${listOf((state.quests||{}).open).map(t=>'- '+t).join('\n')||'(geen)'}\n\n# WERELDSTATUS (stabiele IDs; wijzig alleen via worldDelta)\n${worldTxt||'(niet actief)'}\n\n# KAARTPLAATSEN (kies hieruit het id voor "place")
+`# SPELERS (awaiting bevat altijd de SPELERNAAM, nooit de naam van het personage)\n${allNames.map(n=>{const pk=party&&party[n]; const c=pk?chars[pk]:Object.values(chars||{}).find(x=>x&&x.player===n);return n+(c?' (speelt '+c.name+')':'')}).join(', ')}\n\n# CANON\n${canonTxt||'(nog leeg)'}\n\n# KARAKTERBLADEN (rekenkundig leidend; de Stand heeft de actuele HP)\n${sheets||'(geen)'}\n\n# SAMENVATTING VAN EERDERE RONDES\n${sums.join('\n')||'(nog geen)'}\n\n${memBlocks}\n\n# BEKENDE NPC'S (voor "speakers")\n${npcNames.join(', ')||'(nog geen)'}\n\n# LOGBOEK (laatste 40)\n${logs.slice(-40).map(l=>'- ['+(l.inGameDate||'')+'] '+l.fact).join('\n')||'(leeg)'}\n\n# ACTUELE STAND\n${JSON.stringify(Archive.compact(state))}\n\n# OPEN OPDRACHTEN (een echt nieuwe scène sluit hierop aan; gewone beurten en dialoog hoeven dat niet)\n${listOf((state.quests||{}).open).map(t=>'- '+t).join('\n')||'(geen)'}\n\n# WERELDSTATUS (stabiele IDs; wijzig alleen via worldDelta)\n${worldTxt||'(niet actief)'}\n\n# KAARTPLAATSEN (kies hieruit het id voor "place")
 ${mapOn()?MapL().ids.join(', '):''}
 
 ${compTxt?'# COMPANION-LEVEL (actieve companions zijn altijd van het level van de PC\'s; dit komt bovenop het canon-statblock)\n'+compTxt+'\n\n':''}# DM-NOTITIES (privé: nooit tonen of citeren)\n${notesTxt||'(nog geen)'}\n\n# RECENTE GESCHIEDENIS\n${hist||'(begin van het verhaal)'}\n\n# VOORGEGOOIDE DOBBELSTENEN VOOR NPC/VIJAND (in volgorde gebruiken)\n${JSON.stringify(rollDice())}\n\n# ACTIES DEZE RONDE\n${pend.length?pend.map(p=>p.name+': '+p.text).join('\n'):'(geen: open het verhaal met de startsituatie uit canon/stand)'}`;
@@ -1671,6 +1727,8 @@ function threadClick(e){
   const nm=e.target.closest('[data-nm]'); if(nm){openNameCard(nm); return}
   const b=e.target.closest('[data-act]'); if(!b) return;
   const a=b.dataset.act, k=b.dataset.k;
+  if(a==='fb'){ setFeedback(k,b.dataset.fb); return; }
+  if(a==='fbnote'){ askFeedbackNote(k); return; }
   if(a==='speak'){ if(DNDGemak.speaking()===k) DNDGemak.stop(); else{ const m=msgs.find(x=>x._k===k); if(m) DNDGemak.speak(k,m.text||''); } return; }
   if(a==='doc'){ openDocs.add(k); closedSecs.delete('stukken'); diaryTab='stuk'; setTab('diary'); const d=[...document.querySelectorAll('details[data-doc]')].find(x=>x.dataset.doc===k); if(d) d.scrollIntoView({block:'start'}); }
   else if(a==='older'){const th=$('#thread'), h0=th.scrollHeight, t0=th.scrollTop; threadShow+=20; renderGame(); th.scrollTop=t0+(th.scrollHeight-h0);}
@@ -1725,7 +1783,8 @@ async function retell(k){
   try{
     const acties=msgs.filter(x=>(x.type==='action'||x.type==='pass')&&x.round===m.round-1).map(x=>x.author+': '+x.text).join(nl);
     const worpen=(m.rolls||[]).map(r=>r.who+' '+r.what+': '+r.total+(r.result?' ('+r.result+')':'')).join(nl);
-    const r=await callLLM(RETELLSYS,['# ACTIES VAN DE SPELERS',acties||'(geen)','','# WORPEN VAN DE SPELLEIDER',worpen||'(geen)','','# VERTELLING OM TE HERSCHRIJVEN',m.text].join(nl),null,false,{maxOut:1500});
+    const grenzen=DNDSturing.dmBoundaries((await db.ref(cp('memories',C)).get()).val());
+    const r=await callLLM(RETELLSYS,[grenzen,'','# ACTIES VAN DE SPELERS',acties||'(geen)','','# WORPEN VAN DE SPELLEIDER',worpen||'(geen)','','# VERTELLING OM TE HERSCHRIJVEN',m.text].join(nl),null,false,{maxOut:1500});
     const txt=String(r.txt||'').trim(), nu=msgs.find(x=>x._k===k);
     if(!txt||cid!==C||!nu||nu.text!==m.text||editKey) return; /* intussen veranderd of iemand is aan het bewerken */
     editKey=k; editDraft=txt; retold=k;
@@ -1800,7 +1859,7 @@ function renderSide(){
   if(html!==lastSide){lastSide=html; el.innerHTML=html;}
 }
 async function loadMemories(C){
-  const ms=await db.ref(cp('memories',C)).get(); const arr=[]; ms.forEach(c=>{arr.push({k:c.key,...c.val()})});
+  const arr=DNDSturing.split((await db.ref(cp('memories',C)).get()).val()).memories;
   if(screen!=='camp'||cid!==C||!$('#mem')) return;
   $('#mem').innerHTML='<h2>🧠 Herinneringen</h2><small style="color:var(--mute)">Feiten of correcties die de DM elke beurt als bindend meeneemt.</small>'+
     arr.map(a=>'<div class="q">'+esc(a.text)+' <button class="b alt sm" data-mdel="'+a.k+'">✕</button></div>').join('')+
@@ -3398,13 +3457,35 @@ if(window.speechSynthesis&&speechSynthesis.addEventListener) speechSynthesis.add
 window.addEventListener('pagehide',()=>DNDGemak.stop());
 DNDGemak.apply();
 
+/* ---------- op het beginscherm zetten ---------- */
+let installEvent=null;
+function installed(){return !!((window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone)}
+function installCardHtml(){
+  let body;
+  if(installed()) body='Je gebruikt de app al vanaf je beginscherm.';
+  else{
+    const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+    body=(installEvent?'<button type="button" class="b" id="inst">Zet op mijn beginscherm</button><br><br>':'')+
+      (ios?'Op iPhone en iPad: open deze pagina in <b>Safari</b>, tik op de <b>deelknop</b> en kies <b>Zet op beginscherm</b>. Daar log je de eerste keer opnieuw in.'
+          :'Open het menu van je browser en kies <b>App installeren</b> of <b>Toevoegen aan startscherm</b>.')+
+      '<br><small style="color:var(--mute)">Je krijgt een eigen icoon en de app opent zonder adresbalk. Een melding terwijl de app dicht is, komt er niet door.</small>';
+  }
+  return '<div class="card"><h3>📱 Op je beginscherm</h3>'+body+'</div>';
+}
+function wireInstallCard(){
+  const b=$('#inst'); if(!b) return;
+  b.onclick=async()=>{ const e=installEvent; if(!e) return; installEvent=null; try{ await e.prompt(); }catch(x){} renderSet(); };
+}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault(); installEvent=e; if($('#setbox')&&$('#setbox').offsetParent) renderSet()});
+window.addEventListener('appinstalled',()=>{installEvent=null});
+
 /* ---------- Instellingen (globaal) ---------- */
 function renderSet(){
   const box=$('#setbox'); if(!box) return;
   if(box.contains(document.activeElement)&&document.activeElement.tagName==='INPUT') return;
   const ph=k=>cfg[k]?'(ingesteld; leeg laten = ongewijzigd)':'plak hier';
   const nperm=('Notification' in window)?Notification.permission:'niet ondersteund';
-  box.innerHTML=(screen==='camp'?BACK:'')+readingCardHtml()+`<div class="card"><h3>🔔 Melding als je aan de beurt bent</h3>
+  box.innerHTML=(screen==='camp'?BACK:'')+readingCardHtml()+installCardHtml()+`<div class="card"><h3>🔔 Melding als je aan de beurt bent</h3>
   <label><input type="checkbox" id="snotify" ${notifyOn()?'checked':''}> Geluid, trilling en een titel-melding wanneer het jouw beurt is</label><br>
   <small style="color:var(--mute)">Systeemmelding (ook als dit tabblad op de achtergrond staat): <b>${esc(nperm)}</b>. Een melding komt alleen zolang deze pagina open staat; een echte push naar je telefoon bij een gesloten pagina kan niet zonder server.</small><br><br>
   <button class="b alt sm" id="snperm">Systeemmeldingen toestaan</button> <button class="b alt sm" id="sntest">Test de melding</button></div>
@@ -3424,7 +3505,7 @@ function renderSet(){
   <div class="card"><button class="b" id="ssave">Opslaan</button></div>
   ${screen==='camp'?'<div class="card"><h3>Verbruik (dit verhaal)</h3><div id="usage">…</div></div>':''}`;
   $('#sdm').value=cfg.dmMode||'gemini'; $('#ssumby').value=cfg.summaryBy||'app'; $('#stemp').value=cfg.temperature!=null?cfg.temperature:0.9;
-  wireReadingCard();
+  wireReadingCard(); wireInstallCard();
   $('#snotify').onchange=e=>{try{localStorage.setItem('dnd_notify',e.target.checked?'1':'0')}catch(x){}};
   $('#snperm').onclick=async()=>{ if(!('Notification' in window)){alert('Dit apparaat of deze browser ondersteunt geen systeemmeldingen (op iPhone alleen vanuit een aan het beginscherm toegevoegde app).');return} try{const r=await Notification.requestPermission(); alert('Systeemmeldingen: '+r)}catch(x){alert('Toestemming vragen mislukt')} renderSet(); };
   $('#sntest').onclick=()=>{ beep(); try{navigator.vibrate&&navigator.vibrate([120,60,120])}catch(x){} if('Notification' in window&&Notification.permission==='granted'){try{new Notification(uiName()+': jouw beurt',{body:'Dit is een test.',tag:'dnd-test'})}catch(x){}} };

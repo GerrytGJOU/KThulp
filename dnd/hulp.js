@@ -106,7 +106,8 @@
     ["Jouw beurt", "Typ onderin wat je doet, in gewone woorden. Vraagt de DM een worp, open dan <b>🎲 Worp</b>: kies de worp, vul je dobbelsteen in of tik <b>Gooi voor mij</b>. Daarna <b>Verstuur</b>."],
     ["Weet je niet wat kan?", "Speel je D&amp;D, tik dan <b>❔ Wat kan ik doen?</b> voor je aanvallen, spreuken en andere mogelijkheden. Alles wat je zelf bedenkt mag ook."],
     ["Terugkijken", "<b>Dagboek</b> bewaart samenvattingen, opdrachten, brieven en wat je weet, met een zoekfunctie. <b>Karakter</b> is je blad, <b>Kaart</b> de wereld."],
-    ["Instellen", "Onder <b>Meer → Instellingen</b> kies je lettergrootte, achtergrond, voorleesstem en een melding als je aan de beurt bent."]
+    ["Samen sturen", "Onder de laatste vertelling geef je aan waar je <b>meer</b> of <b>minder</b> van wilt. Onder <b>Meer → Grenzen van dit verhaal</b> zet je wat niet mag voorkomen. De DM houdt er rekening mee."],
+    ["Instellen", "Onder <b>Meer → Instellingen</b> kies je lettergrootte, achtergrond, voorleesstem en een melding als je aan de beurt bent. Daar staat ook hoe je de app op je beginscherm zet."]
   ];
   const guideHtml = () => GUIDE.map(g => '<div class="hkstep"><b>' + g[0] + "</b><div>" + g[1] + "</div></div>").join("");
   const SEEN = "dnd_uitleg_gezien";

@@ -64,6 +64,9 @@ Een worp van een speler komt binnen als `[worp: ...]` in zijn actie (zie `player
 - Eerder gevonden stukken die nog ontbreken: voeg ze tussen twee beurten toe met `state-patch`.
 - Na een wijziging aan `dnd/archive.js`: `node dnd/tools/test-archive.js`.
 
+## Grenzen en feedback (alle settings)
+`context` toont, als ze er zijn, de blokken **GRENZEN VAN DE SPELERS** en **FEEDBACK VAN DE SPELERS**. Grenzen zijn bindend en gaan boven canon en setting ("nooit": komt niet voor; "alleen buiten beeld": aanduiden zonder beschrijven). Feedback is een voorkeur: stuur geleidelijk bij. Noem geen van beide in de vertelling. Ze staan in `memories` met een veld `kind`; neem ze ook mee bij `retell`.
+
 ## Bijhouden
 - De spelers passen in de app zelf hulpbronnen, concentratie, condities, death saves en rusten aan (knop "Mijn status", alleen terwijl de beurt op hen wacht). `context` meldt dit onder BIJHOUDEN; `apply` wist het logje (`selfLog`). Zie de regel BIJHOUDEN in de systeemprompt.
 - Na een wijziging aan `dnd/tracker.js`: `node dnd/tools/test-tracker.js`.

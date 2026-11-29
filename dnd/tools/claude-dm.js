@@ -32,6 +32,7 @@ const PROJECT = "kthulp-certamen";
 const World = require("../world.js");
 const Archive = require("../archive.js"); /* stukken: nieuwe markeren, lange tekst inkorten */
 const Tracker = require("../tracker.js"); /* hulpbronnen, concentratie, death saves */
+const Sturing = require("../sturing.js"); /* grenzen en feedback van de spelers */
 const BattleMap = require("../battlemap.js"); /* gevechtskaart: controle en tekstweergave */
 const MapData = require("../map-data.js"), MapLib = require("../map-lib.js");
 let MAPL = null; /* kaartlaag van de setting van deze campagne (null = geen kaart) */
@@ -287,7 +288,7 @@ function cmdContext(cid, flags) {
   out.push(cparts.join(flags.canon ? "\n\n" : "\n"));
   out.push("# KARAKTERBLADEN\n" + vals(chars).filter(c => c.player).map(c => isGen(c) ? GenSheet.sheetText(Rulesets.get(c.ruleset), c) : sheetText(c)).join("\n") || "(geen)");
   out.push("# SAMENVATTINGEN\n" + (sortedVals(sums).map(s => "(ronde " + s.fromRound + "-" + s.toRound + ") " + s.text).join("\n") || "(geen)"));
-  out.push("# HERINNERINGEN VAN DE SPELERS (bindend)\n" + (sortedVals(mem).map(m => "- " + m.text).join("\n") || "(geen)"));
+  Sturing.dmBlocks(mem).forEach(b => out.push(b)); /* herinneringen, grenzen en feedback van de spelers */
   out.push("# BEKENDE NPC'S (exacte namen voor speakers)\n" + (vals(npcs).filter(n => !n.forPlayer).map(n => n.name).join(", ") || "(geen)"));
   const hayV = (JSON.stringify(state) + " " + sortedVals(msgs).slice(-10).map(m => m.text).join(" ") + " " + pend.map(p => p.text).join(" ") + " " + Object.values(notes).join(" ")).toLowerCase();
   const visN = vals(npcs).filter(n => !n.forPlayer && n.visual && n.name && hayV.includes(String(n.name).toLowerCase()));
