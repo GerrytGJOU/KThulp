@@ -66,16 +66,26 @@ function pushId() {
 }
 const wp = (cid, p) => "campaigns/" + cid + "/world/" + p;
 
-/* zelfde stijl als makePrompt() in de app (index.html) */
-const STYLE = "Classic hand-drawn / painterly Tolkien-style tabletop RPG fantasy illustration: traditional details, visible ink outlines, atmospheric lighting, believable anatomy, historical materials.";
-function portraitPrompt(name, visual) {
-  return STYLE + "\nSquare head-and-shoulders character portrait of " + name + ", facing the viewer in a slight three-quarter view, plain dark muted background with subtle texture.\n" +
-    "Character: " + (visual || "(no description yet)") + "\n" +
-    "If this is a character from Tolkien's books, follow the written descriptions in the books, not the likeness of any film actor.\n" +
-    "Avoid: photorealism, cartoon or anime look, 3D game render, modern clothing or objects, text, captions, watermarks, logos, borders, extra people, extra fingers, deformed hands.";
+/* Beeldstijl van een verhaal buiten Midden-aarde (snapshot van de setting, anders de ingebouwde setting); null = Midden-aarde. */
+function styleOf(cid) {
+  let snap = null, id = null;
+  try { const raw = get("/dnd/campaigns/" + cid + "/setting"); snap = raw ? JSON.parse(raw) : null; } catch (e) { snap = null; }
+  if (!(snap && snap.id)) { try { id = get("/dnd/campaignIndex/" + cid + "/settingId"); } catch (e) { id = null; } }
+  const s = snap && snap.id ? Settings.resolve(snap) : Settings.get(id || Settings.DEFAULT_ID);
+  return s.id === Settings.DEFAULT_ID ? null : s.style;
 }
 
-function locPrompt(name, visual) {
+/* zelfde stijl als makePrompt() in de app (index.html) */
+const STYLE = "Classic hand-drawn / painterly Tolkien-style tabletop RPG fantasy illustration: traditional details, visible ink outlines, atmospheric lighting, believable anatomy, historical materials.";
+function portraitPrompt(name, visual, st) {
+  return (st ? st.base : STYLE) + "\nSquare head-and-shoulders character portrait of " + name + ", facing the viewer in a slight three-quarter view, plain dark muted background with subtle texture.\n" +
+    "Character: " + (visual || "(no description yet)") + "\n" +
+    (st ? st.portraitNote : "If this is a character from Tolkien's books, follow the written descriptions in the books, not the likeness of any film actor.") + "\n" +
+    ((st && st.portraitAvoid) || "Avoid: photorealism, cartoon or anime look, 3D game render, modern clothing or objects, text, captions, watermarks, logos, borders, extra people, extra fingers, deformed hands.");
+}
+
+function locPrompt(name, visual, st) {
+  if (st) return st.base + "\nWide landscape illustration (3:2) of the location " + name + ": " + (visual || "(no description yet)") + "\nNo prominent characters unless described. " + st.locNote + "\n" + st.avoid;
   return STYLE + "\nWide landscape illustration (3:2) of the location " + name + ": " + (visual || "(no description yet)") + "\nNo prominent characters unless described. If this is a place from Tolkien's books, follow the written descriptions in the books.\n" +
     "Avoid: photorealism, cartoon or anime look, 3D game render, modern objects, text, captions, watermarks, logos, borders.";
 }
@@ -111,7 +121,7 @@ function briefLocation(cid, world, job) {
   const loc = (world.locations || {})[job.subject] || {}, key = locKeyOf(job, loc), g = get("/dnd/" + T(cid, "locations") + "/" + key) || {};
   const out = { job: job.id, type: job.type, status: job.status, locationId: job.subject, locationName: loc.name, appName: job.appName || loc.name, region: loc.region, canonTag: loc.canon, locKey: key, hasImageAlready: !!g.img };
   out.visual = g.visual || null; out.visualStatus = g.visualStatus || (g.visual ? "approved-or-legacy" : "missing");
-  out.chatgptPrompt = g.visual ? locPrompt(job.appName || loc.name, g.visual) : null;
+  out.chatgptPrompt = g.visual ? locPrompt(job.appName || loc.name, g.visual, styleOf(cid)) : null;
   out.instructions = g.visual
     ? "1) Plak ALLEEN chatgptPrompt in ChatGPT. 2) Download het resultaat. 3) node dnd/tools/jobs.js import-location " + cid + " " + job.id + " <bestand>. Controleer eerst of het beeld klopt met 'visual' (landschap/interieur, geen personen, geen tekst)."
     : "Er is nog geen beschrijving. Maak een JSON-bestand {\"visual\": \"<Engelse beschrijving voor een landschaps- of interieurillustratie, 2-4 zinnen: ligging, bouwstijl, materialen, vegetatie, licht, sfeer>\", \"desc\": \"<1-2 Nederlandse zinnen voor de spelers>\"} uit speler-zichtbare bronnen (voor Tolkien-plaatsen de boeken, niet de films; verder wat in de verhaalberichten en canon B1/B2/E3 staat). Gebruik NOOIT DM-geheime canon (C1, C2, M-documenten, CMP, dmnotes) en onthul niets wat de spelers nog niet weten (Stille Net, Kaartmaker, e.d.). Is er geen bron, verzin dan een neutrale, geloofwaardige invulling die het verhaal niet vastlegt (ligging van open plekken blijft vaag). Bewaar met set-visual (status 'proposed') en lees de opdracht daarna opnieuw met brief. Meld in je eindrapport dat de beschrijving een voorstel is.";
@@ -126,7 +136,7 @@ function brief(cid, world, job) {
     out.hasImageAlready = !!g.img;
     out.npcRole = { goal: npc.goal || null, note: npc.note || null, location: npc.location || null, role: npc.role || null };
     out.visual = g.visual || null; out.visualStatus = g.visualStatus || (g.visual ? "approved-or-legacy" : "missing");
-    out.chatgptPrompt = g.visual ? portraitPrompt(npc.name, g.visual) : null;
+    out.chatgptPrompt = g.visual ? portraitPrompt(npc.name, g.visual, styleOf(cid)) : null;
     out.instructions = g.visual
       ? "1) Plak ALLEEN chatgptPrompt in ChatGPT. 2) Download het resultaat. 3) node dnd/tools/jobs.js import-portrait " + cid + " " + job.id + " <bestand>. Controleer eerst of het beeld klopt met 'visual' (haarkleur, kleding, littekens, leeftijd)."
       : "Er is nog geen uiterlijkbeschrijving. Stel er één op (Engels, 1-3 zinnen, concreet: leeftijd, haar, ogen, gezicht, kleding, wapens/attributen) uit speler-zichtbare bronnen (canon B1, E3, wat in de verhaalberichten staat; voor Tolkien-figuren de boeken). Is er geen bron? Dan FAAL je de job niet: verzin zelf een passend, neutraal uiterlijk als voorstel, gebaseerd op naam, regio, rol en doel uit npcRole hieronder (een gewone, geloofwaardige Midden-aardse persoon, geen opvallende kenmerken die het verhaal vastleggen). Gebruik NOOIT DM-geheime canon (C1, C2, M-documenten, CMP-statblocks, dmnotes) voor een portretprompt. Bewaar met set-visual (status 'proposed') en maak dan het portret; meld in je eindrapport dat de beschrijving een voorstel is die Gerben kan bijsturen.";

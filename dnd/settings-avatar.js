@@ -43,10 +43,11 @@
       "idLegend": "FIG- vaste canonfiguren", "noCreateFig": "Vaste figuren (FIG-) maak je niet aan", "canonName": "Registreer afwijkingen van de canon met datum, oorzaak en gevolgen."
     },
     "style": {
-      "base": "Original hand-drawn animated adventure illustration, clean expressive ink outlines, painted East Asian inspired landscapes, warm natural colors, dynamic martial arts poses, believable anatomy, no actor likenesses",
-      "portraitNote": "Follow written age, appearance, clothing and equipment; maintain continuity; no actor likenesses.",
-      "locNote": "Follow S1 geography, local architecture, materials, season and chronology.",
-      "avoid": "Avoid photorealism, 3D game render, modern objects outside the setting, text, captions, watermarks, logos, borders."
+      "base": "2D animation artwork in exactly the art style of the animated series Avatar: The Last Airbender and The Legend of Korra (original Nickelodeon cartoons), looking like an official frame or character design from the show: clean thin dark linework, flat cel colors with simple two-tone shading, anime-influenced faces and proportions, soft painted backgrounds, East Asian inspired design. Scenes in the Aang era or earlier follow The Last Airbender; scenes in the Korra era follow The Legend of Korra, with its 1920s industrial and art deco design.",
+      "portraitNote": "Follow written age, appearance, clothing and equipment; keep character designs consistent across images. A canon character looks as designed in the animated series, never like a live-action actor.",
+      "portraitAvoid": "Avoid: photorealism, painterly or oil painting look, visible brushwork on characters, 3D game render, live-action likeness, Western comic book or chibi style, modern real-world clothing or objects, text, captions, watermarks, logos, borders, extra people, extra fingers, deformed hands.",
+      "locNote": "Follow S1 geography, local architecture, materials, season and chronology, drawn like a painted background from the series.",
+      "avoid": "Avoid photorealism, painterly oil painting look, 3D game render, live-action look, modern real-world objects outside the setting, text, captions, watermarks, logos, borders."
     },
     "creator": {
       "magicWorld": "waterbending, earthbending, firebending, airbending, chi en de Spirit World",

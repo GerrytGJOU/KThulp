@@ -4,6 +4,8 @@ Twee kant-en-klare prompts voor een **nieuw Claude Code-gesprek** (werkmap: de K
 Geen geheimen in dit bestand. De wachtrij zelf (`world/jobs`) en de runner (`dnd/tools/jobs.js`) zijn beschreven in
 `dnd/tools/jobs.js` (bovenaan) en `dnd/world.js` (job-levenscyclus). Eén runner-gesprek tegelijk.
 
+Beeldstijl: de prompts hieronder zijn geschreven voor Midden-aarde. Bij een verhaal in een andere setting geldt de stijl van die setting: `jobs.js` zet die al in `chatgptPrompt`, en wat in deze prompts over Tolkien-stijl of Tolkien-bronnen staat, vervang je door de bronnen en stijl van die setting. Avatar: altijd de tekenstijl van Avatar: The Last Airbender en The Legend of Korra.
+
 Welke prompt wanneer:
 - **Prompt A: portretten** via de Chrome-plugin en ChatGPT (portretjobs, ook voor Tolkien-figuren en nieuwe NPC's).
 - **Prompt B: statblocks en dossiers** (jobs van type `statblock` en `profile`; geen browser nodig).

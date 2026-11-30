@@ -488,7 +488,7 @@ header>span{display:flex;align-items:center}
 <script src="settings-discworld.js?v=1"></script>
 <script src="settings-d100.js?v=2"></script>
 <script src="settings-swtor.js?v=1"></script>
-<script src="settings-avatar.js?v=2"></script>
+<script src="settings-avatar.js?v=3"></script>
 <script src="settings-harrypotter.js?v=1"></script>
 <script src="map-lib.js?v=1"></script>
 <script src="settings-maps.js?v=3"></script>
@@ -966,7 +966,8 @@ function makePrompt(n){
   return STYLE()+"\nSquare head-and-shoulders character portrait of "+n.name+", facing the viewer in a slight three-quarter view, plain dark muted background with subtle texture.\n"+
   "Character: "+(n.visual||'(no description yet)')+"\n"+
   curSetting().style.portraitNote+"\n"+
-  "Avoid: photorealism, cartoon or anime look, 3D game render, modern clothing or objects, text, captions, watermarks, logos, borders, extra people, extra fingers, deformed hands.";
+  /* een setting met een tekenfilmstijl (Avatar) brengt een eigen uitsluitregel mee */
+  (curSetting().style.portraitAvoid||"Avoid: photorealism, cartoon or anime look, 3D game render, modern clothing or objects, text, captions, watermarks, logos, borders, extra people, extra fingers, deformed hands.");
 }
 function libCard(kind,n){
   const loc=kind==='loc', k=n.k, z=loc?'loc:'+k:k;
