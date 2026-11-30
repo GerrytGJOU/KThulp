@@ -23,4 +23,14 @@ t("status: conditions houden hun vorm, fatigue blijft binnen 0 en 5", () => {
   const g = T.guard(m.state, n, []); assert.strictEqual(g.state.pcs.Sela.fatigue.current, 5); assert(g.errors.length === 1);
   assert(T.changes(s, g.state).join().includes("+ Angry"));
 });
+t("status: balance en center vanaf -3, growth tot 4, statuses aan en uit", () => {
+  let s = { pcs: { Sela: { balance: { current: 0, max: 3 }, center: 0, growth: 4, conditions: { Afraid: false } } } };
+  const go = op => { const r = T.apply(s, "Sela", {}, op); if (r) s = r.state; return r; };
+  for (let i = 0; i < 4; i++) go({ op: "meter", name: "balance", delta: -1, max: 3, min: -3 });
+  assert.strictEqual(s.pcs.Sela.balance.current, -3); go({ op: "meter", name: "center", delta: -1, max: 3, min: -3, plain: true }); assert.strictEqual(s.pcs.Sela.center, -1);
+  assert.strictEqual(go({ op: "meter", name: "growth", delta: 1, max: 4, min: 0, plain: true }), null);
+  go({ op: "status", name: "Impaired" }); assert.deepStrictEqual(s.pcs.Sela.statuses, ["Impaired"]); go({ op: "status", name: "Impaired" }); assert.deepStrictEqual(s.pcs.Sela.statuses, []);
+  const n = JSON.parse(JSON.stringify(s)); n.pcs.Sela.balance.current = -7; n.pcs.Sela.center = 5; const g = T.guard(s, n, []);
+  assert.deepStrictEqual([g.state.pcs.Sela.balance.current, g.state.pcs.Sela.center, g.errors.length], [-3, 3, 2]);
+});
 console.log(pass + " geslaagd, " + fail + " mislukt"); process.exit(fail ? 1 : 0);

@@ -52,7 +52,15 @@ const TrackUI = (function () {
     if (twoD6(c)) {
       const f = p.fatigue && typeof p.fatigue === "object" ? p.fatigue : { current: p.fatigue }, fc = Number(f.current != null ? f.current : f.cur) || 0, on = Tracker.conditions(p).map(x => x.toLowerCase());
       h += '<section><b>Fatigue</b><div class="trkres"><span>Fatigue</span>' + btn('data-meter="fatigue" data-d="-1" aria-label="Fatigue wissen"', "−") + "<em>" + fc + " / " + esc(f.max || 5) + "</em>" + btn('data-meter="fatigue" data-d="1" aria-label="Fatigue markeren"', "+") + "</div></section>" +
-        '<section><b>Conditions</b><div class="trkrow trkconds">' + AVATAR.map(n => { const a = on.includes(n.toLowerCase()); return btn('data-cond="' + n + '" aria-pressed="' + a + '"', n, a ? "on" : "alt"); }).join("") + "</div></section>";
+        '<section><b>Conditions</b><div class="trkrow trkconds">' + AVATAR.map(n => { const a = on.includes(n.toLowerCase()); return btn('data-cond="' + n + '" aria-pressed="' + a + '"', n, a ? "red" : "alt"); }).join("") + "</div></section>";
+      const val = k => { const v = p[k]; return Number(v && typeof v === "object" ? (v.current != null ? v.current : v.cur) : v) || 0; };
+      const names = DNDGenSheet.principles(Object.assign({}, c, { _live: p })), side = n => n ? (n > 0 ? "+" : "−") + Math.abs(n) + " " + names[n > 0 ? 0 : 1].name : "midden";
+      const track = (k, label, shown, min, max, plain) => '<div class="trkres"><span>' + label + "</span>" + btn('data-meter="' + k + '" data-d="-1" data-min="' + min + '" data-max="' + max + '"' + (plain ? ' data-plain="1"' : "") + ' aria-label="' + label + ' omlaag"', "−") + "<em>" + esc(shown) + "</em>" + btn('data-meter="' + k + '" data-d="1" data-min="' + min + '" data-max="' + max + '"' + (plain ? ' data-plain="1"' : "") + ' aria-label="' + label + ' omhoog"', "+") + "</div>";
+      h += "<section><b>Balance</b>" + track("balance", "Balance", side(val("balance")), -3, 3) + track("center", "Center", side(val("center")), -3, 3, true) +
+        "<small>+ schuift naar " + esc(names[0].name) + ", − naar " + esc(names[1].name) + ". Moet je verder dan 3, dan verlies je je balance: meld dat in je actie.</small></section>" +
+        "<section><b>Growth</b>" + track("growth", "Growth", val("growth") + " / 4", 0, 4, true) + "<small>Bij 4: kies een advancement en zet growth terug op 0.</small></section>";
+      const st = (Array.isArray(p.statuses) ? p.statuses : []).map(x => String(x).toLowerCase());
+      h += '<section><b>Statuses</b><div class="trkrow trkconds">' + (RSof(c).sheet.statuses || []).map(n => { const a = st.includes(n.toLowerCase()); return btn('data-status="' + n + '" aria-pressed="' + a + '"', n, a ? "red" : "alt"); }).join("") + "</div></section>";
     }
     const spells = full ? Tracker.concentrationSpells(c) : [];
     if (full) { h += "<section><b>◎ Concentratie</b>";
@@ -96,7 +104,8 @@ const TrackUI = (function () {
     let op = null;
     if (d.res !== undefined) op = { op: "res", name: d.res, delta: Number(d.d) };
     else if (d.cond) op = { op: "condition", name: d.cond };
-    else if (d.meter) op = { op: "meter", name: d.meter, delta: Number(d.d), max: 5 };
+    else if (d.meter) op = { op: "meter", name: d.meter, delta: Number(d.d), max: d.max ? Number(d.max) : 5, min: Number(d.min) || 0, plain: !!d.plain };
+    else if (d.status) op = { op: "status", name: d.status };
     else if (d.conc !== undefined) op = { op: "concentrate", spell: d.conc };
     else if (d.concfree) { const s = val("#trkspell"); if (!s) return; op = { op: "concentrate", spell: s }; }
     else if (d.ds) { const n = Number(val("#trknat")); if (!(n >= 1 && n <= 20)) { note = "Vul je d20 in (1 t/m 20)."; el.blur(); return draw(); } op = { op: "deathSave", nat: n }; }

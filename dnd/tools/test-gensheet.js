@@ -94,6 +94,17 @@ eq("av weak hit", G.evaluate(av, a, mv("Trick"), { nat: 3, d2: 4, mod: 0 }).line
 eq("av miss met -2", G.evaluate(av, a, mv("Rely on Your Skills and Training"), { nat: 2, d2: 4, mod: -2 }).line, "Rely on Your Skills and Training: 2d6(2,4)-2 = 4, miss");
 eq("av ongeldige dobbelsteen", G.evaluate(av, a, mv("Trick"), { nat: 7, d2: 2 }), null);
 a.extra = "Rooted Stance | Focus"; eq("av extra move", G.rollList(av, a).find(r => r.key === "extra:0").target, 0);
+{ const b = G.blank(av, "Gerben"); b.name = "Kallik"; b.profession = "guardian";
+  eq("av playbook invullen", G.applyPick(av, b, { playbook: true }), ""); eq("av startstats", [b.profession, b.stats.Creativity, b.stats.Passion, b.lists.principles.map(p => p.name).join("/"), b.training].join(";"), "Guardian;-1;1;Self-Reliance/Trust;Divert (Defend and Maneuver) — mastered");
+  G.applyPick(av, b, { move: "Suspicious Mind|Focus" }); eq("av playbook-move rolbaar", G.rollList(av, b).find(r => r.key === "extra:0").label, "Suspicious Mind");
+  b.stats.Focus = 3; b._live = { balance: { current: -2, max: 3, min: -3 }, conditions: { Guilty: true, Troubled: false } };
+  const k = key => G.findRoll(av, b, key);
+  eq("av principle-worp uit de Stand", [k("move:live:0").target, k("move:live:1").target].join(), "-2,2");
+  eq("av Guilty: -2 op Push Your Luck, +2 op Deny", [k("skill:Push Your Luck").cond, k("move:deny:0").cond].join(), "-2,2");
+  eq("av grens +4", G.evaluate(av, b, k("stat:Focus"), { nat: 1, d2: 1, mod: 4 }).line, "Focus: 2d6(1,1)+4 = 6, miss (begrensd op +4)");
+  eq("av grens -3", G.evaluate(av, b, k("skill:Push Your Luck"), { nat: 6, d2: 6, mod: -4 }).line, "Push Your Luck: 2d6(6,6)-3 = 9, weak hit (Guilty −2; begrensd op −3)");
+  eq("av vraag: deny met principle", G.matchCheck(av, b, "Deny a Callout (Trust)"), "move:deny:1"); eq("av vraag: resist", G.matchCheck(av, b, "Resist Shifting Your Balance"), "move:resist");
+}
 eq("av extra move stat", G.extraSkills(av, a)[0].stat, "Focus");
 eq("av meters", G.meterMax(av, a).fatigue, 5);
 eq("av tekst", /Assess a Situation \+1/.test(G.sheetText(av, a)), true);

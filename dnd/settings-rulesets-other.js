@@ -7,22 +7,52 @@
   const cur = (n, m) => '{"current":' + n + ',"max":' + m + '}';
   const M = (label, stat, group) => ({ k: label, label, stat, group });
 
+  /* playbooks uit het Core Book: alleen startstats, namen van principles, techniek en moves ("Naam|Stat" = rolbaar) */
+  const PLAYBOOK = (stats, principles, technique, moves) => ({ stats: { Creativity: stats[0], Focus: stats[1], Harmony: stats[2], Passion: stats[3] }, principles, technique, moves });
+  const AL_PLAYBOOKS = {
+    Adamant: PLAYBOOK([0, 1, -1, 1], ["Restraint", "Results"], "Pinpoint Aim (Defend and Maneuver)", ["This Was a Victory|Passion", "Takes One to Know One|Focus", "No Time for Feelings", "I Don't Hate You", "Driven by Justice"]),
+    Bold: PLAYBOOK([1, 1, 0, -1], ["Loyalty", "Confidence"], "Tag Team (Defend and Maneuver)", ["Best Friend", "Here's the Plan|Creativity", "Not Done Yet!", "You Missed Something|Focus", "Straight Shooter|Focus"]),
+    Guardian: PLAYBOOK([-1, 1, 0, 1], ["Self-Reliance", "Trust"], "Divert (Defend and Maneuver)", ["Suspicious Mind|Focus", "Badge of Authority|Passion", "Catch a Liar", "Furrowed Brow", "Martyr Complex"]),
+    Hammer: PLAYBOOK([1, -1, 0, 1], ["Force", "Care"], "Overwhelm (Advance and Attack)", ["Fueled by Anger", "Walls Can't Hold Me", "Punch Where It Matters", "Comprehend Your Foe", "Stand and Fight!|Passion"]),
+    Icon: PLAYBOOK([0, 1, 1, -1], ["Role", "Freedom"], "Wall of Perfection (Defend and Maneuver)", ["Use Their Momentum", "Bonzu Pippinpaddleopsicopolis the Third", "Concentration", "Otter-Penguins, Unagi, and Hot Springs|Harmony", "Yip Yip!"]),
+    Idealist: PLAYBOOK([0, -1, 1, 1], ["Forgiveness", "Action"], "Disorient (Advance and Attack)", ["The Strength of Your Heart", "Whatever I Can|Harmony", "Your Rules Stink|Passion", "It Doesn't Belong to You!|Harmony", "Can't Knock Me Down"]),
+    Pillar: PLAYBOOK([1, 0, 1, -1], ["Support", "Leadership"], "Slide Around the Blow (Evade and Observe)", ["Understanding Mien", "A Warrior's Heart", "Out of Uniform|Creativity", "Fighting Like Dancing", "Taking Care of Business"]),
+    Prodigy: PLAYBOOK([-1, 2, 0, 0], ["Excellence", "Community"], "Steady Stance (Defend and Maneuver)", ["Judging a Rival|Focus", "An Open Mind", "Challenge|Passion", "Wait and Listen", "Surprising Entrance"]),
+    Rogue: PLAYBOOK([1, 0, -1, 1], ["Friendship", "Survival"], "Sweep the Leg (Advance and Attack)", ["Roguish Charm", "Slippery Eel-Hound", "Is That the Best You Got?|Passion", "You're Not My Master!", "Casing the Joint"]),
+    Successor: PLAYBOOK([1, 1, -1, 0], ["Tradition", "Progress"], "Break (Evade and Observe)", ["Way of the Future", "Black Koala-Sheep", "A Life of Regret", "Walk This Way|Creativity", "Worldly Knowledge"])
+  };
+  /* namen van advanced techniques per groep en approach (D = Defend and Maneuver, A = Advance and Attack, E = Evade and Observe); effecten staan niet in de app */
+  const TQ = (d, a, e) => ({ "Defend and Maneuver": d, "Advance and Attack": a, "Evade and Observe": e });
+  const AL_TECHNIQUES = {
+    Universal: TQ(["Protect", "Stand Strong", "Suck It Up", "Take Cover"], ["Attack Weakness", "Charge", "Forceful Blow", "Furious Assault (rare)", "Pounce (rare)"], ["Duck and Twist", "Rapid Assessment", "Seek Vulnerabilities", "Sense Environment"]),
+    Waterbending: TQ(["Breath of Ice", "Flow as Water", "Ice Gauntlet", "Water Cloak (rare)", "Water Whip"], ["Blood Twisting (rare)", "Crushing Grip of Seas (rare)", "Freeze Blood (rare)", "Ice Prison (rare)", "Stream the Water"], ["Creeping Ice", "Refresh", "Slip Over Ice"]),
+    Earthbending: TQ(["Detect the Heavy Step (rare)", "Dust Stepping", "Earth Armor", "Earth Launch", "Lava Star (rare)", "Stone Shield (rare)"], ["Earth Gauntlet", "Earth Sinking (rare)", "Rock Column"], ["Eat Dirt", "Ground Shift", "Metal Bindings", "Thick Mud"]),
+    Firebending: TQ(["Fire Stream", "Fire Whip", "Wall of Fiery Breath"], ["Breath of Fire", "Explosive Blast (rare)", "Fire Blade", "Fire Pinwheel (rare)", "Flame Knives", "Lightning Blast (rare)", "Spiral Flare Kick (rare)"], ["A Single Spark", "Arc Lightning (rare)", "Jet Stepping"]),
+    Airbending: TQ(["Air Swipe", "Twisting Wind", "Wind Run"], ["Breath of Wind", "Cannonball", "Directed Funnel"], ["Air Cushion", "Air Scooter", "Cushion the Forceful Fist (rare)", "Reed in the Wind (rare)", "Shockwave (rare)", "Small Vortex", "Suction"]),
+    Weapons: TQ(["Counterstrike", "Disarm", "Parry", "Take the High Ground"], ["Bludgeon", "Boom! (rare)", "Pin a Fly to a Tree (rare)", "Pinpoint Thrust", "Turn the Tables (rare)"], ["Chart a Course (rare)", "Feint", "Switch It Up"]),
+    Technology: TQ(["Better, Faster, Stronger", "Rebuild", "Smoke Bomb", "Wind Up (rare)"], ["Blinded By Science", "Entangler", "Full-Power Attack (rare)", "Jolt", "Jury Rig (rare)"], ["Collect Material", "Pinpoint Flaws", "Plant Trap"])
+  };
+
   /* ---------------- Avatar Legends ---------------- */
   RS.register({
     id: "avatar", label: "Avatar Legends", family: "2d6", sys: "2d6", name: "Avatar Legends", role: "GM (spelleider)",
     terms: "Engelse Avatar Legends-termen (Moves, Playbooks, Balance, Fatigue, Conditions, Techniques, Growth)",
     dice: "Spelers rollen 2d6 + stat wanneer de fictie een Move triggert (fysiek of met de dobbelknop in de app); hun worp staat in hun actie (\"[worp: ...]\"). De GM rolt normaal niet. Vraag een Move via nextTurn.checks (naam → welke Move en waarom) alleen als de fictie hem triggert.\n- Voor eventuele willekeur van NPC's gebruik je UITSLUITEND de meegegeven voorgegooide d6's, in volgorde. Noem de uitkomst kort in de vertelling.",
-    pcStats: '"fatigue":' + cur(0, 5) + ',"balance":' + cur(0, 3) + ',"center":0,"conditions":{"Afraid":false,"Angry":false,"Guilty":false,"Insecure":false,"Troubled":false},"statuses":[],"growth":0,"resources":{}',
+    pcStats: '"fatigue":' + cur(0, 5) + ',"balance":{"current":0,"min":-3,"max":3},"center":0,"conditions":{"Afraid":false,"Angry":false,"Guilty":false,"Insecure":false,"Troubled":false},"statuses":[],"growth":0,"resources":{}',
     lootPower: "geen vaste buit: uitrusting is fictieve toegang, hoogstens één bijzonder voorwerp met een verhaal per arc",
     rollEx: '{"who":"Wachter","what":"Strike","natural":7,"mod":0,"total":7,"result":"weak hit"}; Avatar Legends kent geen schadedobbelstenen: gevolgen lopen via Fatigue, Conditions, Balance en Statuses',
     crit: "Er zijn geen natuurlijke criticals: een strong hit (10+) is een volledig succes, een weak hit (7-9) een succes met een prijs of keuze, een miss (6 of minder) een GM-move die de fictie verandert.",
     playerRolls: 'Spelerworpen komen binnen als "[worp: Assess a Situation: 2d6(4,5)+1 = 10, strong hit]" (twee dobbelstenen, stat-bonus, totaal en niveau): de uitkomst is al bepaald, reken niet opnieuw. Vraag je om een Move, benoem dan de Move duidelijk (bv. "Assess a Situation", "Advance and Attack") en laat de speler de gevolgen van strong hit, weak hit of miss kiezen volgens de Move.',
     passive: "geen passieve scores: laat de fictie beslissen en vraag een Move alleen als hij getriggerd wordt",
     preDice: [["d6", 6, 12]],
-    guide: "- SYSTEEMREGELS Avatar Legends: de fictie triggert een Move; de speler rolt 2d6 + de bijbehorende stat (Creativity, Focus, Harmony, Passion). 10+ is een strong hit, 7-9 een weak hit met een eigen prijs of keuze (geen generiek half succes), 6 of minder een miss: dan maakt de GM een move en verandert de fictie. De GM rolt normaal niet.\n- Houd Fatigue (0-5), Balance en center, Conditions (Afraid, Angry, Guilty, Insecure, Troubled: elk -2 op specifieke Moves) en Growth afzonderlijk bij in de Stand. Geen HP, levels of spell slots introduceren.\n- Gebruik Combat Exchanges alleen bij betekenisvolle conflicten (approach: Defend and Maneuver, Advance and Attack, Evade and Observe); laat relaties, principes en Balance centraal staan. Techniques en hun effecten staan op het blad van de speler; verzin geen regels die er niet staan.",
+    guide: "- SYSTEEMREGELS Avatar Legends: de fictie triggert een Move; de speler rolt 2d6 + de bijbehorende stat (Creativity, Focus, Harmony, Passion). 10+ is een strong hit, 7-9 een weak hit met een eigen prijs of keuze (geen generiek half succes), 6 of minder een miss: dan maakt de GM een move en verandert de fictie. De GM rolt normaal niet.\n- Houd Fatigue (0-5), balance (-3 t/m +3: positief = de EERSTE principle van het blad, negatief = de tweede), center, Conditions, statuses en growth (0-4) afzonderlijk bij in de Stand. Geen HP, levels of spell slots introduceren.\n- Conditions geven -2: Afraid op Intimidate en Call Someone Out; Angry op Guide and Comfort en Assess a Situation; Guilty op Push Your Luck (en +2 op Deny a Callout, waar laag gunstig is); Insecure op Trick en Resist Shifting Your Balance; Troubled op Plead en Rely on Your Skills and Training. De app rekent dit en de grens van -3 t/m +4 al in de worp van de speler.\n- Gebruik Combat Exchanges alleen bij betekenisvolle conflicten (approach: Defend and Maneuver, Advance and Attack, Evade and Observe); laat relaties, principes en Balance centraal staan. Techniques en hun effecten staan op het blad van de speler; verzin geen regels die er niet staan.",
     partyMeters: [["fatigue", "Fatigue"], ["balance", "Balance"]],
     sheet: {
-      kind: "2d6", note: "Avatar Legends (Magpie Games). De playbook-sheets, startstats, technieken en alle Move-triggers staan niet in de app: vul je stats, principles en technieken in volgens je playbook en het boek. Evade and Observe gebruikt Creativity of Harmony (kies), daarom twee regels.",
+      kind: "2d6", note: "Avatar Legends (Magpie Games). Zet je principles in de volgorde van je playbook: balance +1 t/m +3 hoort bij de eerste, -1 t/m -3 bij de tweede. Conditions en de grens van -3 t/m +4 rekent de app zelf mee. Wat moves en technieken doen, lees je in het boek. Evade and Observe gebruikt Creativity of Harmony (kies), daarom twee regels.",
+      playbooks: AL_PLAYBOOKS, techniques: AL_TECHNIQUES,
+      statuses: ["Doomed", "Impaired", "Trapped", "Stunned", "Empowered", "Favored", "Inspired", "Prepared"],
+      /* condition -> [movenaam, modifier] */
+      conditionMods: { Afraid: [["Intimidate", -2], ["Call Someone Out", -2]], Angry: [["Guide and Comfort", -2], ["Assess a Situation", -2]], Guilty: [["Push Your Luck", -2], ["Deny a Callout", 2]], Insecure: [["Trick", -2], ["Resist Shifting Your Balance", -2]], Troubled: [["Plead", -2], ["Rely on Your Skills and Training", -2]] },
       statLabels: { Creativity: "Creativity", Focus: "Focus", Harmony: "Harmony", Passion: "Passion" }, stats: ["Creativity", "Focus", "Harmony", "Passion"], statDefault: 0,
       statHint: "Stats liggen meestal tussen −1 en +3; een worp is 2d6 + stat.",
       skillsTitle: "Moves", skills: [
@@ -30,11 +60,11 @@
         M("Trick", "Creativity", "Basic moves"), M("Intimidate", "Passion", "Basic moves"), M("Plead", "Harmony", "Basic moves"),
         M("Defend and Maneuver", "Focus", "Combat approach"), M("Advance and Attack", "Passion", "Combat approach"), M("Evade and Observe (Creativity)", "Creativity", "Combat approach"), M("Evade and Observe (Harmony)", "Harmony", "Combat approach")
       ],
-      meters: [{ k: "fatigue", label: "Fatigue", max: () => 5, start: () => 0 }, { k: "balance", label: "Balance", max: () => 3, start: () => 0 }],
+      meters: [{ k: "fatigue", label: "Fatigue", max: () => 5, start: () => 0 }, { k: "balance", label: "Balance", max: () => 3, start: () => 0, signed: true }, { k: "center", label: "Center", max: () => 3, start: () => 0, signed: true }, { k: "growth", label: "Growth", max: () => 4, start: () => 0 }],
       derived: [],
-      lists: [{ k: "principles", label: "Principles", hint: "Eén per regel: naam | positie op de Balance-track (−3 … +3)" }],
+      lists: [{ k: "principles", label: "Principles", hint: "Twee regels: naam | startpositie. De eerste regel is de plus-kant van de balance" }],
       professions: ["Adamant", "Bold", "Guardian", "Hammer", "Icon", "Idealist", "Pillar", "Prodigy", "Rogue", "Successor"], professionLabel: "Playbook", noAge: true,
-      extraText: [["training", "Training en technieken"], ["conditions", "Conditions en statussen"], ["growth", "Growth en groepsdoel"]],
+      extraText: [["training", "Training en technieken"], ["feats", "Playbook, moves en keuzes"], ["conditions", "Notities bij conditions en statuses"], ["growth", "Advancements en groepsdoel"]],
       skillSpecs: "Voeg eigen Moves (playbook-moves) en technieken toe als extra move: naam | Stat (bv. Rooted Stance | Focus)."
     }
   });
@@ -138,8 +168,8 @@
   };
   RS.get("avatar").companion = {
     noHp: true, hp: null, ac: null,
-    meters: [MT("fatigue", "Fatigue", [3, 6], "long", { zero: true })],
-    focus: "Avatar Legends-NPC (geen HP of AC): stats (Creativity, Focus, Harmony, Passion), principles, training en technieken met mastery (learned, practiced, mastered), gevechtsstijl, zwakke plek en hoe ze reageren op Moves. Fatigue telt van 0 omhoog tot de max. Conditions (Afraid, Angry, Guilty, Insecure, Troubled) houd je bij in conditions."
+    meters: [MT("fatigue", "Fatigue", [1, 20], "long", { zero: true })],
+    focus: "Avatar Legends-NPC (geen HP, AC of stats): niveau, drive, een principle met balance, training, advanced technieken (altijd mastered), gevechtsstijl, zwakke plek en hoe ze reageren op Moves. Fatigue-max naar niveau: minor 3, major 5, master 10, legendary 15 (iets afwijken mag); conditions minor 1, major 3, master 5, legendary 8; balance van 0 tot +1, +2, +3 of +4. Technieken per exchange: 1 + huidige balance. Fatigue telt van 0 omhoog tot de max; conditions houd je bij in conditions."
   };
   RS.get("sw").companion = {
     noHp: true, hp: null, ac: null,

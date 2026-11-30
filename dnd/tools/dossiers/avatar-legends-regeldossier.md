@@ -1,111 +1,79 @@
 # Avatar Legends — regeldossier
 
-Versie 0.1 — implementatieconcept. [ONTBREEKT] = niet beschikbaar; [ONZEKER] = nakijken. Voorbeelden zijn eigen voorbeelden, niet officiële pregens. Niet gemarkeerde basisregels zijn samengevat uit systeemkennis; niet alle details zijn tegen de volledige boeken gecontroleerd.
+Versie 0.2 — kernregels in eigen woorden, nagekeken tegen het Core Book. Wat moves van playbooks en advanced techniques doen, staat hier niet: [ONTBREEKT]. Een campagne kan een uitgebreider R1 hebben dat alleen bij het verhaal is opgeslagen; dat gaat dan voor.
 
 ## Bronnen
-Magpie Games, Avatar Legends: The Roleplaying Game Core Book (2022); https://magpiegames.com/products/quickstart-avatar-legends . Volledige boektekst niet geraadpleegd.
+Magpie Games, Avatar Legends: The Roleplaying Game Core Book (2022).
 
 ## 1. Identiteit
 
-GM en companions creëren avonturen in Avatar-universum. Eras: Kyoshi, Roku, Hundred Year War, Aang, Korra. Narratieve problemen, persoonlijke groei, balance en gemeenschap; geen levels.
+GM en companions creëren avonturen in het Avatar-universum. Eras: Kyoshi, Roku, Hundred Year War, Aang, Korra. Verhalen over groei, balance en gemeenschap; geen levels, HP, AC of spell slots.
 
 ## 2. Kernmechaniek
 
-Wanneer fiction een Move triggert, roll 2d6 + relevante stat. 10+ strong hit, 7–9 weak hit, 6− miss; specifieke Move bepaalt gevolgen. GM rolt normaal niet.
-
-- `[worp: Assess a Situation: 2d6(4,5)+1 = 10, strong hit]`
-- `[worp: Trick: 2d6(3,4)+0 = 7, weak hit]`
-- `[worp: Rely on Skills and Training: 2d6(2,2)+1 = 5, miss]`
+Alleen als de fictie een Move triggert rolt de speler 2d6 + stat. 10+ strong hit, 7–9 weak hit, 6− miss. Alle modifiers samen zijn minstens −3 en hoogstens +4. De GM rolt niet. Bij een miss maakt de GM een move en verandert de fictie. Help: een andere PC markeert 1 fatigue en geeft na de worp +1 (niet in een exchange).
 
 ## 3. Kritieke uitkomsten
 
-Geen natural criticals. 12+ kan bijzondere uitkomst geven bij specifieke moves [ONZEKER]. Miss leidt tot GM move en veranderde fictie, niet noodzakelijk simpel falen.
+Geen natural criticals.
 
 ## 4. Personagegegevens
 
-Creativity, Focus, Harmony, Passion. Startprofiel per playbook met één +1 keuze [ONZEKER]. Gebruikelijk startbereik −1 tot +2; stat advancements doorgaans max +3. Fatigue 0–5, vijf Conditions (afzonderlijke flags). Balance: twee principles op tegengestelde uiteinden van −3…+3, center start 0. Geen HP, AC of Mana. Exacte playbook startstats [ONTBREEKT].
+Creativity, Focus, Harmony, Passion. Playbook-startstats plus +1 naar keuze; advancements verhogen een stat hoogstens tot +2, sommige playbook moves tot +3. Fatigue 0–5. Balance loopt van −3 tot +3 tussen twee principles (in de app: plus = de eerste principle van het blad); center begint op 0. Growth 0–4. Technieken zijn learned, practiced of mastered; alle negen basic technieken zijn mastered.
 
-## 5. Skills en vaardigheden
+## 5. Moves
 
-Geen skill percentages. Basic moves: Rely on Your Skills and Training (Focus), Push Your Luck (Passion), Assess a Situation (Creativity), Guide and Comfort (Harmony), Trick (Creativity), Intimidate (Passion), Plead (Harmony). Balance moves: Live Up to Your Principle, Call Someone Out, Resist Shifting Your Balance, Lose Your Balance, Deny a Callout [ONZEKER: naam/trigger]. Training: Air/Water/Earth/Firebending, Weapons, Technology; technique mastery Learned/Practiced/Mastered. Volledige triggers en resultaten [ONTBREEKT].
+- Rely on Your Skills and Training (Focus): hit = het lukt; 7–9 onvolmaakt, accepteer het gevolg of markeer 1 fatigue.
+- Push Your Luck (Passion): hit = het lukt tegen een prijs; 10+ ook een gelukkige kans.
+- Assess a Situation (Creativity): 7–9 één vraag, 10+ twee; +1 ongoing bij handelen naar de antwoorden. Vragen: wat kan ik gebruiken om …; wie of wat is de grootste dreiging; waar moet ik op letten; beste weg eruit, erin of erdoor; wie of wat loopt het grootste gevaar. Antwoord eerlijk en volledig.
+- Guide and Comfort (Harmony): op een hit omarmt het doelwit (wist 1 condition of 2 fatigue, speler mag één eerlijk te beantwoorden vraag stellen; 10+ ook diens balance shiften) of wijst af (geeft de speler een condition, speler shift diens balance).
+- Intimidate (Passion), alleen NPC's: de NPC kiest uit vluchten of hulp halen, inbinden maar waakzaam blijven, toegeven met voorwaarden, aanvallen uit evenwicht (condition); op 10+ streept de speler eerst één optie weg.
+- Plead (Harmony), alleen NPC's die om de PC geven: 10+ de NPC handelt; 7–9 wil eerst bewijs, raad of middelen.
+- Trick (Creativity), alleen NPC's: op een hit trapt de NPC erin; 7–9 kies 1, 10+ kies 2: struikelt (+1 forward), handelt dwaas (extra kans), blijft lang misleid.
+- Live Up to Your Principle: markeer 1 fatigue en rol met de principle-score in plaats van de stat, als de handeling erbij past.
+- Call Someone Out: eerst eigen balance weg van center, dan rollen met de principle-score van het doelwit. Hit: doelwit doet het of markeert een condition; 7–9 ook: de speler markeert 1 fatigue of het doelwit shift zijn balance. Miss: doelwit eist iets van de speler: doen of condition.
+- Deny a Callout (principle-score, laag is gunstig): hit = doen of 1 fatigue; 10+ ook balance naar die principle; miss = condition wissen, 1 fatigue wissen of balance shiften.
+- Resist Shifting Your Balance (zonder stat): hit = balance blijft; 7–9 kies 1, 10+ kies 2: condition wissen of growth door het tegendeel te bewijzen, naar de andere principle shiften, de principle van de NPC leren. Miss: condition en de GM shift tweemaal.
+- Lose Your Balance (voorbij het einde, alleen on-screen): toegeven, destructief de beheersing verliezen, of iets extreems doen en vluchten. Daarna center 1 stap die kant op, alle fatigue en conditions weg, balance op center.
+- Training move (met leraar): +1 balance op center of geen conditions, +1 gedeelde background, −1 leraar keurt de reden af, −1 moeilijk te vatten. Hit: technique learned en de leraar shift de balance; 7–9 duurt langer of 2 conditions; miss eerst een opdracht.
 
 ## 6. Personage maken
 
-Kies era, groepsdoel, playbook, appearance, demeanor, background, training, stats, principles, moves, connections, fighting style/technique. Core playbooks: Adamant (vastberaden), Bold (erkenning), Guardian (bescherming), Hammer (kracht), Icon (erfenis), Idealist (idealen), Pillar (team), Prodigy (talent), Rogue (vrijheid), Successor (familie). Exacte playbook stats, principles, moves, keuzeaantallen en starting techniques [ONTBREEKT]. Geen standaard specieskeuze; mensen uit verschillende naties. Avatar niet standaard PC.
+Groep: era, scope, group focus, inciting incident. Per PC: playbook (Adamant, Bold, Guardian, Hammer, Icon, Idealist, Pillar, Prodigy, Rogue, Successor), training, fighting style, tot twee backgrounds, demeanor, history, stats +1, balance eventueel 1 stap, twee playbook moves, één mastered en één learned advanced technique, twee connections.
 
 ## 7. Uitrusting en economie
 
-Gear voornamelijk fictieve toegang, niet een vaste damage/armor/price ladder. Wapens en bending technieken hebben specifieke effecten op fatigue, conditions, balance, positioning. Geen universele damage dice, ammo of gold. Exacte techniekcatalogus [ONTBREEKT].
+Uitrusting is fictieve toegang; geen schade-, armor- of prijslijsten.
 
-## 8. Gevecht en conflict
+## 8. Combat exchange
 
-Combat Exchange wanneer betekenisvol, niet voor ieder gevecht. Kies approach: Defend and Maneuver (Focus), Advance and Attack (Passion), Evade and Observe (Creativity/Harmony keuze [ONZEKER: standaard Harmony]). Resolutie in die volgorde; PCs roll stance move, NPCs kiezen technieken op basis van regels. 10+ één mastered, twee practiced of drie basic techniques; 7–9 één basic of mastered [ONZEKER: exacte stance opties]; miss gevolgen via move. Voorbeeld: PC kiest Advance and Attack, roll 2d6+Passion=10, gebruikt basic Strike (effect en kosten per kaart); NPC Defend and Maneuver resolveert eerder. Geen D&D initiative of HP damage. Exacte technique effecten en NPC quota [ONTBREEKT].
+1. GM kiest geheim een approach per NPC of groep. 2. Spelers kiezen hun approach. 3. Onthullen. 4. Alle Defend and Maneuver, 5. dan alle Advance and Attack, 6. dan alle Evade and Observe (wie dit kiest wist eerst 1 fatigue). 7. Pas daarna Taken Out en Lose Your Balance. Nieuwe statuses werken na de exchange.
 
-## 9. Specialistische subsystemen
+Stance move (Focus, Passion, of Creativity/Harmony naar keuze van de speler): 10+ kies één: 1 fatigue voor een learned technique, óf één practiced technique, óf twee basic of mastered; 7–9 één basic of mastered; miss: eventueel balance weg van center voor één basic technique. Technieken horen bij de approach. Een NPC gebruikt 1 + huidige balance technieken.
 
-Fatigue betalen voor technieken en moves; bij onvoldoende ruimte conditions markeren waar regel dit toestaat. Balance verschuift door fiction en moves; buiten track Lose Your Balance, speler kiest gevolgen uit move. Center verandert via groei en balance loss. Conditions beïnvloeden moves; herstel via fiction-specifieke acties en Guide and Comfort. Training/mastery vereist leraren, tijd en beproeving; exacte procedure [ONTBREEKT].
+Basic technieken. Defend and Maneuver: Ready (1 fatigue, status geven of wissen), Retaliate (elke klap kost de dader 1 fatigue), Seize a Position (verplaatsen of vluchten; blokkeren kost 1 fatigue). Advance and Attack: Strike (doelwit kiest 2 fatigue, condition of balance weg van center; met 1 fatigue kiest de aanvaller 2 fatigue of condition), Pressure (verbiedt één approach volgende exchange), Smash (1 fatigue, omgeving vernielen). Evade and Observe: Test Balance (1 fatigue, principle leren of diens balance shiften), Bolster or Hinder (status geven aan één ander), Commit (eigen balance shiften; volgende Live Up daarop gratis).
+
+## 9. Statuses en NPC's
+
+Doomed (1 fatigue per exchange), Impaired (1 fatigue of −2 op fysieke worpen; NPC één technique minder), Trapped (samen 3 fatigue of conditions om los te komen), Stunned (kan niet handelen), Empowered (wis 1 fatigue per exchange), Favored (extra basic of mastered technique volgende exchange), Inspired (wissen om balance te shiften), Prepared (wissen voor +1 of om een condition te vermijden).
+
+NPC's: minor 3 fatigue, 1 condition, balance tot +1; major 5, 3, +2; master 10, 5, +3; legendary 15, 8, +4. Eén principle. Groepen: 5–10 tellen één niveau hoger, 11–20 twee, 21+ drie; één approach, minstens één group technique.
 
 ## 10. Vooruitgang
 
-Growth aan sessie-einde via vragen en playbook triggers; bij vier Growth markeringen advancement [ONZEKER]. Advancements: nieuwe moves, stat increases, balance-ontwikkeling, playbook switch volgens sheet. Geen XP per monster.
+Sessie-einde, 1 growth per ja: iets uitdagends, spannends of ingewikkelds geleerd; dreiging gestopt of gemeenschapsprobleem opgelost; iemand richting balans geleid of op center geëindigd; de playbookvraag. Bij 4: advancement: move eigen playbook (2×), ander playbook (2×), stat +1 tot +2, center 1 stap (2×), Moment of Balance (2×).
 
-## 11. Conditions en statuseffecten
+## 11. Conditions en fatigue
 
-Afraid, Angry, Guilty, Insecure, Troubled: elk −2 op specifieke moves; exacte mapping en clearing acties [ONTBREEKT]. Combat statuses o.a. Empowered, Favored, Inspired, Prepared, Doomed, Impaired, Trapped, Stunned [ONZEKER: volledige lijst/effecten].
+Afraid: −2 Intimidate en Call Someone Out; wissen door te vluchten. Angry: −2 Guide and Comfort en Assess; wissen door iets belangrijks te breken of uit te vallen. Guilty: −2 Push Your Luck, +2 op Deny a Callout; wissen door een offer. Insecure: −2 Trick en Resist; wissen door onbezonnen te handelen. Troubled: −2 Plead en Rely; wissen met raad van een mentor. Zelf wissen gaat in aan het einde van de scène. Zijn alle fatigue-vakjes vol, dan wordt opgelegde fatigue een condition. Een zesde condition: Taken Out; na de scène alle fatigue weg, conditions blijven. Rust wist 2 tot 5 fatigue.
 
-## 12. Voorbeeld personageblad en state
+## 12. Voorbeeldblad
 
-
-
-```json
-{
-  "name": "Mei",
-  "playbook": "Guardian",
-  "training": "Earthbending",
-  "stats": {
-    "Creativity": 0,
-    "Focus": 1,
-    "Harmony": 1,
-    "Passion": 0
-  },
-  "principles": [
-    "Protection",
-    "Trust"
-  ],
-  "note": "Illustratief, niet gevalideerd tegen Guardian sheet."
-}
-```
-
-State (appvoorstel):
-
-```json
-{
-  "fatigue": 0,
-  "fatigueMax": 5,
-  "balance": 0,
-  "center": 0,
-  "conditions": {
-    "Afraid": false,
-    "Angry": false,
-    "Guilty": false,
-    "Insecure": false,
-    "Troubled": false
-  },
-  "statuses": [],
-  "growth": 0
-}
-```
+Niet opgenomen.
 
 ## AI-spelleider
 
-- Laat fiction de Move triggeren; GM rolt normaal niet.
-- 7–9 heeft eigen gevolgen, niet generiek half succes.
-- Volg Fatigue, Balance, center en Conditions afzonderlijk.
-- Gebruik exchanges alleen bij relevante conflicten.
-- Laat relaties en principes centraal staan.
-- Geen HP, levels of spell slots introduceren.
-
-## Open vragen
-
-- Alle playbook sheets, exacte move triggers/resultaten, condition penalties/clearing, stance move, NPC technique quota, status effects, growth vragen en mastery.
-- Voorbeeldblad is niet volledig of gevalideerd.
+- Laat de fictie de Move triggeren; rol niet zelf.
+- 7–9 heeft de gevolgen van die Move, niet generiek half succes.
+- Houd fatigue, balance, center, conditions, statuses en growth apart bij.
+- Wat een playbook move of advanced technique doet, verzin je niet: vraag het de speler.

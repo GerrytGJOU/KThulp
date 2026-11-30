@@ -71,11 +71,18 @@
       return "conditie " + o.name + (has ? " weg" : " erbij");
     },
     /* een teller rechtstreeks op de PC, bv. fatigue {current,max} */
+    /* o.min: ondergrens (balance en center lopen vanaf -3); o.plain: de waarde blijft een los getal */
     meter(p, c, o) {
       const v = p[o.name], cur = v && typeof v === "object" ? num(v.current != null ? v.current : v.cur) : num(v), max = (v && typeof v === "object" ? num(v.max) : null) || o.max || null;
-      const old = cur === null ? 0 : cur, nv = Math.max(0, max === null ? old + o.delta : Math.min(max, old + o.delta)); if (nv === old) return null;
-      p[o.name] = v && typeof v === "object" ? Object.assign({}, v, v.cur != null ? { cur: nv } : { current: nv }) : { current: nv, max: max };
+      const min = o.min || 0, old = cur === null ? 0 : cur, nv = Math.max(min, max === null ? old + o.delta : Math.min(max, old + o.delta)); if (nv === old) return null;
+      if (v && typeof v === "object") p[o.name] = Object.assign({}, v, v.cur != null ? { cur: nv } : { current: nv }, min ? { min: min } : {});
+      else p[o.name] = o.plain ? nv : Object.assign({ current: nv, max: max }, min ? { min: min } : {});
       return o.name + ": " + old + " → " + nv;
+    },
+    status(p, c, o) {
+      const l = Array.isArray(p.statuses) ? p.statuses : [], has = l.some(x => lower(x) === lower(o.name));
+      p.statuses = has ? l.filter(x => lower(x) !== lower(o.name)) : l.concat(o.name);
+      return "status " + o.name + (has ? " weg" : " erbij");
     },
     concentrate(p, c, o) {
       const nw = String(o.spell || "").trim().slice(0, 60), old = p.concentration || "";
@@ -201,6 +208,13 @@
       checkHp(n, p, o, c.hpMax);
       Object.entries(p.resources || {}).forEach(([k, v]) => { if (v != null && changed(v, (o.resources || {})[k])) p.resources[k] = checkRes(n, k, v, c); });
       if (p.fatigue != null && changed(p.fatigue, o.fatigue)) p.fatigue = checkRes(n, "fatigue", p.fatigue, c);
+      /* Avatar Legends: balance en center -3 t/m 3, growth 0 t/m 4 */
+      [["balance", -3, 3], ["center", -3, 3], ["growth", 0, 4]].forEach(([k, lo, hi]) => {
+        if (!p.conditions || Array.isArray(p.conditions) || p[k] == null || !changed(p[k], o[k])) return;
+        const v = p[k], key = isObj(v) ? (v.current !== undefined ? "current" : "cur") : null, cur = num(key ? v[key] : v); if (cur === null) return;
+        const nv = Math.max(lo, Math.min(hi, cur)); if (nv === cur) return;
+        err(n, k + " " + cur, "op " + nv + " gezet"); p[k] = key ? Object.assign({}, v, { [key]: nv }) : nv;
+      });
       if (Array.isArray(o.inventory) && changed(p.inventory, o.inventory)) {
         if (!Array.isArray(p.inventory)) { err(n, "inventaris is geen lijst meer", "teruggezet"); p.inventory = o.inventory; return; }
         const now = p.inventory.map(x => lower(itemName(x))), gone = o.inventory.map(itemName).filter(x => x && now.indexOf(lower(x)) < 0);
@@ -224,7 +238,7 @@
 
   /* ---------- wat veranderde deze beurt (voor onder de vertelling) ----------
      Eén regel per personage of metgezel, plus de opdrachten. Alleen wat de spelers ook in de app zien. */
-  const PC_KNOWN = ["player", "name", "hp", "resources", "inventory", "equipped", "conditions", "concentration", "deathSaves", "selfLog", "location", "knowledge"];
+  const PC_KNOWN = ["player", "name", "hp", "resources", "inventory", "equipped", "statuses", "conditions", "concentration", "deathSaves", "selfLog", "location", "knowledge"];
   const shown = v => isObj(v) && (v.current !== undefined || v.cur !== undefined) ? (v.current !== undefined ? v.current : v.cur) + (v.max != null ? "/" + v.max : "") : isObj(v) ? JSON.stringify(v).slice(0, 30) : String(v).slice(0, 30);
   function pcChanges(o, p) {
     const out = [], arrow = (label, a, b) => out.push(label + " " + (a === null || a === undefined || a === "" ? "?" : a) + " → " + b);
@@ -242,6 +256,8 @@
     if (changed(o.equipped, p.equipped) && Array.isArray(p.equipped)) out.push("in gebruik: " + p.equipped.map(itemName).join(", "));
     const oc = conditions(o), nc = conditions(p);
     nc.filter(x => oc.indexOf(x) < 0).forEach(x => out.push("+ " + x)); oc.filter(x => nc.indexOf(x) < 0).forEach(x => out.push("− " + x));
+    const os = Array.isArray(o.statuses) ? o.statuses.map(String) : [], ns = Array.isArray(p.statuses) ? p.statuses.map(String) : [];
+    ns.filter(x => os.indexOf(x) < 0).forEach(x => out.push("+ " + x)); os.filter(x => ns.indexOf(x) < 0).forEach(x => out.push("− " + x));
     if ((p.concentration || "") !== (o.concentration || "")) out.push(p.concentration ? "concentreert op " + p.concentration : "concentratie gestopt");
     if (p.location && p.location !== o.location) out.push("plek: " + p.location);
     Object.keys(p).filter(k => PC_KNOWN.indexOf(k) < 0 && changed(o[k], p[k]) && p[k] != null).forEach(k => { if (o[k] == null) out.push(k + " " + shown(p[k])); else arrow(k, shown(o[k]), shown(p[k])); });

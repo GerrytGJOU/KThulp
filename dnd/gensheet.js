@@ -93,6 +93,8 @@
       R.sheet.stats.forEach(k => out.push({ key: "stat:" + k, group: "Stat", label: k, target: stat(R, c, k), disp: sgn(stat(R, c, k)) }));
       R.sheet.skills.forEach(s => { const t = stat(R, c, s.stat); out.push({ key: "skill:" + s.k, group: s.group || "Move", label: s.label, target: t, disp: sgn(t) + " " + s.stat }); });
       extraSkills(R, c).forEach((x, i) => { const t = stat(R, c, x.stat); out.push({ key: "extra:" + i, group: "Extra move", label: x.label, target: t, disp: sgn(t) + " " + x.stat }); });
+      if (R.sheet.conditionMods) balanceRolls(R, c).forEach(r => out.push(r));
+      out.forEach(r => { const m = condMod(R, c, r.match || r.label); if (m.mod) { r.cond = m.mod; r.condText = m.text; r.disp += " · " + m.text; } });
     } else { /* pool */
       R.sheet.stats.forEach(k => out.push({ key: "stat:" + k, group: "Characteristic", label: k, target: 0, ch: stat(R, c, k), rank: 0, disp: stat(R, c, k) + "/0" }));
       R.sheet.skills.forEach(s => { const rk = skillVal(R, c, s), ch = stat(R, c, s.ch); out.push({ key: "skill:" + s.k, group: s.group || "Skill", label: s.label, target: rk, ch, rank: rk, disp: ch + "/" + rk + " " + s.ch.slice(0, 2) }); });
@@ -100,12 +102,37 @@
     }
     return out;
   }
+  /* Avatar Legends: positie op de balance-track (uit de Stand, anders de startpositie van het blad); plus = eerste principle */
+  function principles(c) {
+    const l = ((c && c.lists && c.lists.principles) || []).slice(0, 2), lv = c && c._live ? mtr(c._live, "balance") : null;
+    const first = lv ? lv.cur : (l[0] ? num(l[0].score, 0) : (l[1] ? -num(l[1].score, 0) : 0));
+    return [0, 1].map(i => ({ name: (l[i] && l[i].name) || "principle " + (i + 1), val: Math.max(-3, Math.min(3, i ? -first : first)) || 0 }));
+  }
+  function balanceRolls(R, c) {
+    const out = [], add = (key, label, match, target, note) => out.push({ key: "move:" + key, group: "Balance en training", label, match, target, disp: sgn(target) + (note ? " " + note : "") });
+    principles(c).forEach((p, i) => add("live:" + i, "Live Up to Your Principle (" + p.name + ")", "Live Up to Your Principle", p.val, p.name));
+    add("callout", "Call Someone Out", "Call Someone Out", 0, "+ waarde van het doelwit");
+    principles(c).forEach((p, i) => add("deny:" + i, "Deny a Callout (" + p.name + ")", "Deny a Callout", p.val, p.name + ", laag is gunstig"));
+    add("resist", "Resist Shifting Your Balance", "Resist Shifting Your Balance", 0, "zonder stat");
+    add("training", "Training move", "Training move", 0, "+ modifiers");
+    return out;
+  }
+  function condMod(R, c, move) {
+    const map = R.sheet.conditionMods, live = c && c._live && c._live.conditions; let mod = 0; const names = [];
+    if (!map || !live) return { mod: 0, text: "" };
+    const on = (Array.isArray(live) ? live : Object.keys(live).filter(k => live[k])).map(x => String(x).toLowerCase());
+    Object.keys(map).forEach(k => { if (on.indexOf(k.toLowerCase()) >= 0) map[k].forEach(x => { if (String(move).indexOf(x[0]) === 0) { mod += x[1]; names.push(k + " " + sgn(x[1])); } }); });
+    return { mod, text: names.join(", ") };
+  }
   function findRoll(R, c, key) { return rollList(R, c).find(r => r.key === key) || null; }
   /* Leidt uit een DM-vraag ("Alertness", "POW×5", "Spot Hidden", "Assess a Situation") de worpsleutel af. */
   function matchCheck(R, c, text) {
     let t = String(text || "").toLowerCase(); const list = rollList(R, c);
     if (kindOf(R) === "d20") t = t.replace(/\b(strength|dexterity|constitution|intelligence|wisdom|charisma)\b/g, w => w.slice(0, 3));
-    let best = null; list.forEach(r => { const l = r.label.toLowerCase().replace(/×\d+$/, ""); const re = new RegExp("(^|[^a-z])" + l.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "([^a-z]|$)"); if (re.test(t) && (!best || l.length > best.l)) best = { k: r.key, l: l.length }; });
+    let best = null; list.forEach(r => { const l = (r.match || r.label).toLowerCase().replace(/×\d+$/, ""); const re = new RegExp("(^|[^a-z])" + l.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "([^a-z]|$)");
+      /* bij twee gelijke moves (per principle een) wint de regel waarvan de principle in de vraag staat */
+      const named = r.match && r.match !== r.label && t.indexOf(r.label.slice(r.match.length + 2, -1).toLowerCase()) >= 0 ? 0.5 : 0;
+      if (re.test(t) && (!best || l.length + named > best.l)) best = { k: r.key, l: l.length + named }; });
     return best ? best.k : "";
   }
 
@@ -174,13 +201,15 @@
       hint: r => r.disp + " · vul je d" + r.die + " in"
     },
     "2d6": {
-      html(R, c, r, o) { return nin("rnat", "dobbelsteen 1", o.nat, 64, 6) + nin("rd2", "dobbelsteen 2", o.d2, 64, 6) + sel("rmod", "Bijzonder: conditions, Prepared, Empowered e.d.", [[2, "+2"], [1, "+1"], [0, "±0"], [-1, "−1"], [-2, "−2"], [-3, "−3"]], o.mod || 0); },
+      html(R, c, r, o) { return nin("rnat", "dobbelsteen 1", o.nat, 64, 6) + nin("rd2", "dobbelsteen 2", o.d2, 64, 6) + sel("rmod", "Extra modifier (Prepared, +1 ongoing, Impaired; bij Call Someone Out de waarde van het doelwit). Conditions tellen al mee.", [[4, "+4"], [3, "+3"], [2, "+2"], [1, "+1"], [0, "±0"], [-1, "−1"], [-2, "−2"], [-3, "−3"], [-4, "−4"]], o.mod || 0); },
       read(R, root, o) { const q = s => root.querySelector(s); if (q("#rnat")) o.nat = q("#rnat").value; if (q("#rd2")) o.d2 = q("#rd2").value; if (q("#rmod")) o.mod = q("#rmod").value; },
       digital(R, root) { const q = s => root.querySelector(s); q("#rnat").value = Dice.rnd(6); q("#rd2").value = Dice.rnd(6); },
       eval(R, c, r, o) {
         const d1 = Math.floor(num(o.nat, 0)), d2 = Math.floor(num(o.d2, 0)); if (!(d1 >= 1 && d1 <= 6 && d2 >= 1 && d2 <= 6)) return null;
-        const bonus = r.target + num(o.mod, 0), j = Dice.judge2d6(d1, d2, bonus);
-        return { j, roll: j.total, line: Dice.line2d6(r.label, d1, d2, bonus, j), text: "= " + j.total + " · " + j.label };
+        /* Avatar Legends: alle bonussen en straffen samen minstens -3 en hoogstens +4 */
+        const raw = r.target + num(o.mod, 0) + (r.cond || 0), bonus = Math.max(-3, Math.min(4, raw)), j = Dice.judge2d6(d1, d2, bonus);
+        const note = [r.condText, raw !== bonus ? "begrensd op " + sgn(bonus) : ""].filter(Boolean).join("; ");
+        return { j, roll: j.total, line: Dice.line2d6(r.label, d1, d2, bonus, j) + (note ? " (" + note + ")" : ""), text: "= " + j.total + " · " + j.label };
       },
       hint: r => "bonus " + r.disp + " · vul je twee d6 in"
     },
@@ -269,7 +298,8 @@
   }
   function viewHtml(R, c, ctx) {
     const sh = R.sheet, kind = kindOf(R), mm = meterMax(R, c), dv = derived(R, c), live = ctx.live || null, mine = ctx.me && c.player === ctx.me, v = vars(R, c);
-    const strip = sh.meters.map(m => { const l = live && mtr(live, m.k); const txt = l ? l.cur + (l.max != null ? " / " + l.max : "") : (m.start ? m.start(v) + " / " + mm[m.k] : String(mm[m.k])); return '<div' + (m.k === "luck" || m.k === "san" ? ' data-gr="' + m.k + '" class="rl"' : "") + '><small>' + esc(m.label) + '</small><b>' + esc(txt) + '</b></div>'; }).join("") + dv.map(d => '<div><small>' + esc(d.label) + '</small><b>' + esc(d.val) + '</b></div>').join("") + (sh.numbers || []).filter(n => !n.hide).map(n => '<div><small>' + esc(n.label) + '</small><b>' + esc(nums(R, c)[n.k]) + '</b></div>').join("");
+    const signedText = (m, l) => { const p = principles(c), n = m.k === "balance" ? p[0].val : (l ? l.cur : 0); return (n ? sgn(n) + " " + p[n > 0 ? 0 : 1].name : "midden"); };
+    const strip = sh.meters.map(m => { const l = live && mtr(live, m.k); const txt = m.signed ? signedText(m, l) : l ? l.cur + " / " + (l.max != null ? l.max : mm[m.k]) : (m.start ? m.start(v) + " / " + mm[m.k] : String(mm[m.k])); return '<div' + (m.k === "luck" || m.k === "san" ? ' data-gr="' + m.k + '" class="rl"' : "") + '><small>' + esc(m.label) + '</small><b>' + esc(txt) + '</b></div>'; }).join("") + dv.map(d => '<div><small>' + esc(d.label) + '</small><b>' + esc(d.val) + '</b></div>').join("") + (sh.numbers || []).filter(n => !n.hide).map(n => '<div><small>' + esc(n.label) + '</small><b>' + esc(nums(R, c)[n.k]) + '</b></div>').join("");
     let h = '<div class="card sh"' + (c.dead ? ' style="opacity:.7"' : "") + '><div class="ppl">' + (ctx.avatar ? ctx.avatar(c.name) : "") + '<div><h3 style="margin:0">' + (c.dead ? "☠ " : "") + esc(c.name) + (c.dead ? ' <small style="color:var(--red)">(gesneuveld)</small>' : "") + '</h3><small style="color:var(--mute)">' + esc(R.label) + (c.profession ? " · " + esc(c.profession) : "") + (c.age ? " · " + esc(c.age) + " jaar" : "") + '</small><br><small style="color:var(--mute)">' + esc(c.player ? "Speler: " + c.player : "") + '</small></div></div></div>';
     h += '<div class="sh-strip">' + strip + '</div>';
     /* onder de kop en de meters: tabbladen, net als bij het D&D-blad (wisselen regelt index.html) */
@@ -280,13 +310,18 @@
     const skillRows = grp.map(g => (g ? '<h4 style="margin:8px 0 2px;color:var(--mute);font-size:13px">' + esc(g) + '</h4>' : "") + sh.skills.filter(s => (s.group || "") === g).map(s => skillRow(R, c, s, ctx, "skill:" + s.k)).join("")).join("") +
       extraSkills(R, c).map((x, i) => '<div class="rl' + (ctx.rollKey === "extra:" + i ? " on" : "") + '" data-gr="extra:' + i + '"><span style="color:var(--gold)">' + esc(x.label) + '</span><b>' + esc(kind === "d100" ? x.val + "%" : kind === "2d6" ? sgn(stat(R, c, x.stat)) : "●".repeat(x.val)) + '</b></div>').join("");
     h += '<div class="sh-two"><div class="card"><h3>' + statTitle + '</h3>' + statRows + '</div><div class="card"><h3>' + esc(sh.skillsTitle || (kind === "2d6" ? "Moves" : "Skills")) + '</h3>' + skillRows + '</div></div>';
+    if (sh.conditionMods) {
+      const on = live && live.statuses && live.statuses.length ? live.statuses : [], conds = live && live.conditions ? Object.keys(live.conditions).filter(k => live.conditions[k]) : [];
+      if (conds.length || on.length) h += '<div class="card"><h3>Conditions en statuses</h3><p style="margin:0">' + conds.concat(on).map(x => '<span class="chip bad">' + esc(x) + '</span>').join(" ") + '</p></div>';
+      h += '<div class="card"><h3>Balance en training</h3>' + rollList(R, c).filter(r => r.key.indexOf("move:") === 0).map(r => '<div class="rl' + (ctx.rollKey === r.key ? " on" : "") + '" data-gr="' + esc(r.key) + '"><span>' + esc(r.label) + '</span><b>' + esc(r.disp) + '</b></div>').join("") + '</div>';
+    }
     if (kind === "d20") h += '<div class="card"><h3>Initiative, saving throws en spells</h3>' + rollList(R, c).filter(r => r.key === "init" || r.key === "spellatk" || r.key.indexOf("save:") === 0).map(r => '<div class="rl' + (ctx.rollKey === r.key ? " on" : "") + '" data-gr="' + esc(r.key) + '"><span>' + esc(r.label) + '</span><b>' + esc(r.disp) + '</b></div>').join("") + '</div>';
     if (kind === "ose") h += '<div class="card"><h3>Attack en saving throws</h3>' + rollList(R, c).filter(r => r.rt === "atk" || r.rt === "save").map(r => '<div class="rl' + (ctx.rollKey === r.key ? " on" : "") + '" data-gr="' + esc(r.key) + '"><span>' + esc(r.label) + '</span><b>' + esc(r.disp) + '</b></div>').join("") + '</div>';
     (sh.lists || []).forEach(l => { const a = (c.lists && c.lists[l.k]) || []; if (a.length) h += '<div class="card"><h3>' + esc(l.label) + '</h3>' + a.map(x => '<div class="rl"><span>' + esc(x.name) + '</span><b>' + esc(x.score) + '</b></div>').join("") + '</div>'; });
     /* open: staat hij standaard open (spreuken en uitrusting hebben een eigen tabblad) */
     const txt = (t, v2, open) => v2 ? '<details class="card" data-sec="' + esc(t) + '"' + ((ctx.open && ctx.open[t] !== undefined ? ctx.open[t] : open) ? " open" : "") + '><summary>' + esc(t) + '</summary><div style="white-space:pre-wrap;font-size:14px">' + esc(v2) + '</div></details>' : "";
     /* elk vrij tekstveld van het spelsysteem hoort bij een tabblad; wat niet herkend wordt komt bij het verhaal */
-    const tabOf = x => /^(spells|magicschool)$/.test(x[0]) ? "spreuken" : /^(talents|force|training|conditions|feats)$/.test(x[0]) ? "acties" : x[0] === "armor" ? "uitrusting" : "verhaal";
+    const tabOf = x => /^(spells|magicschool)$/.test(x[0]) ? "spreuken" : /^(talents|force|training|conditions|feats|growth)$/.test(x[0]) ? "acties" : x[0] === "armor" ? "uitrusting" : "verhaal";
     const extraTxt = (tab, open) => (sh.extraText || []).filter(x => tabOf(x) === tab).map(x => txt(x[1].split(",")[0], c[x[0]], open)).join("");
     panes.acties = h + extraTxt("acties") + (sh.note ? '<p style="color:var(--mute);font-size:13px">' + esc(sh.note) + '</p>' : "");
     panes.spreuken = extraTxt("spreuken", true);
@@ -318,8 +353,14 @@
     let h = '<div class="card"><h3>' + (isNew ? "Nieuw personage — " + esc(R.label) : "Blad bewerken — " + esc(R.label)) + '</h3>';
     h += inp("g_name", "Naam", c.name) + '<label><small>Speler</small><select id="g_player"><option value="">—</option>' + (ctx.players || []).map(p => '<option' + (c.player === p ? " selected" : "") + '>' + esc(p) + '</option>').join("") + '</select></label>';
     h += '<label><small>' + esc(sh.professionLabel || "Profession") + '</small><input type="text" id="g_prof" list="g_proflist" value="' + esc(c.profession || "") + '"><datalist id="g_proflist">' + (sh.professions || []).map(p => '<option value="' + esc(p) + '">').join("") + '</datalist></label>' + (sh.noAge ? "" : inp("g_age", "Leeftijd", c.age, "number", "90px"));
+    if (sh.playbooks) {
+      const pb = sh.playbooks[c.profession] || null, opt = (v, t) => '<option value="' + esc(v) + '">' + esc(t || v) + '</option>';
+      h += '<div class="row"><button class="b alt sm" data-gpb="1" type="button">Vul startwaarden van dit playbook in</button></div><p style="color:var(--mute);font-size:13px;margin:4px 0">Zet de startstats en de twee principles klaar en voegt de playbooktechniek toe. Geef daarna +1 aan een stat.</p>' +
+        (pb ? '<div class="row"><select id="g_pbmove" aria-label="Playbook-move">' + opt("", "Playbook-move kiezen (2)") + pb.moves.map(m => opt(m, m.split("|")[0])).join("") + '</select><button class="b alt sm" data-gmove="1" type="button">Move toevoegen</button></div>' : "") +
+        '<div class="row"><select id="g_tech" aria-label="Technique">' + opt("", "Advanced technique kiezen") + Object.keys(sh.techniques).map(g => '<optgroup label="' + esc(g) + '">' + Object.keys(sh.techniques[g]).map(a => sh.techniques[g][a].map(t => opt(t + " (" + a + ")", t + " — " + a)).join("")).join("") + '</optgroup>').join("") + '</select><select id="g_techlv" aria-label="Niveau">' + opt("learned") + opt("practiced") + opt("mastered") + '</select><button class="b alt sm" data-gtech="1" type="button">Technique toevoegen</button></div>';
+    }
     h += '<h3 style="margin-top:10px">' + esc(kind === "pool" ? "Characteristics" : sh.statMult > 1 ? "Stats (3–18)" : "Kenmerken") + '</h3><p style="color:var(--mute);font-size:13px;margin:0 0 6px">' + esc(sh.statHint || "") + '</p><div class="sh-ed">' + sh.stats.map(k => inp("g_st_" + k, k + " <span style=\"color:var(--mute)\">" + esc(sh.statLabels[k] || "") + "</span>", stat(R, c, k), "number")).join("") + '</div>' + (sh.statDice ? '<div class="row"><button class="b alt sm" data-groll="1" type="button">🎲 Dobbel alle kenmerken</button></div>' : "");
-    h += '<h3 style="margin-top:10px">Afgeleide waarden</h3><div class="sh-ed">' + sh.meters.map(m => inp("g_mm_" + m.k, esc(m.label) + " (max)", mm[m.k], "number")).join("") + '</div>' +
+    h += '<h3 style="margin-top:10px">Afgeleide waarden</h3><div class="sh-ed">' + sh.meters.filter(m => !sh.conditionMods).map(m => inp("g_mm_" + m.k, esc(m.label) + " (max)", mm[m.k], "number")).join("") + '</div>' +
       ((sh.numbers || []).length ? '<h3 style="margin-top:10px">' + esc(sh.numbersTitle || "Getallen") + '</h3><div class="sh-ed">' + sh.numbers.map(n => inp("g_nm_" + n.k, esc(n.label), nums(R, c)[n.k], "number")).join("") + '</div>' : "") + '<div class="row"><button class="b alt sm" data-gcalc="1" type="button">Herbereken uit de kenmerken</button></div><p style="color:var(--mute);font-size:13px;margin:4px 0">' + derived(R, c).map(d => esc(d.label) + ": <b>" + esc(d.val) + "</b>").join(" · ") + '</p>';
     if (kind === "2d6") h += '<h3 style="margin-top:10px">' + esc(sh.skillsTitle || "Moves") + '</h3><p style="color:var(--mute);font-size:13px;margin:0 0 4px">De moves staan vast en rollen met hun gekoppelde stat. Eigen moves of technieken voeg je hieronder toe.</p>';
     else h += '<h3 style="margin-top:10px">Skills</h3>' + (sh.budget && kind === "d100" ? '<p id="g_budget" style="color:var(--gold);font-size:13px;margin:0 0 6px">' + esc(sh.budget(c, aboveBase(R, c), v)) + '</p>' : "") +
@@ -342,6 +383,17 @@
     c.personality = q("g_pers").value; c.appearance = q("g_app").value; c.backstory = q("g_back").value; c.secrets = q("g_sec").value; c.dmHooks = q("g_hooks").value; c.t = Date.now();
     delete c.k; return c;
   }
+  /* keuze uit de playbooklijsten op het blad zetten (c wordt aangepast); geeft een melding als dat niet kan */
+  function applyPick(R, c, pick) {
+    const sh = R.sheet, name = Object.keys(sh.playbooks || {}).find(k => k.toLowerCase() === String(c.profession || "").trim().toLowerCase()), pb = name && sh.playbooks[name];
+    const add = (key, line) => { const l = String(c[key] || "").split("\n").filter(Boolean); if (l.indexOf(line) < 0) l.push(line); c[key] = l.join("\n"); };
+    if (pick.technique !== undefined) { if (!pick.technique) return "Kies eerst een technique."; add("training", pick.technique + " — " + pick.level); return ""; }
+    if (!pb) return "Kies eerst bij Playbook een van: " + Object.keys(sh.playbooks || {}).join(", ") + ".";
+    c.profession = name;
+    if (pick.move !== undefined) { if (!pick.move) return "Kies eerst een move."; const p = pick.move.split("|"); add("feats", "Move: " + p[0]); if (p[1]) add("extra", p[0] + " | " + p[1]); return ""; }
+    c.stats = Object.assign({}, pb.stats); c.lists = Object.assign({}, c.lists, { principles: pb.principles.map(n => ({ name: n, score: 0 })) }); add("training", pb.technique + " — mastered");
+    return "";
+  }
   /* ctx: {c, R, me, players, live, avatar, edit:false|true|'new', open:{}, canUse, onSave(c,isNew), onDelete(), onDead(), onEdit(bool), onUse(sel), copy, alert}  */
   function render(el, ctx) {
     const R = ctx.R, c = ctx.c; ctx.rollState = ctx.rollState || {};
@@ -352,6 +404,10 @@
       el.onclick = e => {
         const b = e.target.closest("button"); if (!b) return;
         if (b.dataset.groll) { const st = rollStats(R, readEditor(R, el, c)); R.sheet.stats.forEach(k => { el.querySelector("#g_st_" + k).value = st[k]; }); }
+        else if (b.dataset.gpb || b.dataset.gmove || b.dataset.gtech) {
+          const t = readEditor(R, el, c), err = applyPick(R, t, b.dataset.gpb ? { playbook: true } : b.dataset.gmove ? { move: el.querySelector("#g_pbmove").value } : { technique: el.querySelector("#g_tech").value, level: el.querySelector("#g_techlv").value });
+          if (err) { ctx.alert(err); return; } ctx.c = t; render(el, ctx);
+        }
         else if (b.dataset.gcalc) { const t = readEditor(R, el, c); t.meterMax = {}; ctx.c = Object.assign({}, t); render(el, ctx); }
         else if (b.dataset.gcancel) ctx.onEdit(false);
         else if (b.dataset.gdel) ctx.onDelete();
@@ -390,5 +446,5 @@
     out.textContent = r ? K.hint(r) : "—"; return "";
   }
   function rowDigital(R, c, root, o, memo) { const r = o.key ? findRoll(R, c, o.key) : null; if (!r) return false; roller(R).read(R, root, o); digitalFill(R, root, c, r, o, memo); return true; }
-  return { viewHtml, vars, stat, skillBase, skillVal, extraSkills, meterMax, derived, aboveBase, blank, rollStats, rollList, findRoll, matchCheck, evaluate, sheetText, render, rowHtml, rowUpdate, rowDigital, rowClear, isDigital, kindOf, esc };
+  return { applyPick, principles, viewHtml, vars, stat, skillBase, skillVal, extraSkills, meterMax, derived, aboveBase, blank, rollStats, rollList, findRoll, matchCheck, evaluate, sheetText, render, rowHtml, rowUpdate, rowDigital, rowClear, isDigital, kindOf, esc };
 });
