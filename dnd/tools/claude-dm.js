@@ -502,8 +502,8 @@ function cmdNewOther(title, flags) {
   if (typeof flags.start === "string" && flags.start.trim()) cd.p1_startsituatie = { title: "P1 Startsituatie (opgegeven door de spelers)", text: "# P1 Startsituatie\n" + flags.start.trim(), t: now };
   up["campaignIndex/" + id] = { title: title, created: now, lastPlayed: now, round: 0, party: party, ownTables: true, settingId: sid, snap: true, openingBy: "claude" };
   /* een uitgebreid regeldocument dat niet in de openbare repo mag (dnd/_prive/regels/<spelsysteem>-r1.md) gaat voor */
-  const eigen = require("path").join(__dirname, "..", "_prive", "regels", R.id + "-r1.md");
-  if (cd.r1_regelreferentie && require("fs").existsSync(eigen)) { cd.r1_regelreferentie.text = require("fs").readFileSync(eigen, "utf8"); console.log("Privé-regeldocument gebruikt als R1 (" + cd.r1_regelreferentie.text.length + " tekens)"); }
+  const eigen = ["-r1-kort.md", "-r1.md"].map(x => require("path").join(__dirname, "..", "_prive", "regels", R.id + x)).find(f => require("fs").existsSync(f));
+  if (cd.r1_regelreferentie && eigen) { cd.r1_regelreferentie.text = require("fs").readFileSync(eigen, "utf8"); console.log("Privé-regeldocument gebruikt als R1 (" + cd.r1_regelreferentie.text.length + " tekens)"); }
   up[cp(id, "canon")] = cd; up[cp(id, "world")] = { lastRound: 0 }; up[cp(id, "setting")] = JSON.stringify(S);
   up[cp(id, "turn")] = { round: 0, status: "claude", awaiting: null, handoff: { to: "claude", reason: "Openingsbeurt van het verhaal" } };
   update(up);

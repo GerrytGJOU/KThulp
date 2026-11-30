@@ -99,5 +99,12 @@
   AL.canon.s1_wereld.text = AL.canon.s1_wereld.text.replace("Lokale valuta worden voor de mechaniek omgerekend naar gp/sp/cp; gebruik passende lokale namen en ruilhandel.", "Gebruik passende lokale namen en ruilhandel; uitrusting is vooral fictieve toegang, geen vaste prijsladder.");
   AL.canon.s2_goden.text = "# S2 Magie en bovennatuurlijke machten\n\n## 1. Bron en grenzen\nwaterbending, earthbending, firebending, airbending, chi en de Spirit World.\n\n" + AL_RULES + "\n\n## 2. Spelmechaniek\nBending, technieken en training volgen Avatar Legends (R1); nieuwe technieken of kunsten registreer je als afspraak met de spelers. Er is geen spell- of slot-systeem.\n\n## 3. Playbooks\nAdamant, Bold, Guardian, Hammer, Icon, Idealist, Pillar, Prodigy, Rogue en Successor beschrijven hoe een personage zich tot de wereld verhoudt; ze zijn geen element of nationaliteit.";
   AL.canon.s3_volken_en_helden.text = AL.canon.s3_volken_en_helden.text.replace(/## 1\. Species[\s\S]*?## 2\. Vaste figuren/, "## 1. Personages\nAlle vier naties zijn menselijk. Bending is geen species-trait maar training. Air Nomad-afkomst geeft geen airbending in 99 AG.\n\n## 2. Vaste figuren");
+  /* eigen creatorteksten: die van de D&D-variant gaan over classes, spells en talen */
+  AL.creator = Object.assign({}, AL.creator, {
+    "intro": "Nieuw personage in Avatar — The Last Airbender; 99 AG, vlak vóór Aangs bevrijding. " + AL_RULES,
+    "bgNote": "Kies een herkomst uit S1, een persoonlijke band en een reden om te reizen. Verbind je verleden aan een lokale factie zonder verplichte loyaliteit.",
+    "langsTip": "", "langs": [], "magicTip": "", "spellTip": "",
+    "inspiration": ["A · Een vluchteling met een gestolen kaart", "B · Een vermiste veerboot", "C · Een bezette mijn met een geheim", "D · Een spirit die een dorp verlaat", "E · Een geheime boodschap van een verzetsgroep", "F · Een meester die weigert les te geven"]
+  });
   D.register(AL);
 })(typeof self !== "undefined" ? self : this);

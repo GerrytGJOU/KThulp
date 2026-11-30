@@ -33,6 +33,21 @@
     Technology: TQ(["Better, Faster, Stronger", "Rebuild", "Smoke Bomb", "Wind Up (rare)"], ["Blinded By Science", "Entangler", "Full-Power Attack (rare)", "Jolt", "Jury Rig (rare)"], ["Collect Material", "Pinpoint Flaws", "Plant Trap"])
   };
 
+  /* keuzes bij het maken van een personage (voor de opdracht aan een andere AI): alleen namen en aantallen */
+  const AL_CHOICES = {
+    Adamant: { demeanor: "Above-it-all, Perfectionist, Chilly, Rebellious, Flippant, Standoffish", feature: "The Lodestar: kies een andere PC als lodestar." },
+    Bold: { demeanor: "Impatient, Sensitive, Affable, Enthusiastic, Talkative, Impetuous", feature: "Legacy of Excellence: markeer 4 drives van het blad (laat mij ze uit mijn blad noemen)." },
+    Guardian: { demeanor: "Harsh, Serious, Polite, Quiet, Suspicious, Cautious", feature: "Protector's Burden: kies een andere PC als ward." },
+    Hammer: { demeanor: "Playful, Blunt, Quiet, Loud, Excessive, Determined", feature: "Bringing Them Down: naam van de adversary en 1 doel uit Capture, Depose, Expose, Discredit, Restrain, Exile." },
+    Icon: { demeanor: "Naive, Playful, Needy, Sad, Haughty, Grave", feature: "Burden and Tradition: 3 responsibilities en 3 prohibitions van het blad (laat mij ze uit mijn blad noemen)." },
+    Idealist: { demeanor: "Lonely, Compassionate, Joyful, Grieving, Earnest, Resolute", feature: "Never Turn My Back: 3 idealen uit Always speak the truth, Never strike the first blow, Always stand up to bullies, Never deny a request for help, Always keep your promises, Never leave a friend behind." },
+    Pillar: { demeanor: "Confident, Lighthearted, Critical, Stern, Gentle, Warm", feature: "Squad Leader: thuisbasis; tot 3 kenmerken van de squad (weapons, fighting style, battle cry, costumes, legends, purpose); 2 waarden (Excellence, Justice, Duty, Mercy, Tradition, Protection); waar het team nu is; 2 leiderschapsstijlen (Firm, Inspiring, Diplomatic, Empathetic, Guidance, Indomitable); 2 steunstijlen (Comforting, Invigorating, Defending, Bolstering, Encouraging, Trusting)." },
+    Prodigy: { demeanor: "Curious, Proud, Defensive, Resolute, Direct, Stubborn", feature: "Extraordinary Skill: 2 gebieden uit Shaping, Maneuvering, Breaking, Sensing, Forcing, Guarding; bovendien 1 extra mastered technique." },
+    Rogue: { demeanor: "Acerbic, Joking, Cynical, Sly, Extreme, Wild", feature: "Bad Habits: 4 uit casual thievery and pickpocketing, vandalism or sabotage, trespassing, daredevil stunts, charming insults of dangerous people, cons, rabble-rousing, gambling." },
+    Successor: { demeanor: "Perky, Intense, By-the-book, Casual, Arrogant, Oblivious", feature: "A Tainted Past: machtsgebied en uitbreidingsgebied (high society, state politics, military command, business and industry, arts and entertainment, elite academics, land ownership, vigilante militias, organized crime, media and news, spiritual authority, vital supply chains) en 2 resources (obscure or forbidden knowledge, introductions and connections, servants or muscle, high technology, cold hard cash, spiritual artifacts or tomes)." }
+  };
+  const AL_STEPS = ["Concept en playbook (elk playbook door hoogstens één speler).", "Naam en herkomst.", "Training: precies één van Waterbending, Earthbending, Firebending, Airbending, Weapons of Technology (de setting kan er een uitsluiten).", "Fighting style: een korte eigen omschrijving.", "Backgrounds: hoogstens 2 uit Military, Monastic, Outlaw, Privileged, Urban, Wilderness.", "Hometown, demeanor (1 of meer uit het playbook, of eigen) en uiterlijk.", "History: vijf vragen over drijfveer, twee belangrijke NPC's, een voorwerp en waarom je bij deze groep hoort. Staan de vragen van mijn playbook anders op mijn blad, volg dan mijn blad.", "Stats: de startwaarden van het playbook, plus +1 op één stat naar keuze.", "Balance en center beginnen op 0; de balance mag 1 stap schuiven.", "Playbook-kenmerk invullen en precies 2 playbook moves kiezen. Geeft een move +1 op een stat, tel die dan op (hoogstens +3).", "Advanced techniques: 1 mastered (standaard die van het playbook) en 1 learned uit Universal of de eigen training; bij een eenmalige sessie alleen de mastered. De 9 basic technieken heeft iedereen al.", "Twee connections met andere PC's (mag open blijven tot de groep compleet is)."];
+
   /* ---------------- Avatar Legends ---------------- */
   RS.register({
     id: "avatar", label: "Avatar Legends", family: "2d6", sys: "2d6", name: "Avatar Legends", role: "GM (spelleider)",
@@ -49,7 +64,7 @@
     partyMeters: [["fatigue", "Fatigue"], ["balance", "Balance"]],
     sheet: {
       kind: "2d6", note: "Avatar Legends (Magpie Games). Zet je principles in de volgorde van je playbook: balance +1 t/m +3 hoort bij de eerste, -1 t/m -3 bij de tweede. Conditions en de grens van -3 t/m +4 rekent de app zelf mee. Wat moves en technieken doen, lees je in het boek. Evade and Observe gebruikt Creativity of Harmony (kies), daarom twee regels.",
-      playbooks: AL_PLAYBOOKS, techniques: AL_TECHNIQUES,
+      playbooks: AL_PLAYBOOKS, techniques: AL_TECHNIQUES, choices: AL_CHOICES, steps: AL_STEPS,
       statuses: ["Doomed", "Impaired", "Trapped", "Stunned", "Empowered", "Favored", "Inspired", "Prepared"],
       /* condition -> [movenaam, modifier] */
       conditionMods: { Afraid: [["Intimidate", -2], ["Call Someone Out", -2]], Angry: [["Guide and Comfort", -2], ["Assess a Situation", -2]], Guilty: [["Push Your Luck", -2], ["Deny a Callout", 2]], Insecure: [["Trick", -2], ["Resist Shifting Your Balance", -2]], Troubled: [["Plead", -2], ["Rely on Your Skills and Training", -2]] },

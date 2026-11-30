@@ -72,14 +72,26 @@
       "## Armor (basis-AC, max DEX-bonus, soort)\n" + list(d.armor, a => "- " + a[0] + ": " + a[2] + ", " + (a[3] === null ? "volledige DEX" : "DEX max " + a[3]) + ", " + a[4]) + "\nShield: +2 AC."];
     return out.join("\n\n");
   }
+  /* spelsystemen met playbooks (Avatar Legends): alle keuzes die bij het maken horen */
+  function playbookRules(sh) {
+    const pbs = Object.entries(sh.playbooks).map(([n, p]) => {
+      const c = (sh.choices || {})[n] || {}, sg = v => (v > 0 ? "+" : "") + v;
+      return ["### " + n, "- Startstats: " + sh.stats.map(k => k + " " + sg(p.stats[k])).join(", "), "- Principles (eerste is de plus-kant): " + p.principles.join(" / "), c.demeanor && "- Demeanor: " + c.demeanor, c.feature && "- Playbook-kenmerk: " + c.feature,
+        "- Moves (kies 2; met stat = rolbaar): " + p.moves.map(m => m.replace("|", " [") + (m.indexOf("|") >= 0 ? "]" : "")).join("; "), "- Playbooktechniek: " + p.technique].filter(Boolean).join("\n");
+    });
+    return ["## Stappen, in deze volgorde\n" + (sh.steps || []).map((x, i) => (i + 1) + ". " + x).join("\n"),
+      "## Playbooks\nGebruik precies deze gegevens. Wat een move of techniek doet staat hier niet: verzin dat niet, maar zeg dat ik het in mijn boek nakijk.\n\n" + pbs.join("\n\n"),
+      "## Advanced techniques (alleen namen, per training en approach)\n" + Object.entries(sh.techniques || {}).map(([g, a]) => "### " + g + "\n" + Object.entries(a).map(([k, l]) => "- " + k + ": " + l.join(", ")).join("\n")).join("\n")].join("\n\n");
+  }
   function sheetRules(R) {
     const sh = R.sheet, kind = kindOf(R), dice = sh.statDice;
-    const out = ["# REGELS: " + R.label, R.terms ? "Termen: " + R.terms : "", sh.note || "",
+    const out = ["# REGELS: " + R.label, R.terms ? "Termen: " + R.terms : "", sh.playbooks ? "" : sh.note || "",
       "## Kenmerken (sleutels in stats)\n" + sh.stats.map(k => "- " + k + (sh.statLabels && sh.statLabels[k] ? " (" + sh.statLabels[k] + ")" : "") + (dice && dice[k] ? ": " + dice[k] : "")).join("\n") + (sh.statHint ? "\n" + sh.statHint : "") + (dice ? "\nWorden er dobbelstenen gebruikt, laat de speler dan zelf gooien of vraag of jij mag gooien." : "") + ((sh.statMult > 1) ? "\nVul in stats de waarde 3–18 in, niet het vermenigvuldigde getal." : (sh.statGenMult > 1 ? "\nVul in stats het eindgetal in (na vermenigvuldigen)." : ""))];
     if (arr(sh.professions).length) out.push("## " + (sh.professionLabel || "Profession") + " (veld profession), bijvoorbeeld\n" + sh.professions.join(", "));
     if (kind !== "2d6") out.push("## Skills (precies deze namen als sleutel in skills; neem alleen op wat van de basis afwijkt)\n" + sh.skills.map(s => "- " + s.k + (kind === "d100" || kind === "ose" ? " (basis " + s.base + (s.x6 ? ", x-in-6" : "") + ")" : kind === "d20" ? " (" + s.stat + "; 0 = niet, 1 = proficient, 2 = expertise)" : " (" + s.ch + "; rank 0 t/m 5)")).join("\n"));
     else out.push("## Moves (staan vast, niet invullen in skills)\n" + sh.skills.map(s => "- " + s.k + " (" + s.stat + ")").join("\n"));
     if (sh.skillSpecs) out.push("## Extra skills (veld extra, één per regel)\n" + sh.skillSpecs);
+    if (sh.playbooks) out.push(playbookRules(sh));
     if (R.ref) out.push("## Regelreferentie\n" + forPlayer(R.ref));
     return out.filter(Boolean).join("\n\n");
   }
@@ -106,6 +118,11 @@
       arr(R.sheet.lists).forEach(l => n.push("lists." + l.k + " (" + l.label + "): " + (l.hint || "naam en score")));
       arr(R.sheet.numbers).forEach(x => n.push("nums." + x.k + ": " + x.label));
       n.push("meterMax (" + R.sheet.meters.map(m => m.k + " = " + m.label).join(", ") + "): het maximum; null = de app berekent het.");
+      if (R.sheet.playbooks) n.push("profession = de playbooknaam precies zoals hierboven. stats = startstats plus de vrije +1 (en eventuele move-bonus). meterMax: laat alles op null.",
+        "lists.principles: precies twee, in de volgorde van het playbook; score = de startpositie van de balance bij de eerste (-1, 0 of 1), bij de tweede het tegengestelde.",
+        "training: eerste regel de training en fighting style, daarna per regel een advanced technique als \"Naam (Approach) — mastered\" of \"— learned\".",
+        "feats: per regel \"Move: naam\", daarna de keuzes van het playbook-kenmerk, backgrounds, demeanor, hometown en de twee connections.",
+        "extra: alleen de gekozen moves met een stat, per regel \"Naam | Stat\". conditions blijft leeg; growth = groepsdoel (group focus).", "backstory: de antwoorden op de history-vragen.");
     }
     return n.map(x => "- " + x).join("\n");
   }

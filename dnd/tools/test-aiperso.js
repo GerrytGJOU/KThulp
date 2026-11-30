@@ -15,6 +15,16 @@ let pass = 0, fail = 0;
 const t = (n, f) => { try { f(); pass++; } catch (e) { fail++; console.log("FAIL:", n, "\n   ", e.message.split("\n").slice(0, 8).join(" ")); } };
 const wrap = o => "Hier is je personage!\n```json\n" + JSON.stringify(o, null, 2) + "\n```\nVeel plezier.";
 
+t("Avatar Legends: playbooks, technieken en stappen in de opdracht, en een ingevuld antwoord komt goed binnen", () => {
+  const R = Rulesets.get("avatar"), p = A.prompt({ R, S: Settings.get("avatar-tla-legends") });
+  Object.entries(R.sheet.playbooks).forEach(([n, x]) => assert(p.includes("### " + n) && p.includes(x.technique) && R.sheet.choices[n], n));
+  ["Water Whip", "Smoke Bomb", "Wilderness", "precies 2 playbook moves", "Moves (kies 2"].forEach(w => assert(p.includes(w), w));
+  const bad = p.match(/.{0,40}(martial|magische spells|D&D|Common Sign|point buy).{0,20}/i); assert(!bad, bad && bad[0]);
+  const ex = A.example(R); Object.assign(ex, { name: "Kallik", profession: "Guardian", stats: { Creativity: -1, Focus: 1, Harmony: 1, Passion: 1 }, extra: "Suspicious Mind | Focus", training: "Waterbending\nDivert (Defend and Maneuver) — mastered", feats: "Move: Suspicious Mind", lists: { principles: [{ name: "Self-Reliance", score: 1 }, { name: "Trust", score: -1 }] } });
+  const r = A.parse(wrap(ex), env("avatar")); assert.strictEqual(r.warnings.length, 0, r.warnings.join());
+  const c = r.rec; assert.deepStrictEqual(GenSheet.principles(c).map(x => x.name + x.val), ["Self-Reliance1", "Trust-1"]);
+  assert(c.feats === "Move: Suspicious Mind" && GenSheet.rollList(R, c).some(x => x.label === "Suspicious Mind" && x.target === 1)); assert(!Object.keys(c.meterMax).length);
+});
 t("elke setting levert een volledige opdracht met regels, wereld en antwoordvorm", () => Settings.list().forEach(s => {
   const S = Settings.get(s.id), R = Rulesets.get(rs(s.id)), p = A.prompt({ R, S, dnd: D.dnd });
   assert(p.includes(R.label) && p.includes("# SETTING: " + S.name) && p.includes("# REGELS") && p.includes('"formaat": "verhalenvuur-personage"') && p.includes("```json"), s.id);
