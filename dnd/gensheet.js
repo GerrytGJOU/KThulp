@@ -2,16 +2,20 @@
    Drie soorten (R.sheet.kind): "d100" (Delta Green, Call of Cthulhu), "2d6" (Avatar Legends: 2d6 + stat) en "pool" (Star Wars: dobbelpool met symbolen).
    Eén bestand voor browser (window.DNDGenSheet) en Node (DM-tools: sheetText). De D&D-bladcode in index.html blijft ongemoeid.
    Karakterrecord: {ruleset, name, player, profession, age, stats:{STR:12}, skills:{"Firearms":50}, extra:"Naam | waarde", meterMax:{hp:12}, lists:{bonds:[{name,score}]},
-   equipment, personality, appearance, backstory, secrets, dmHooks, + de extraText-velden van de regelset}. */
+   equipment, personality, appearance, backstory, secrets, dmHooks, + de extraText-velden van de regelset en de keuzes uit sheet.picks (Star Wars: species, career, specialization)}. */
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory(require("./dobbel.js"));
-  else root.DNDGenSheet = factory(root.DNDDice);
-})(typeof self !== "undefined" ? self : this, function (Dice) {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("./dobbel.js"), require("./sw.js"));
+  else root.DNDGenSheet = factory(root.DNDDice, root.DNDSw);
+})(typeof self !== "undefined" ? self : this, function (Dice, Sw) {
   "use strict";
   const esc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const num = (x, d) => { const n = Number(x); return isFinite(n) ? n : d; };
   const sgn = n => (n >= 0 ? "+" : "−") + Math.abs(n);
   const kindOf = R => (R.sheet && R.sheet.kind) || "d100";
+
+  /* regeldata uit de database (nu alleen Star Wars, sw.js); zonder data werkt het blad als gewoon blad */
+  const swData = (R, data) => R.sheet.picks && Sw && Sw.ok(data) ? data : null;
+  const profOf = (sh, c) => sh.picks.map(p => String(c[p[0]] || "").trim()).filter(Boolean).join(" · ");
 
   /* ---------- rekenen ---------- */
   function statDefault(R) { const d = R.sheet.statDefault; return d != null ? d : (R.sys === "dg" ? 10 : 50); }
@@ -282,7 +286,7 @@
     return "## " + c.name + " (speler: " + c.player + ") — " + R.label + (c.profession ? ", " + c.profession : "") + (c.age ? ", " + c.age + " jaar" : "") + "\n" +
       sh.stats.map(k => k + " " + (sh.statMult > 1 ? v[k] + " (×" + sh.statMult + " = " + v[k] * sh.statMult + ")" : (kind === "2d6" ? sgn(v[k]) : v[k]))).join(", ") + "\n" +
       "Max/start: " + sh.meters.map(m => m.label + " " + (m.start ? m.start(v) + " (max " + mm[m.k] + ")" : mm[m.k])).join(", ") + ((sh.derived || []).length ? ". " + derived(R, c).map(d => d.label + " " + d.val).join(", ") : "") + ".\n" + ((sh.numbers || []).length ? (sh.numbers || []).map(n => n.label + " " + nums(R, c)[n.k]).join(", ") + ".\n" : "") +
-      sk + "\n" + (lists.length ? lists.join("; ") + "\n" : "") + txt("Uitrusting", c.equipment) + extra + txt("Persoonlijkheid", c.personality, 400) + txt("Haken", c.dmHooks);
+      sk + "\n" + (sh.picks && sh.picks.some(p => c[p[0]]) ? sh.picks.filter(p => c[p[0]]).map(p => p[1] + ": " + c[p[0]]).join(", ") + ".\n" : "") + (lists.length ? lists.join("; ") + "\n" : "") + txt("Uitrusting", c.equipment) + extra + txt("Persoonlijkheid", c.personality, 400) + txt("Haken", c.dmHooks);
   }
 
   /* ---------- weergave ---------- */
@@ -294,7 +298,7 @@
     if (kind === "d20") { const rk = skillVal(R, c, s), r = findRoll(R, c, key); return '<div class="rl' + on + '" data-gr="' + esc(key) + '"><span style="color:' + (rk > 0 ? "var(--gold)" : "var(--mute)") + '">' + (rk > 1 ? "◎" : rk > 0 ? "●" : "○") + " " + esc(s.label) + '</span><b>' + esc(r.disp) + '</b></div>'; }
     if (kind === "ose") { const val = skillVal(R, c, s), off = val === 0; return '<div class="rl' + on + '" data-gr="' + esc(key) + '"><span style="color:' + (off ? "var(--mute)" : "var(--gold)") + '">' + esc(s.label) + '</span><b>' + val + (s.x6 ? "-in-6" : "%") + '</b></div>'; }
     if (kind === "2d6") return '<div class="rl' + on + '" data-gr="' + esc(key) + '"><span>' + esc(s.label) + ' <small>' + esc(s.stat) + '</small></span><b>' + sgn(stat(R, c, s.stat)) + '</b></div>';
-    const rk = skillVal(R, c, s); return '<div class="rl' + on + '" data-gr="' + esc(key) + '"><span style="color:' + (rk > 0 ? "var(--gold)" : "var(--mute)") + '">' + esc(s.label) + ' <small>' + esc(s.ch.slice(0, 2)) + '</small></span><b>' + "●".repeat(rk) + "○".repeat(Math.max(0, 5 - rk)) + '</b></div>';
+    const rk = skillVal(R, c, s), cs = ctx.careerSkills && ctx.careerSkills.has(s.k); return '<div class="rl' + on + '" data-gr="' + esc(key) + '"><span style="color:' + (rk > 0 ? "var(--gold)" : "var(--mute)") + '">' + (cs ? '<span title="career skill">◆ </span>' : "") + esc(s.label) + ' <small>' + esc(s.ch.slice(0, 2)) + '</small></span><b>' + "●".repeat(rk) + "○".repeat(Math.max(0, 5 - rk)) + '</b></div>';
   }
   function viewHtml(R, c, ctx) {
     const sh = R.sheet, kind = kindOf(R), mm = meterMax(R, c), dv = derived(R, c), live = ctx.live || null, mine = ctx.me && c.player === ctx.me, v = vars(R, c);
@@ -304,12 +308,14 @@
     h += '<div class="sh-strip">' + strip + '</div>';
     /* onder de kop en de meters: tabbladen, net als bij het D&D-blad (wisselen regelt index.html) */
     const top = h, panes = {}; h = "";
+    const sw = swData(R, ctx.sw); ctx.careerSkills = sw ? Sw.careerSkills(sw, c) : null;
     const statTitle = sh.statMult > 1 ? "Stats (× " + sh.statMult + ")" : (kind === "pool" ? "Characteristics" : "Kenmerken");
     const statRows = sh.stats.map(k => { const r = findRoll(R, c, "stat:" + k); return '<div class="rl' + (ctx.rollKey === r.key ? " on" : "") + '" data-gr="' + r.key + '"><span><b>' + k + '</b> ' + (kind === "d100" || kind === "ose" || kind === "d20" ? stat(R, c, k) : "") + ' <small>' + esc(sh.statLabels[k] || "") + '</small></span><b>' + (kind === "d100" || kind === "ose" || kind === "d20" ? r.disp : kind === "2d6" ? sgn(stat(R, c, k)) : stat(R, c, k)) + '</b></div>'; }).join("");
     const grp = sh.skills.some(s => s.group) ? [...new Set(sh.skills.map(s => s.group || ""))] : [""];
     const skillRows = grp.map(g => (g ? '<h4 style="margin:8px 0 2px;color:var(--mute);font-size:13px">' + esc(g) + '</h4>' : "") + sh.skills.filter(s => (s.group || "") === g).map(s => skillRow(R, c, s, ctx, "skill:" + s.k)).join("")).join("") +
       extraSkills(R, c).map((x, i) => '<div class="rl' + (ctx.rollKey === "extra:" + i ? " on" : "") + '" data-gr="extra:' + i + '"><span style="color:var(--gold)">' + esc(x.label) + '</span><b>' + esc(kind === "d100" ? x.val + "%" : kind === "2d6" ? sgn(stat(R, c, x.stat)) : "●".repeat(x.val)) + '</b></div>').join("");
-    h += '<div class="sh-two"><div class="card"><h3>' + statTitle + '</h3>' + statRows + '</div><div class="card"><h3>' + esc(sh.skillsTitle || (kind === "2d6" ? "Moves" : "Skills")) + '</h3>' + skillRows + '</div></div>';
+    h += '<div class="sh-two"><div class="card"><h3>' + statTitle + '</h3>' + statRows + '</div><div class="card"><h3>' + esc(sh.skillsTitle || (kind === "2d6" ? "Moves" : "Skills")) + '</h3>' + (ctx.careerSkills && ctx.careerSkills.size ? '<p style="color:var(--mute);font-size:13px;margin:0">◆ = career skill</p>' : "") + skillRows + '</div></div>';
+    if (sw) { const tl = Sw.talentLines(sw, c); if (tl.length) h += '<div class="card"><h3>Talentuitleg</h3>' + tl.map(t => '<details data-sec="talent ' + esc(t.name) + '"' + (ctx.open && ctx.open["talent " + t.name] ? " open" : "") + '><summary>' + esc(t.name) + (t.n > 1 ? " ×" + t.n : "") + '</summary><p style="margin:4px 0 8px;font-size:14px">' + esc(t.text) + '</p></details>').join("") + '</div>'; }
     if (sh.conditionMods) {
       const on = live && live.statuses && live.statuses.length ? live.statuses : [], conds = live && live.conditions ? Object.keys(live.conditions).filter(k => live.conditions[k]) : [];
       if (conds.length || on.length) h += '<div class="card"><h3>Conditions en statuses</h3><p style="margin:0">' + conds.concat(on).map(x => '<span class="chip bad">' + esc(x) + '</span>').join(" ") + '</p></div>';
@@ -321,7 +327,7 @@
     /* open: staat hij standaard open (spreuken en uitrusting hebben een eigen tabblad) */
     const txt = (t, v2, open) => v2 ? '<details class="card" data-sec="' + esc(t) + '"' + ((ctx.open && ctx.open[t] !== undefined ? ctx.open[t] : open) ? " open" : "") + '><summary>' + esc(t) + '</summary><div style="white-space:pre-wrap;font-size:14px">' + esc(v2) + '</div></details>' : "";
     /* elk vrij tekstveld van het spelsysteem hoort bij een tabblad; wat niet herkend wordt komt bij het verhaal */
-    const tabOf = x => /^(spells|magicschool)$/.test(x[0]) ? "spreuken" : /^(talents|force|training|conditions|feats|growth)$/.test(x[0]) ? "acties" : x[0] === "armor" ? "uitrusting" : "verhaal";
+    const tabOf = x => /^(spells|magicschool)$/.test(x[0]) ? "spreuken" : /^(speciestraits|talents|force|training|conditions|feats|growth)$/.test(x[0]) ? "acties" : x[0] === "armor" ? "uitrusting" : "verhaal";
     const extraTxt = (tab, open) => (sh.extraText || []).filter(x => tabOf(x) === tab).map(x => txt(x[1].split(",")[0], c[x[0]], open)).join("");
     panes.acties = h + extraTxt("acties") + (sh.note ? '<p style="color:var(--mute);font-size:13px">' + esc(sh.note) + '</p>' : "");
     panes.spreuken = extraTxt("spreuken", true);
@@ -352,7 +358,9 @@
     const mm = meterMax(R, c);
     let h = '<div class="card"><h3>' + (isNew ? "Nieuw personage — " + esc(R.label) : "Blad bewerken — " + esc(R.label)) + '</h3>';
     h += inp("g_name", "Naam", c.name) + '<label><small>Speler</small><select id="g_player"><option value="">—</option>' + (ctx.players || []).map(p => '<option' + (c.player === p ? " selected" : "") + '>' + esc(p) + '</option>').join("") + '</select></label>';
-    h += '<label><small>' + esc(sh.professionLabel || "Profession") + '</small><input type="text" id="g_prof" list="g_proflist" value="' + esc(c.profession || "") + '"><datalist id="g_proflist">' + (sh.professions || []).map(p => '<option value="' + esc(p) + '">').join("") + '</datalist></label>' + (sh.noAge ? "" : inp("g_age", "Leeftijd", c.age, "number", "90px"));
+    if (sh.picks) h += picksHtml(R, c, swData(R, ctx.sw));
+    else h += '<label><small>' + esc(sh.professionLabel || "Profession") + '</small><input type="text" id="g_prof" list="g_proflist" value="' + esc(c.profession || "") + '"><datalist id="g_proflist">' + (sh.professions || []).map(p => '<option value="' + esc(p) + '">').join("") + '</datalist></label>';
+    h += sh.noAge ? "" : inp("g_age", "Leeftijd", c.age, "number", "90px");
     if (sh.playbooks) {
       const pb = sh.playbooks[c.profession] || null, opt = (v, t) => '<option value="' + esc(v) + '">' + esc(t || v) + '</option>';
       h += '<div class="row"><button class="b alt sm" data-gpb="1" type="button">Vul startwaarden van dit playbook in</button></div><p style="color:var(--mute);font-size:13px;margin:4px 0">Zet de startstats en de twee principles klaar en voegt de playbooktechniek toe. Geef daarna +1 aan een stat.</p>' +
@@ -360,7 +368,7 @@
         '<div class="row"><select id="g_tech" aria-label="Technique">' + opt("", "Advanced technique kiezen") + Object.keys(sh.techniques).map(g => '<optgroup label="' + esc(g) + '">' + Object.keys(sh.techniques[g]).map(a => sh.techniques[g][a].map(t => opt(t + " (" + a + ")", t + " — " + a)).join("")).join("") + '</optgroup>').join("") + '</select><select id="g_techlv" aria-label="Niveau">' + opt("learned") + opt("practiced") + opt("mastered") + '</select><button class="b alt sm" data-gtech="1" type="button">Technique toevoegen</button></div>';
     }
     h += '<h3 style="margin-top:10px">' + esc(kind === "pool" ? "Characteristics" : sh.statMult > 1 ? "Stats (3–18)" : "Kenmerken") + '</h3><p style="color:var(--mute);font-size:13px;margin:0 0 6px">' + esc(sh.statHint || "") + '</p><div class="sh-ed">' + sh.stats.map(k => inp("g_st_" + k, k + " <span style=\"color:var(--mute)\">" + esc(sh.statLabels[k] || "") + "</span>", stat(R, c, k), "number")).join("") + '</div>' + (sh.statDice ? '<div class="row"><button class="b alt sm" data-groll="1" type="button">🎲 Dobbel alle kenmerken</button></div>' : "");
-    h += '<h3 style="margin-top:10px">Afgeleide waarden</h3><div class="sh-ed">' + sh.meters.filter(m => !sh.conditionMods).map(m => inp("g_mm_" + m.k, esc(m.label) + " (max)", mm[m.k], "number")).join("") + '</div>' +
+    h += '<h3 style="margin-top:10px">Afgeleide waarden</h3><div class="sh-ed">' + sh.meters.filter(m => !sh.conditionMods).map(m => !sh.picks ? inp("g_mm_" + m.k, esc(m.label) + " (max)", mm[m.k], "number") : inp("g_mm_" + m.k, esc(m.label) + " (max, leeg = " + meterMax(R, Object.assign({}, c, { meterMax: {} }))[m.k] + ")", c.meterMax && c.meterMax[m.k], "number")).join("") + '</div>' +
       ((sh.numbers || []).length ? '<h3 style="margin-top:10px">' + esc(sh.numbersTitle || "Getallen") + '</h3><div class="sh-ed">' + sh.numbers.map(n => inp("g_nm_" + n.k, esc(n.label), nums(R, c)[n.k], "number")).join("") + '</div>' : "") + '<div class="row"><button class="b alt sm" data-gcalc="1" type="button">Herbereken uit de kenmerken</button></div><p style="color:var(--mute);font-size:13px;margin:4px 0">' + derived(R, c).map(d => esc(d.label) + ": <b>" + esc(d.val) + "</b>").join(" · ") + '</p>';
     if (kind === "2d6") h += '<h3 style="margin-top:10px">' + esc(sh.skillsTitle || "Moves") + '</h3><p style="color:var(--mute);font-size:13px;margin:0 0 4px">De moves staan vast en rollen met hun gekoppelde stat. Eigen moves of technieken voeg je hieronder toe.</p>';
     else h += '<h3 style="margin-top:10px">Skills</h3>' + (sh.budget && kind === "d100" ? '<p id="g_budget" style="color:var(--gold);font-size:13px;margin:0 0 6px">' + esc(sh.budget(c, aboveBase(R, c), v)) + '</p>' : "") +
@@ -371,9 +379,19 @@
     h += '<div class="row" style="margin-top:8px"><button class="b" data-gsave="1">Opslaan</button><button class="b alt" data-gcancel="1">Annuleer</button>' + (isNew ? "" : '<button class="b red" data-gdel="1">Wis personage</button>') + '</div></div>';
     return h;
   }
+  /* species, career en specialization: keuzelijsten als de regeldata er is, anders vrije vakjes */
+  function picksHtml(R, c, sw) {
+    const sh = R.sheet, old = c.profession && !profOf(sh, c) ? '<p style="color:var(--mute);font-size:13px;margin:4px 0">Eerder ingevuld: ' + esc(c.profession) + '</p>' : "";
+    if (!sw) return sh.picks.map(p => '<label><small>' + esc(p[1]) + '</small><input type="text" id="g_pk_' + p[0] + '" value="' + esc(c[p[0]] || "") + '"></label>').join("") + old;
+    const cr = Sw.careerOf(sw, c.career);
+    const opts = { species: Object.values(sw.species).map(s => s.name), career: Object.keys(sw.careers).filter(k => k !== "Universal"), specialization: cr ? Object.keys(cr.specs) : [] };
+    return sh.picks.map(p => { const cur = c[p[0]] || "", list = (opts[p[0]] || []).slice(); if (cur && list.indexOf(cur) < 0) list.push(cur);
+      return '<label><small>' + esc(p[1]) + '</small>' + sel("g_pk_" + p[0], p[1], [["", p[0] === "specialization" && !cr ? "kies eerst een career" : "—"]].concat(list.map(x => [x, x])), cur) + '</label>'; }).join("") + old +
+      '<div class="row"><button class="b alt sm" data-gsw="1" type="button">Vul startwaarden in</button></div><p style="color:var(--mute);font-size:13px;margin:4px 0">Zet de characteristics, thresholds, start-XP en species-eigenschappen klaar. De vrije skill ranks en talents kies je zelf.</p>';
+  }
   function readEditor(R, el, old) {
     const q = id => el.querySelector("#" + id), sh = R.sheet, kind = kindOf(R), c = Object.assign({}, old || {}, { ruleset: R.id });
-    c.name = q("g_name").value.trim(); c.player = q("g_player").value; c.profession = q("g_prof").value.trim(); c.age = q("g_age") ? q("g_age").value.trim() : (c.age || "");
+    c.name = q("g_name").value.trim(); c.player = q("g_player").value; if (sh.picks) { sh.picks.forEach(p => { c[p[0]] = q("g_pk_" + p[0]).value.trim(); }); c.profession = profOf(sh, c) || c.profession || ""; } else c.profession = q("g_prof").value.trim(); c.age = q("g_age") ? q("g_age").value.trim() : (c.age || "");
     c.stats = {}; sh.stats.forEach(k => { c.stats[k] = Math.round(num(q("g_st_" + k).value, statDefault(R))); if (kind === "d100") c.stats[k] = Math.max(1, c.stats[k]); });
     c.nums = {}; (sh.numbers || []).forEach(n => { const x = q("g_nm_" + n.k); if (x && x.value !== "") c.nums[n.k] = num(x.value, n.def); });
     c.meterMax = {}; sh.meters.forEach(m => { const x = q("g_mm_" + m.k); if (x && x.value !== "") c.meterMax[m.k] = num(x.value, 0); });
@@ -401,9 +419,12 @@
       el.innerHTML = editorHtml(R, c, ctx.edit === "new", ctx);
       const upd = () => { const t = readEditor(R, el, c); const b = el.querySelector("#g_budget"); if (b && R.sheet.budget) b.textContent = R.sheet.budget(t, aboveBase(R, t), vars(R, t)); };
       el.oninput = e => { if (/^g_(sk|extra)/.test(e.target.id || "")) upd(); };
+      /* een andere career geeft andere specializations */
+      el.onchange = e => { if (e.target.id !== "g_pk_career" || !swData(R, ctx.sw)) return; const t = readEditor(R, el, c); t.specialization = ""; t.profession = profOf(R.sheet, t); ctx.c = t; render(el, ctx); };
       el.onclick = e => {
         const b = e.target.closest("button"); if (!b) return;
-        if (b.dataset.groll) { const st = rollStats(R, readEditor(R, el, c)); R.sheet.stats.forEach(k => { el.querySelector("#g_st_" + k).value = st[k]; }); }
+        if (b.dataset.gsw) { const t = readEditor(R, el, c), res = Sw.apply(ctx.sw, t); if (res.error) { ctx.alert(res.error); return; } ctx.c = t; render(el, ctx); ctx.alert(res.message); }
+        else if (b.dataset.groll) { const st = rollStats(R, readEditor(R, el, c)); R.sheet.stats.forEach(k => { el.querySelector("#g_st_" + k).value = st[k]; }); }
         else if (b.dataset.gpb || b.dataset.gmove || b.dataset.gtech) {
           const t = readEditor(R, el, c), err = applyPick(R, t, b.dataset.gpb ? { playbook: true } : b.dataset.gmove ? { move: el.querySelector("#g_pbmove").value } : { technique: el.querySelector("#g_tech").value, level: el.querySelector("#g_techlv").value });
           if (err) { ctx.alert(err); return; } ctx.c = t; render(el, ctx);
@@ -415,6 +436,7 @@
       };
       return;
     }
+    el.onchange = null;
     const cl = () => Object.assign({}, ctx.c, { _live: ctx.live || null });
     el.innerHTML = viewHtml(R, cl(), ctx);
     ctx.panel = el.querySelector("#gsroll");
@@ -446,5 +468,5 @@
     out.textContent = r ? K.hint(r) : "—"; return "";
   }
   function rowDigital(R, c, root, o, memo) { const r = o.key ? findRoll(R, c, o.key) : null; if (!r) return false; roller(R).read(R, root, o); digitalFill(R, root, c, r, o, memo); return true; }
-  return { applyPick, principles, viewHtml, vars, stat, skillBase, skillVal, extraSkills, meterMax, derived, aboveBase, blank, rollStats, rollList, findRoll, matchCheck, evaluate, sheetText, render, rowHtml, rowUpdate, rowDigital, rowClear, isDigital, kindOf, esc };
+  return { applyPick, readEditor, principles, viewHtml, vars, stat, skillBase, skillVal, extraSkills, meterMax, derived, aboveBase, blank, rollStats, rollList, findRoll, matchCheck, evaluate, sheetText, render, rowHtml, rowUpdate, rowDigital, rowClear, isDigital, kindOf, esc };
 });

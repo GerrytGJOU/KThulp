@@ -37,7 +37,7 @@
       "idLegend": "FIG- vaste Legends-canonfiguren", "noCreateFig": "Vaste figuren (FIG-) maak je niet aan", "canonName": "een afwijking van de Legends-canon registreer je"
     },
     "style": {
-      "base": "Classic hand-painted cinematic space opera RPG illustration, visible ink and brushwork, realistic anatomy, retro-futuristic Old Republic technology, monumental Art Deco and ancient Sith architecture, worn starships, practical robes and armor, dramatic colored light and deep shadows.",
+      "base": "Painted illustration in the art style of the cover and interior art of the Star Wars: The High Republic books and comics: semi-realistic digital painting with fine confident linework and visible brushwork, believable anatomy and expressive faces, luminous warm light (ivory, gold and ochre against teal, sky blue or deep starfield; muted misty tones for darker scenes), glowing lightsaber light, elegant flowing fabrics with fine ornament, grand hopeful space-adventure composition, soft painterly background with watercolor-like edges and splashes. Copy only this drawing style: costumes, architecture and technology follow the era of this setting (Old Republic), not the High Republic era.",
       "portraitNote": "Follow species anatomy, age, scars, robes, armor and equipment; consistent character designs, no actor likenesses.",
       "locNote": "Respect planetary climate, architecture and Old Republic era technology; no Imperial-era stormtroopers or modern Earth objects.",
       "avoid": "Avoid photorealism, anime, cartoon, 3D game render, text, captions, logos, watermarks, borders and later-era technology."

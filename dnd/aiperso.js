@@ -2,9 +2,9 @@
    en leest het JSON-antwoord weer in als karakterblad. Alleen openbare gegevens: regelset en setting, nooit iets uit een lopend verhaal.
    Eén bestand voor browser (window.DNDAiPerso) en Node (tools/test-aiperso.js). */
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory();
-  else root.DNDAiPerso = factory();
-})(typeof self !== "undefined" ? self : this, function () {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("./sw.js"));
+  else root.DNDAiPerso = factory(root.DNDSw);
+})(typeof self !== "undefined" ? self : this, function (Sw) {
   "use strict";
   const FORMAT = "verhalenvuur-personage";
   const arr = x => Array.isArray(x) ? x : [];
@@ -83,11 +83,14 @@
       "## Playbooks\nGebruik precies deze gegevens. Wat een move of techniek doet staat hier niet: verzin dat niet, maar zeg dat ik het in mijn boek nakijk.\n\n" + pbs.join("\n\n"),
       "## Advanced techniques (alleen namen, per training en approach)\n" + Object.entries(sh.techniques || {}).map(([g, a]) => "### " + g + "\n" + Object.entries(a).map(([k, l]) => "- " + k + ": " + l.join(", ")).join("\n")).join("\n")].join("\n\n");
   }
-  function sheetRules(R) {
+  /* sw: de privé regeldata van Star Wars (sw.js); zonder die data blijft de korte regelsamenvatting over */
+  function sheetRules(R, sw) {
+    const full = R.sheet && R.sheet.picks && Sw && Sw.ok(sw);
     const sh = R.sheet, kind = kindOf(R), dice = sh.statDice;
-    const out = ["# REGELS: " + R.label, R.terms ? "Termen: " + R.terms : "", sh.playbooks ? "" : sh.note || "",
+    const out = ["# REGELS: " + R.label, R.terms ? "Termen: " + R.terms : "", sh.playbooks || full ? "" : sh.note || "",
       "## Kenmerken (sleutels in stats)\n" + sh.stats.map(k => "- " + k + (sh.statLabels && sh.statLabels[k] ? " (" + sh.statLabels[k] + ")" : "") + (dice && dice[k] ? ": " + dice[k] : "")).join("\n") + (sh.statHint ? "\n" + sh.statHint : "") + (dice ? "\nWorden er dobbelstenen gebruikt, laat de speler dan zelf gooien of vraag of jij mag gooien." : "") + ((sh.statMult > 1) ? "\nVul in stats de waarde 3–18 in, niet het vermenigvuldigde getal." : (sh.statGenMult > 1 ? "\nVul in stats het eindgetal in (na vermenigvuldigen)." : ""))];
-    if (arr(sh.professions).length) out.push("## " + (sh.professionLabel || "Profession") + " (veld profession), bijvoorbeeld\n" + sh.professions.join(", "));
+    if (full) out.push(Sw.rulesText(sw));
+    if (arr(sh.professions).length && !full) out.push("## " + (sh.professionLabel || "Profession") + " (veld profession), bijvoorbeeld\n" + sh.professions.join(", "));
     if (kind !== "2d6") out.push("## Skills (precies deze namen als sleutel in skills; neem alleen op wat van de basis afwijkt)\n" + sh.skills.map(s => "- " + s.k + (kind === "d100" || kind === "ose" ? " (basis " + s.base + (s.x6 ? ", x-in-6" : "") + ")" : kind === "d20" ? " (" + s.stat + "; 0 = niet, 1 = proficient, 2 = expertise)" : " (" + s.ch + "; rank 0 t/m 5)")).join("\n"));
     else out.push("## Moves (staan vast, niet invullen in skills)\n" + sh.skills.map(s => "- " + s.k + " (" + s.stat + ")").join("\n"));
     if (sh.skillSpecs) out.push("## Extra skills (veld extra, één per regel)\n" + sh.skillSpecs);
@@ -99,7 +102,8 @@
   function example(R) {
     if (!R.sheet) return { formaat: FORMAT, ruleset: "dnd2024", name: "", level: 3, class: "", subclass: "", species: "", background: "", alignment: "", abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, saves: ["str", "con"], skills: { perception: 1, stealth: 2 }, ac: 14, hpMax: 28, speed: 30, initiativeBonus: 0, hitDice: "3d10",
       attacks: [{ name: "Longsword", ability: "str", prof: true, damage: "1d8+3 slashing", notes: "", extra: 0 }], features: "", spellInfo: "", spells: "", equipment: "", currency: { gp: 0, sp: 0, cp: 0 }, languages: "", proficiencies: "", appearance: "", personality: "", backstory: "", concept: "", secrets: "", dmHooks: "" };
-    const sh = R.sheet, o = { formaat: FORMAT, ruleset: R.id, name: "", profession: "" };
+    const sh = R.sheet, o = { formaat: FORMAT, ruleset: R.id, name: "" };
+    if (sh.picks) sh.picks.forEach(p => { o[p[0]] = ""; }); else o.profession = "";
     if (!sh.noAge) o.age = 25;
     o.stats = {}; sh.stats.forEach(k => { o.stats[k] = 0; });
     if (kindOf(R) !== "2d6") o.skills = { [sh.skills[0].k]: kindOf(R) === "d100" ? 40 : 1 };
@@ -117,6 +121,7 @@
       arr(R.sheet.extraText).forEach(x => n.push(x[0] + ": " + x[1]));
       arr(R.sheet.lists).forEach(l => n.push("lists." + l.k + " (" + l.label + "): " + (l.hint || "naam en score")));
       arr(R.sheet.numbers).forEach(x => n.push("nums." + x.k + ": " + x.label));
+      if (R.sheet.picks) n.push(R.sheet.picks.map(p => p[0]).join(", ") + ": precies de namen uit de regels hierboven (Engels).", "stats en skills: de eindwaarden, inclusief gratis ranks en gekochte verhogingen.", "talents: één talent per regel met precies de naam uit de tree (\"Grit x2\" bij twee ranks), ook het gratis talent van je species; geen uitleg erachter.", "duty: Obligation, Duty of Morality met soort en waarde, en je Motivation. nums.xp = de niet bestede XP.");
       n.push("meterMax (" + R.sheet.meters.map(m => m.k + " = " + m.label).join(", ") + "): het maximum; null = de app berekent het.");
       if (R.sheet.playbooks) n.push("profession = de playbooknaam precies zoals hierboven. stats = startstats plus de vrije +1 (en eventuele move-bonus). meterMax: laat alles op null.",
         "lists.principles: precies twee, in de volgorde van het playbook; score = de startpositie van de balance bij de eerste (-1, 0 of 1), bij de tweede het tegengestelde.",
@@ -132,7 +137,7 @@
     return ["Je bent mijn gids bij het maken van een personage voor een rollenspel (" + R.label + (o.S ? ", setting " + o.S.name : "") + ").",
       "# WERKWIJZE\n- Spreek Nederlands; spelregeltermen blijven Engels.\n- Ga stap voor stap: stel per bericht één vraag of een klein groepje vragen, geef bij elke keuze een paar passende opties met één zin uitleg, en wacht op mijn antwoord.\n- Volgorde: eerst concept, dan de regelkeuzes (zoals de regels hieronder ze vragen), uitrusting, en tot slot persoonlijkheid, uiterlijk, backstory, geheimen en haken.\n- Wat ik zelf vaststel verander je niet; eigen invullingen stel je eerst voor. Reken alles na en meld het als iets niet volgens de regels is.\n- Blijf trouw aan de setting. De wereldinformatie hieronder is jouw achtergrond: vertel mij geen geheimen of latere gebeurtenissen die mijn personage niet kan weten. Aanwijzingen daarin voor een spelleider gelden niet voor dit gesprek.\n- Geef aan het eind eerst een korte samenvatting. Ben ik akkoord, geef dan het personage als ÉÉN JSON-codeblok in precies de vorm onderaan, zonder commentaar in de JSON. Ik plak dat in de app.\n\nBegin nu met je eerste vraag.",
       settingBlock(o.S, R),
-      R.sheet ? sheetRules(R) : dndRules(o.dnd, o.S),
+      R.sheet ? sheetRules(R, o.sw) : dndRules(o.dnd, o.S),
       "# ANTWOORDVORM (pas aan het eind)\nZelfde sleutels, jouw waarden:\n```json\n" + JSON.stringify(example(R), null, 1) + "\n```\n" + fieldNotes(R)].join("\n\n");
   }
 
@@ -177,6 +182,7 @@
   function parseGen(o, R) {
     const w = [], sh = R.sheet, kind = kindOf(R), c = { ruleset: R.id, name: line(o.name), profession: line(o.profession), age: line(o.age), stats: {}, skills: {}, lists: {}, meterMax: {}, nums: {} };
     const stats = isObj(o.stats) ? o.stats : {}, missing = [];
+    if (sh.picks) { sh.picks.forEach(p => { c[p[0]] = line(o[p[0]]); }); c.profession = sh.picks.map(p => c[p[0]]).filter(Boolean).join(" · ") || c.profession; }
     sh.stats.forEach(k => { const f = find(Object.keys(stats), k), d = sh.statDefault != null ? sh.statDefault : (R.sys === "dg" ? 10 : 50); if (f === undefined) missing.push(k); c.stats[k] = int(f === undefined ? d : stats[f], d, -10, 999); });
     if (missing.length) w.push("Ontbrekende kenmerken staan op de standaardwaarde: " + missing.join(", "));
     const extra = str(o.extra).split("\n").map(x => x.trim()).filter(Boolean);
@@ -197,6 +203,7 @@
     const o = extract(text), id = String(o.ruleset || env.current || "dnd2024");
     if (!env.rulesets.list().some(r => r.id === id)) throw new Error("Onbekend spelsysteem in het antwoord: " + id);
     const R = env.rulesets.get(id), res = R.sheet ? parseGen(o, R) : parseDnd(o, env);
+    if (R.sheet && R.sheet.picks && Sw && Sw.ok(env.sw)) { const rec = res.rec, so = Sw.speciesOf(env.sw, rec.species); if (so) Object.assign(rec.nums, { wtbase: so.wt, stbase: so.st }); if (!rec.speciestraits && so) rec.speciestraits = Object.values(so.traits).join("\n"); res.warnings.push(...Sw.check(env.sw, rec)); }
     if (!res.rec.name) throw new Error("Het personage heeft nog geen naam.");
     res.rec.createdBy = "ai-gesprek";
     return { ruleset: id, rec: res.rec, warnings: res.warnings };

@@ -473,9 +473,10 @@ header>span{display:flex;align-items:center}
 <script src="gemak.js?v=4"></script>
 <script src="settings-rulesets.js?v=1"></script>
 <script src="settings-rulesets-d100.js?v=1"></script>
-<script src="settings-rulesets-other.js?v=6"></script>
+<script src="settings-rulesets-other.js?v=7"></script>
 <script src="settings-ruleref.js?v=4"></script>
-<script src="gensheet.js?v=9"></script>
+<script src="sw.js?v=1"></script>
+<script src="gensheet.js?v=10"></script>
 <script src="settings-data.js?v=10"></script>
 <script src="settings-aldmark.js?v=2"></script>
 <script src="settings-faerun.js?v=1"></script>
@@ -487,14 +488,14 @@ header>span{display:flex;align-items:center}
 <script src="settings-tamriel.js?v=1"></script>
 <script src="settings-discworld.js?v=1"></script>
 <script src="settings-d100.js?v=2"></script>
-<script src="settings-swtor.js?v=1"></script>
+<script src="settings-swtor.js?v=2"></script>
 <script src="settings-avatar.js?v=3"></script>
 <script src="settings-harrypotter.js?v=1"></script>
 <script src="map-lib.js?v=1"></script>
 <script src="settings-maps.js?v=3"></script>
 <script src="settings-editor.js?v=2"></script>
 <script src="settings-icons.js?v=1"></script>
-<script src="aiperso.js?v=2"></script>
+<script src="aiperso.js?v=3"></script>
 <script src="prompt-adapt.js?v=1"></script>
 <script src="partytable.js?v=2"></script>
 <script src="levelup.js?v=3"></script>
@@ -1587,7 +1588,8 @@ async function resolve(retry,forceGemini){
     const world=woS.val()||null; const worldTxt=(world&&window.DNDWorld)?DNDWorld.worldContext(world,{hay:hay,region:world.sceneRegion,maxChars:4500}):'';
     const compTxt=(world&&window.DNDWorld)?DNDWorld.companionSheets(world,DNDWorld.partyLevel(campChars(C))):'';
     const notes=dnS.val()||{}; const notesTxt=Object.entries(notes).map(([k,v])=>'- '+k+': '+v).join('\n');
-    const sheets=campChars(C).filter(c=>c.player&&!c.dead).map(c=>isGen(c)?DNDGenSheet.sheetText(RSof(c),c):sheetText(c)).join('\n\n');
+    if(campChars(C).some(c=>isGen(c)&&RSof(c).sheet.picks)) await loadSw();
+    const sheets=campChars(C).filter(c=>c.player&&!c.dead).map(c=>isGen(c)?genDMText(c):sheetText(c)).join('\n\n');
     const npcNames=Object.values(npcs).filter(n=>!n.forPlayer).map(n=>n.name);
     const user=
 `# SPELERS (awaiting bevat altijd de SPELERNAAM, nooit de naam van het personage)\n${allNames.map(n=>{const pk=party&&party[n]; const c=pk?chars[pk]:Object.values(chars||{}).find(x=>x&&x.player===n);return n+(c?' (speelt '+c.name+')':'')}).join(', ')}\n\n# CANON\n${canonTxt||'(nog leeg)'}\n\n# KARAKTERBLADEN (rekenkundig leidend; de Stand heeft de actuele HP)\n${sheets||'(geen)'}\n\n# SAMENVATTING VAN EERDERE RONDES\n${sums.join('\n')||'(nog geen)'}\n\n${memBlocks}\n\n# BEKENDE NPC'S (voor "speakers")\n${npcNames.join(', ')||'(nog geen)'}\n\n# LOGBOEK (laatste 40)\n${logs.slice(-40).map(l=>'- ['+(l.inGameDate||'')+'] '+l.fact).join('\n')||'(leeg)'}\n\n# ACTUELE STAND\n${JSON.stringify(Archive.compact(state))}\n\n# OPEN OPDRACHTEN (een echt nieuwe scène sluit hierop aan; gewone beurten en dialoog hoeven dat niet)\n${listOf((state.quests||{}).open).map(t=>'- '+t).join('\n')||'(geen)'}\n\n# WERELDSTATUS (stabiele IDs; wijzig alleen via worldDelta)\n${worldTxt||'(niet actief)'}\n\n# KAARTPLAATSEN (kies hieruit het id voor "place")
@@ -2823,6 +2825,15 @@ function updateRollPanel(el){
   const upd=()=>{const nat=Number(p.querySelector('#rn').value); p.querySelector('#rt').textContent=(nat>=1&&nat<=20)?('= '+(nat+r.bonus)+(nat===20?' ✨':nat===1?' 💥':'')):'—'};
   p.querySelector('#rn').oninput=upd; upd();
 }
+/* ---------- Star Wars (sw.js): de regeldata staat alleen in de database (dnd/rules/sw) en blijft alleen in het geheugen ---------- */
+let swData=null, swLoad=null;
+function loadSw(){
+  if(swData||!db) return Promise.resolve(swData);
+  if(!swLoad) swLoad=db.ref('dnd/rules/sw').get().then(s=>{ const v=s.val(); if(window.DNDSw&&DNDSw.ok(v)) swData=v; swLoad=null; return swData; },e=>{ swLoad=null; console.warn('Star Wars-regeldata niet geladen: '+e.message); return null; });
+  return swLoad;
+}
+/* een gewoon bladtekstje voor de spelleider, met de uitleg van de talents die op het blad staan */
+function genDMText(c){ const R=RSof(c), t=DNDGenSheet.sheetText(R,c), uit=(R.sheet.picks&&swData)?DNDSw.talentText(swData,c):''; return uit?t+'\nTalents:\n'+uit:t; }
 /* ---------- nieuw personage met een andere AI (aiperso.js): opdracht kopiëren, antwoord inlezen, controleren en opslaan ---------- */
 let sheetImport=null, aiSet=null, aiPaste='', aiMsg='';
 function aiReset(){ sheetImport=null; aiPaste=''; aiMsg=''; }
@@ -2839,12 +2850,12 @@ function aiCardHtml(){
 }
 function aiPrompt(){
   const id=aiSetId();
-  return DNDAiPerso.prompt({R:DNDRulesets.get(newSys),S:id?DNDSettings.get(id):null,
+  return DNDAiPerso.prompt({R:DNDRulesets.get(newSys),S:id?DNDSettings.get(id):null,sw:swData,
     dnd:{classes:CC_CLASSES,bg:CC_BG,feats:CC_FEATS,styles:CC_STYLES,weapons:CC_W,armor:CC_ARMOR,slots:CC_SLOTS,skills:SKILLS}});
 }
 function aiImport(text){
   try{
-    const r=DNDAiPerso.parse(text,{rulesets:DNDRulesets,current:newSys,abil:ABIL,skills:SKILLS});
+    const r=DNDAiPerso.parse(text,{rulesets:DNDRulesets,current:newSys,abil:ABIL,skills:SKILLS,sw:swData});
     r.rec.player=me?me.name:''; r.rec.t=Date.now(); newSys=r.ruleset; sheetImport=r.rec; aiPaste='';
     aiMsg='✓ '+r.rec.name+' is ingelezen. Controleer het blad hieronder en druk op Opslaan.'+(r.warnings.length?'\n⚠ '+r.warnings.join('\n⚠ '):'');
   }catch(e){ aiPaste=text; aiMsg='⚠ '+e.message }
@@ -2870,7 +2881,9 @@ function genRender(gb,el,prefix){
   const gk=(isNew?'new:'+newSys:sheetKey);
   if(!genCtx||genCtx.k!==gk) genCtx={k:gk,open:sheetOpen,rollKey:'',rollState:null};
   const redo=()=>renderSheet(el,prefix);
-  Object.assign(genCtx,{R,c,tab:sheetTab,me:me&&me.name,players:storyPlayers(c.player),live:(screen==='camp'&&!isNew)?((getState().pcs||{})[c.name]||null):null,avatar,edit:isNew?'new':!!sheetEdit,
+  /* het blad staat er al; na het laden wordt het opnieuw getekend (in de editor blijft wat er al getypt is bewaard) */
+  if(R.sheet.picks&&!swData) loadSw().then(d=>{ if(!d||!gb.isConnected) return; if(genCtx&&genCtx.R===R&&genCtx.edit){ genCtx.sw=d; genCtx.c=DNDGenSheet.readEditor(R,gb,genCtx.c); DNDGenSheet.render(gb,genCtx); } else redo(); });
+  Object.assign(genCtx,{sw:swData,R,c,tab:sheetTab,me:me&&me.name,players:storyPlayers(c.player),live:(screen==='camp'&&!isNew)?((getState().pcs||{})[c.name]||null):null,avatar,edit:isNew?'new':!!sheetEdit,
     canUse:!!(screen==='camp'&&me&&c.player===me.name),copy:copyText,alert:m=>alert(m),
     onEdit:b=>{sheetEdit=b; redo()},
     onSave:async(t,nw)=>{ if(nw&&nameTaken(t.name)) return; const k=slug(t.name), up={}; if(!nw&&chars[sheetKey]) t=Object.assign({},chars[sheetKey],t); delete t.k; up['dnd/characters/'+k]=t; if(!nw&&k!==sheetKey) up['dnd/characters/'+sheetKey]=null;
@@ -2919,7 +2932,7 @@ function renderSheet(el,prefix){
       if(q('[data-item]')){const k=q('[data-item]').dataset.item; ITEMRULES.open=ITEMRULES.open===k?'':k; return renderSheet(el,prefix);}
       if(q('[data-levelup]')){luOpen=true; return renderSheet(el,prefix);}
       if(q('[data-newchar]')){sheetEdit='new'; newSys=''; aiSet=null; aiReset(); return renderSheet(el,prefix);}
-      if(q('[data-aicopy]')){ copyText(aiPrompt(),q('[data-aicopy]')); return; }
+      if(q('[data-aicopy]')){ if(newSys==='sw'&&!swData){ loadSw(); if(!confirm('De Star Wars-regeldata is (nog) niet geladen. Toch de korte opdracht kopiëren, zonder species, careers en talents?')) return; } copyText(aiPrompt(),q('[data-aicopy]')); return; }
       if(q('[data-aiimport]')){ aiImport(aiPaste); return renderSheet(el,prefix); }
       if(q('[data-edit]')){sheetEdit=true; return renderSheet(el,prefix);}
       if(q('[data-dead]')){ const cc0=chars[sheetKey]; if(cc0&&confirm(cc0.dead?cc0.name+' weer actief maken?':cc0.name+' markeren als gesneuveld/gepensioneerd? (Het blad blijft bewaard, maar de DM speelt dit personage niet meer mee.)')) await db.ref('dnd/characters/'+sheetKey+'/dead').set(cc0.dead?null:true); return; }
@@ -3377,7 +3390,7 @@ function premadeRecord(setId,id,player){
     const old=cc; cc=s; try{ return Object.assign(ccRecord(s,ccCalc(s)),{createdBy:'voorgemaakt'}); } finally { cc=old; }
   }
   const Rs=DNDRulesets.get(rs), i=Number(String(id).slice(1)), prof=(Rs.sheet.professions||[])[i]; if(prof===undefined) return null;
-  const c=DNDGenSheet.blank(Rs,player); c.name=PRE_NAMES[i]; c.profession=prof; c.stats=DNDGenSheet.rollStats(Rs,c); c.createdBy='voorgemaakt'; c.t=Date.now();
+  const c=DNDGenSheet.blank(Rs,player); c.name=PRE_NAMES[i]; c.profession=prof; if(Rs.sheet.picks) c.career=prof; c.stats=DNDGenSheet.rollStats(Rs,c); c.createdBy='voorgemaakt'; c.t=Date.now();
   return c;
 }
 /* een vrije sleutel: "mira", en als die bestaat "mira_2", ... */

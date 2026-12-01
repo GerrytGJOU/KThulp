@@ -18,6 +18,13 @@ const t = (name, f) => { try { f(); pass++; } catch (e) { fail++; console.log("F
     assert(!/Tolkien|cartoon or anime look|painterly (Tolkien|fantasy)/i.test(p), "botsende stijlregel");
   }));
 });
+["star-wars-old-republic", "star-wars-old-republic-edge"].forEach(id => {
+  const st = S.get(id).style, a = app(id);
+  [["app portret", a.p(n)], ["app locatie", a.l(n)], ["jobs portret", jobs.p(n.name, n.visual, st)], ["jobs locatie", jobs.l(n.name, n.visual, st)]].forEach(([wat, p]) => t(id + " " + wat, () => {
+    assert(p.includes("The High Republic") && p.includes("Old Republic"), "High Republic-stijl met tijdperk ontbreekt");
+    assert(!/Tolkien|Airbender/.test(p), "botsende stijlregel");
+  }));
+});
 t("Midden-aarde blijft Tolkien-stijl", () => { [app(S.DEFAULT_ID).p(n), jobs.p(n.name, n.visual, null), jobs.l(n.name, n.visual, null)].forEach(p => assert(/Tolkien/.test(p) && /cartoon or anime look/.test(p) && !/Airbender/.test(p))); });
 t("app en jobs geven in Midden-aarde dezelfde portretprompt", () => assert.strictEqual(jobs.p(n.name, n.visual, null), app(S.DEFAULT_ID).p(n)));
 t("andere settings houden de oude uitsluitregel", () => assert(/cartoon or anime look/.test(app("faerun").p(n))));

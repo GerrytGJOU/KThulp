@@ -101,7 +101,7 @@
     guide: "- SYSTEEMREGELS Star Wars (Edge-systeem): de pool bestaat uit Ability (groen d8) en Proficiency (geel d12) voor de speler, Difficulty (paars d8) en Challenge (rood d12) tegen hem, plus Boost (blauw d6) en Setback (zwart d6). Succes en Failure heffen elkaar op, Advantage en Threat ook, onafhankelijk van elkaar; minstens één netto Success slaagt. Triumph telt ook als Success, Despair ook als Failure en blijven bestaan na het annuleren.\n- Laat Advantage/Threat altijd iets betekenen (ook bij falen resp. slagen). Gebruik initiative-slots in plaats van een vaste individuele volgorde en range bands in plaats van een grid.\n- Wounds en Strain zijn oplopende tellers (boven de threshold: incapacitated; Wounds ook een Critical Injury). Houd ook de Destiny Pool bij in de Stand (statePatch.destinyPool {light, dark}), Obligation/Duty/Morality en conflicten.\n- Dit is de Galactic Civil War-era (Edge of the Empire, Age of Rebellion, Force and Destiny); een Old Republic-setting is een conversie en geen onderdeel van de core books.",
     partyMeters: [["wounds", "Wounds"], ["strain", "Strain"]],
     sheet: {
-      kind: "pool", note: "Star Wars RPG (Fantasy Flight/Edge). Species, Career, Specialization, talents en Force powers vul je in volgens je boek (die tabellen staan niet in de app). Wound/Strain Threshold: species-basis + Brawn resp. Willpower (Human 10); pas de max aan als je species anders is.",
+      kind: "pool", note: "Star Wars RPG (Fantasy Flight/Edge). Species, Career en Specialization kies je hierboven; talents zet je één per regel bij Talents. Wound en Strain Threshold = species-basis + Brawn resp. Willpower. Force powers en uitrusting vul je in volgens je boek.",
       statLabels: { Brawn: "Brawn", Agility: "Agility", Intellect: "Intellect", Cunning: "Cunning", Willpower: "Willpower", Presence: "Presence" }, stats: ["Brawn", "Agility", "Intellect", "Cunning", "Willpower", "Presence"], statDefault: 2,
       statHint: "Characteristics liggen meestal tussen 1 en 5 bij creatie (Human: allemaal 2).",
       skillsTitle: "Skills (ranks 0–5)", skills: [
@@ -113,11 +113,13 @@
         SK("Knowledge (Core Worlds)", "Intellect", "Knowledge"), SK("Knowledge (Education)", "Intellect", "Knowledge"), SK("Knowledge (Lore)", "Intellect", "Knowledge"), SK("Knowledge (Outer Rim)", "Intellect", "Knowledge"),
         SK("Knowledge (Underworld)", "Intellect", "Knowledge"), SK("Knowledge (Warfare)", "Intellect", "Knowledge"), SK("Knowledge (Xenology)", "Intellect", "Knowledge")
       ],
-      meters: [{ k: "wounds", label: "Wounds", max: v => 10 + v.Brawn, start: () => 0 }, { k: "strain", label: "Strain", max: v => 10 + v.Willpower, start: () => 0 }],
+      picks: [["species", "Species"], ["career", "Career"], ["specialization", "Specialization"]],
+      numbers: [{ k: "xp", label: "XP over", def: 0 }, { k: "credits", label: "Credits", def: 500 }, { k: "force", label: "Force Rating", def: 0 }, { k: "wtbase", label: "Wound-basis van je species", def: 10, hide: true }, { k: "stbase", label: "Strain-basis van je species", def: 10, hide: true }],
+      meters: [{ k: "wounds", label: "Wounds", max: v => v.N.wtbase + v.Brawn, start: () => 0 }, { k: "strain", label: "Strain", max: v => v.N.stbase + v.Willpower, start: () => 0 }],
       derived: [{ k: "soak", label: "Soak", fn: v => v.Brawn }],
       lists: [], professions: ["Bounty Hunter", "Colonist", "Explorer", "Hired Gun", "Smuggler", "Technician", "Ace", "Commander", "Diplomat", "Engineer", "Soldier", "Spy", "Consular", "Guardian", "Mystic", "Seeker", "Sentinel", "Warrior"],
       professionLabel: "Species, Career en Specialization", noAge: true,
-      extraText: [["talents", "Talents en Specialization"], ["force", "Force Rating en Force powers"], ["duty", "Obligation, Duty, Morality en Motivation"], ["armor", "Armor, Soak en Defense"]],
+      extraText: [["speciestraits", "Species-eigenschappen"], ["talents", "Talents, één per regel (bv. Grit x2)"], ["force", "Force Rating en Force powers"], ["duty", "Obligation, Duty, Morality en Motivation"], ["armor", "Armor, Soak en Defense"]],
       skillSpecs: "Extra skills (bv. een species-eigen skill): naam | rank | characteristic."
     }
   });

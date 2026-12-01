@@ -50,7 +50,7 @@ function get(p, extra) {
   if (!out || out === "null") return null;
   try { return JSON.parse(out); } catch (e) { throw new Error("Geen JSON van " + p + ": " + out.slice(0, 200)); }
 }
-const Settings = require("../settings-all.js"); const Rulesets = require("../settings-rulesets.js"), GenSheet = require("../gensheet.js"); /* regelsets en generiek blad (niet-D&D) */ /* setting per campagne (campaignIndex/{cid}/settingId); zonder id: Midden-aarde */
+const Settings = require("../settings-all.js"); const Rulesets = require("../settings-rulesets.js"), GenSheet = require("../gensheet.js"), Sw = require("../sw.js"); /* regelsets en generiek blad (niet-D&D) */ /* setting per campagne (campaignIndex/{cid}/settingId); zonder id: Midden-aarde */
 let SETTING = Settings.get(Settings.DEFAULT_ID);
 /* Voorrang: de snapshot van het verhaal (campaigns/{cid}/setting, JSON-tekst), dan een eigen setting uit dnd/settings/{id}/json, dan de ingebouwde setting. */
 function useSetting(cid) {
@@ -286,7 +286,9 @@ function cmdContext(cid, flags) {
     else cparts.push("- " + d.title + " " + meta + ", " + d.text.length + " tekens");
   }
   out.push(cparts.join(flags.canon ? "\n\n" : "\n"));
-  out.push("# KARAKTERBLADEN\n" + vals(chars).filter(c => c.player).map(c => isGen(c) ? GenSheet.sheetText(Rulesets.get(c.ruleset), c) : sheetText(c)).join("\n") || "(geen)");
+  const sw = vals(chars).some(c => c.player && isGen(c) && Rulesets.get(c.ruleset).sheet.picks) ? get("/dnd/rules/sw") : null;
+  const genText = c => { const R = Rulesets.get(c.ruleset), uit = R.sheet.picks && Sw.ok(sw) ? Sw.talentText(sw, c) : ""; return GenSheet.sheetText(R, c) + (uit ? "\nTalents:\n" + uit : ""); };
+  out.push("# KARAKTERBLADEN\n" + vals(chars).filter(c => c.player).map(c => isGen(c) ? genText(c) : sheetText(c)).join("\n") || "(geen)");
   out.push("# SAMENVATTINGEN\n" + (sortedVals(sums).map(s => "(ronde " + s.fromRound + "-" + s.toRound + ") " + s.text).join("\n") || "(geen)"));
   Sturing.dmBlocks(mem).forEach(b => out.push(b)); /* herinneringen, grenzen en feedback van de spelers */
   out.push("# BEKENDE NPC'S (exacte namen voor speakers)\n" + (vals(npcs).filter(n => !n.forPlayer).map(n => n.name).join(", ") || "(geen)"));
@@ -554,6 +556,18 @@ function cmdLogEdit(cid, file) {
   console.log("Logboek bijgewerkt: " + rep + " samengevoegd/vervangen, " + del + " verwijderd. Back-up van de oude log: " + bak);
 }
 
+/* Star Wars opzoeken in de privé regeldata: een talent, species, career of specialization */
+function cmdSw(name) {
+  const d = get("/dnd/rules/sw"); if (!Sw.ok(d)) return console.log("Geen Star Wars-regeldata in dnd/rules/sw.");
+  if (!name) return console.log("Species: " + vals(d.species).map(s => s.name).join(", ") + "\nCareers: " + Object.entries(d.careers).map(([k, v]) => k + " (" + Object.keys(v.specs || {}).join(", ") + ")").join("; ") + "\nTalents: " + Object.keys(d.talents).length + " (zoek met: sw <naam>)");
+  const out = [], so = Sw.speciesOf(d, name), cr = Sw.careerOf(d, name), q = Sw.norm(name);
+  if (so) out.push(so.name + ": " + Object.entries(so.ch).map(([k, v]) => k + " " + v).join(", ") + "; Wound " + so.wt + " + Brawn, Strain " + so.st + " + Willpower, " + so.xp + " XP\n" + vals(so.traits).join("\n"));
+  if (cr) out.push(cr.name + ": career skills " + (vals(cr.skills).join(", ") || "geen") + "; specializations " + Object.keys(cr.specs || {}).join(", "));
+  Object.entries(d.careers).forEach(([c, v]) => Object.entries(v.specs || {}).forEach(([k, s]) => { if (Sw.norm(k) === q) out.push(k + " (" + c + "): skills " + (vals(s.skills).join(", ") || "geen") + "\n" + Sw.treeText(s)); }));
+  Object.entries(d.talents).filter(([k]) => Sw.norm(k).includes(q)).forEach(([k, t]) => out.push(Sw.title(k) + ": " + t));
+  console.log(out.join("\n\n") || "Niets gevonden voor: " + name);
+}
+
 /* ---------- main ---------- */
 const argv = process.argv.slice(2), flags = {}, pos = [];
 for (const a of argv) { if (a.startsWith("--")) { const i = a.indexOf("="), k = i < 0 ? a.slice(2) : a.slice(2, i); flags[k] = i < 0 ? true : a.slice(i + 1); } else pos.push(a); } /* waarde = alles na het eerste = (ook --party=Gerben=sleutel) */
@@ -579,5 +593,6 @@ try {
   else if (cmd === "table-reply") cmdTableReply(pos[1], pos[2]);
   else if (cmd === "table-show") cmdTableShow(pos[1]);
   else if (cmd === "new") cmdNew(pos[1], flags);
+  else if (cmd === "sw") cmdSw(pos.slice(1).join(" "));
   else console.log("Gebruik: status | context <cid> [--canon] | apply <cid> <json> [--force] | summary <cid> <totRonde> <bestand> | canon-put <cid> <id> <titel> <bestand> | memory-add <cid> <tekst>");
 } catch (e) { console.error("FOUT:", e.message); process.exit(1); }
