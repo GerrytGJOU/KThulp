@@ -1418,7 +1418,7 @@ Regels:
   ${S.exInGame}
    "pcs":{"Personagenaam":{"player":"Spelernaam","location":"",${R.pcStats},"concentration":null,"inventory":[],"knowledge":[]}},
    "documents":{"sleutel":{"title":"","kind":"brief","text":"","from":"","date":"","found":""}}  (zie STUKKEN),
-   "companions":{"Naam":{"class":"klasse, bv. Fighter","location":"","hp":{"current":0,"max":0,"temp":0},"status":"","attitude":""}},
+   "companions":{"Naam":{"class":"klasse, bv. Fighter","location":"","hp":{"current":0,"max":0,"temp":0},"status":"","attitude":"","afwezig":false}}  (afwezig:true zolang de companion niet bij de party is, bv. vooruit of achtergebleven: de app verbergt hem dan rechts in het partypaneel; zet het terug op false of weg als hij weer bij de party is of in een gevecht met hen belandt),
    "npcs":{"Naam":{"group":"categorie voor de Personenlijst, spelerzichtbaar (bijv. Fellowship, Dwarves, Huis van Elrond); nooit Companion, dat doet de app zelf","location":"","status":"","attitude":"","knows":[]}},
    "factions":{"Naam":{"stance":"","currentAction":""}},
    "quests":{"open":[{"title":"","detail":"","kind":"main|side|personal|companion","for":"personagenaam (alleen bij personal)","npc":"NPC-naam (alleen bij companion)","place":"waar het speelt (bij side)","updates":["eerdere berichten van deze opdracht, oudste eerst"]}],"completed":[{"title":"","detail":"","reward":"wat de spelers er echt voor kregen, kort; leeg als er niets was","updates":[]}],"consequences":[]},
@@ -1758,7 +1758,7 @@ function renderParty(){
   const loc=g.location||g.plaats||(pcs[0]&&pcs[0][1]&&pcs[0][1].location)||'';
   const bits=[loc&&'📍 '+loc,g.date&&'📅 '+g.date,g.timeOfDay].filter(Boolean);
   sb.textContent=bits.join(' · ');
-  const members=[...pcs.map(([k,v])=>({name:(v&&v.name)||k,c:v||{}})),...Object.entries(S.companions||{}).map(([k,v])=>({name:(v&&v.name)||k,c:v||{},comp:true}))];
+  const members=[...pcs.map(([k,v])=>({name:(v&&v.name)||k,c:v||{}})),...Object.entries(S.companions||{}).filter(([k,v])=>!(v&&v.afwezig===true)).map(([k,v])=>({name:(v&&v.name)||k,c:v||{},comp:true}))]; /* afwezig:true = niet bij de party (vooruit, achtergebleven): verborgen tot ze terug zijn (Gerben, 2026-12-02) */
   const phtml=members.map(m=>{
     const c=m.c, hp=hpOf(c);
     const pct=hp?Math.max(0,Math.min(100,Math.round(hp.cur/hp.max*100))):0, cls=pct<=25?'low':pct<=60?'mid':'';
