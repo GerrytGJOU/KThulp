@@ -2606,7 +2606,7 @@ const ITEMRULES=(function(){
   const RECH={dag:'nieuwe dag',day:'nieuwe dag','lange rust':'lange rust','long rest':'lange rust','korte rust':'korte rust','short rest':'korte rust'};
   function fromObj(o){const nm=String(o.name||o.naam||o.title||'Voorwerp').trim(), u=o.uses||o.gebruik||null;
     return {name:nm,note:String(o.note||o.effect||o.toelichting||'').trim(),magic:!!(o.magic||o.magisch),origin:String(o.origin||o.herkomst||'').trim(),rules:String(o.rules||o.regels||'').trim(),
-      uses:u&&typeof u==='object'&&Number(u.max)>0?{per:String(u.per||''),max:Number(u.max)}:null,recharge:String(o.recharge||o.herstel||(u&&u.per!=='voorraad'&&u.per)||'').trim(),rich:true};}
+      uses:u&&typeof u==='object'&&Number(u.max)>0?{per:String(u.per||''),max:Number(u.max)}:null,recharge:String(o.recharge||o.herstel||(u&&u.per!=='voorraad'&&u.per)||'').trim(),slot:String(o.slot||'').trim().toLowerCase(),rich:true};}
   function isRich(x){return !!x&&typeof x==='object'&&!Array.isArray(x)&&!!(x.name||x.naam)&&!!(x.rules||x.regels||x.uses||x.gebruik||x.origin||x.herkomst||x.magic||x.magisch||x.recharge||x.herstel);}
   /* Standaardregels (D&D 2024, in eigen woorden) voor gewone uitrusting zonder eigen regelblok; eerste treffer op de naam telt. */
   const M={Cleave:'Cleave: na een treffer in melee mag je een tweede wezen binnen 5 ft van het eerste (en binnen je bereik) aanvallen; die schade is zonder ability modifier. Eén keer per beurt.',Vex:'Vex: raak je en doe je schade, dan heb je advantage op je volgende aanval op hetzelfde doelwit, tot het eind van je volgende beurt.',Sap:'Sap: raak je, dan heeft het doelwit disadvantage op zijn volgende aanvalsworp vóór het begin van je volgende beurt.',Nick:'Nick: de extra aanval met een tweede Light-wapen hoort bij je Attack action in plaats van je Bonus Action. Eén keer per beurt.'};
@@ -2685,7 +2685,8 @@ function invHtml(c){
   const ammo=/\b(arrows?|pijlen|bolts?|quiver|koker)\b/i;
   const cap={armor:1,shield:1,melee:2,ranged:1,head:1,eyes:1,neck:1,shoulders:1,back:1,torso:1,arms:1,hands:1,waist:1,ring:2,feet:1};
   const place=it=>{const n=String((it.weapon&&it.weapon.base)||it.name).split(/\.\s/)[0].replace(/\([^)]*\)/g,' '); let k=null; /* alleen de naam telt, niet de toelichting ("Geen armor of shield") */
-    if(!ammo.test(n)&&!/\b(pack|kit)\b/i.test(n)) for(const key of ['shield','armor','ranged','melee','head','eyes','neck','shoulders','back','torso','arms','hands','waist','ring','feet']) if(R[key].test(n)){k=key;break;}
+    if(it.slot&&slots[it.slot]) k=it.slot; /* eigen vak uit het voorwerp zelf ({slot:"neck"}), bv. een steen aan een koord */
+    else if(!ammo.test(n)&&!/\b(pack|kit)\b/i.test(n)) for(const key of ['shield','armor','ranged','melee','head','eyes','neck','shoulders','back','torso','arms','hands','waist','ring','feet']) if(R[key].test(n)){k=key;break;}
     const stowed=eq&&(k==='melee'||k==='ranged'||k==='shield')&&equipIdx(eq,it.name)<0; /* met een uitrustingslijst staan alleen die wapens (en dat schild) in de vakken */
     if(k&&!stowed&&slots[k].length<cap[k]) slots[k].push(it); else bag.push(it);};
   const eq=equippedOf(c), loose=[];
