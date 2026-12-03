@@ -95,7 +95,8 @@
     else out.push("## Moves (staan vast, niet invullen in skills)\n" + sh.skills.map(s => "- " + s.k + " (" + s.stat + ")").join("\n"));
     if (sh.skillSpecs) out.push("## Extra skills (veld extra, één per regel)\n" + sh.skillSpecs);
     if (sh.playbooks) out.push(playbookRules(sh));
-    if (R.ref) out.push("## Regelreferentie\n" + forPlayer(R.ref));
+    /* met de Star Wars-data gaan de gegevens hierboven voor; de referentie zelf noemt species, trees en careers nog als ontbrekend */
+    if (R.ref) out.push("## Regelreferentie\n" + (full ? "Algemene samenvatting. Waar die iets ‘[ONTBREEKT]’ noemt of afwijkt van de regels en gegevens hierboven, gelden die hierboven.\n" + forPlayer(R.ref).split(/\n(?=## \d+\. Personage maken)/).map((z, i) => i ? z.replace(/^## \d+\. Personage maken[\s\S]*?(?=\n## |$)/, "") : z).join("\n") : forPlayer(R.ref)));
     return out.filter(Boolean).join("\n\n");
   }
   /* voorbeeld van het antwoord, met precies de velden die het blad kent */

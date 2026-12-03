@@ -36,12 +36,14 @@ t("kopen via verbindingen", Sw.buyTalents(data.careers.Tester.specs.Checker, { G
 t("niet verbonden", Sw.buyTalents(data.careers.Tester.specs.Checker, { "SIDE STEP": 1 }).left[0] === "SIDE STEP");
 
 /* 4 career + 2 spec gratis, species Cool; daarbovenop 1 betaalde rank (Mechanics 2: 10 XP), Agility 4 (40) en Grit (5) */
-const legal = Object.assign({}, c, { stats: Object.assign({}, c.stats, { Agility: 4 }), skills: { Cool: 1, Athletics: 1, Brawl: 1, Charm: 1, Computers: 1, Mechanics: 2, Perception: 1 }, talents: "Test Gift\nGrit" });
+const legal = Object.assign({}, c, { stats: Object.assign({}, c.stats, { Agility: 4 }), skills: { Cool: 1, Athletics: 1, Brawl: 1, Charm: 1, Computers: 1, Mechanics: 2, Perception: 1 }, talents: "Test Gift\nGrit", nums: Object.assign({}, c.nums, { xp: 45 }) });
 t("geldig personage zonder meldingen: " + Sw.check(data, legal).join(" | "), Sw.check(data, legal).length === 0);
 t("te hoog", Sw.check(data, Object.assign({}, legal, { skills: Object.assign({}, legal.skills, { Brawl: 3 }) })).some(x => /rank 3/.test(x)));
 t("te veel XP", Sw.check(data, Object.assign({}, legal, { stats: Object.assign({}, c.stats, { Brawn: 5, Agility: 5 }) })).some(x => /XP besteed/.test(x)));
 t("open gratis ranks", Sw.check(data, Object.assign({}, legal, { skills: { Cool: 1 } })).some(x => /gratis skill ranks/.test(x)));
 t("verkeerde career", Sw.check(data, Object.assign({}, legal, { specialization: "Seer" })).some(x => /moet bij de career/.test(x)));
+t("overgebleven XP klopt niet", Sw.check(data, Object.assign({}, legal, { nums: { xp: 100 } })).some(x => /XP over/.test(x)) && !Sw.check(data, Object.assign({}, legal, { nums: { xp: 55 } })).some(x => /XP over/.test(x)));
+t("prompt vraagt om XP-overzicht", /XP-overzicht/.test(Sw.rulesText(data)));
 const plain = { species: "Plain", career: "Tester", specialization: "Checker", stats, skills: { Athletics: 1, Brawl: 1, Charm: 1, Computers: 1, Mechanics: 1, Perception: 1, Cool: 1, Coercion: 1 } };
 t("twee non-career ranks van de species: " + Sw.check(data, plain).join(" | "), Sw.check(data, plain).length === 0);
 

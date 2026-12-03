@@ -149,6 +149,10 @@
     const extra = /Gand/.test(so.name) && /zonder longen|met longen/i.test(String(c.speciestraits || "") + String(c.feats || "")) ? 10 : 0;
     if (xp > so.xp + 15 + extra) w.push("Er is " + xp + " XP besteed; " + so.name + " heeft " + so.xp + " (met extra Obligation/Duty/Morality hoogstens " + (so.xp + 15 + extra) + ").");
     else if (xp > so.xp) w.push("Er is " + xp + " XP besteed bij " + so.xp + " start-XP: leg de " + (xp - so.xp) + " extra XP vast bij Obligation, Duty of Morality.");
+    /* de overgebleven XP moet passen bij de aankopen (extra XP uit Obligation/Duty/Morality telt mee als speling) */
+    const left = c.nums && c.nums.xp !== "" && c.nums.xp != null ? Number(c.nums.xp) : NaN;
+    if (isFinite(left) && xp <= so.xp + 15 + extra && (left < Math.max(0, so.xp - xp) || left > so.xp + 15 + extra - xp))
+      w.push("Er staat " + left + " XP over, maar volgens de aankopen (" + xp + " van " + so.xp + " XP besteed) hoort dat " + Math.max(0, so.xp - xp) + " te zijn, plus eventuele extra XP uit Obligation, Duty of Morality.");
     return w;
   }
 
@@ -184,6 +188,15 @@
     }).join("\n"));
     out.push("## Talents (korte uitleg; bij [?] zeg je dat ik het in het boek nakijk)\n" + Object.keys(d.talents).sort().map(k => "- " + title(k) + ": " + d.talents[k]).join("\n"));
     out.push("## Niet beschikbaar\nForce powers, de uitleg van skills en de uitrustingslijsten staan niet in deze opdracht. Verzin geen kosten of effecten: vraag mij wat er in het boek staat, of noteer de keuze met ‘nakijken’.");
+    out.push(["## Controle vóór het JSON-blok",
+      "Zet in de samenvatting een XP-overzicht: start-XP van de species, extra XP uit Obligation/Duty/Morality, elke aankoop met zijn prijs (characteristics, skill ranks, talents met rij en vak, extra specialization), het totaal en wat overblijft. Dat restant is nums.xp.",
+      "Controleer daarna:",
+      "- stats zijn de characteristics van de species plus gekochte verhogingen, geen enkele boven " + START.maxChar + ".",
+      "- skills bevat elke rank: species-skill, de gratis career- en specialization-ranks en gekochte ranks; geen enkele boven rank " + START.maxSkill + ".",
+      "- talents bevat alleen namen uit de tree van je specialization (plus het gratis species-talent), elk vak bereikbaar via een verbinding.",
+      "- nums.wtbase en nums.stbase zijn de Wound- en Strain-basis van de species; nums.force is de Force Rating van de career (anders 0); meterMax laat je null.",
+      "- duty noemt de soort en waarde van Obligation, Duty of Morality (met emotional strength en weakness) en de Motivation.",
+      "- equipment: elk voorwerp met prijs; nums.credits = wat er na het winkelen over is. armor: armor, Soak en Defense."].join("\n"));
     return out.join("\n\n");
   }
 
