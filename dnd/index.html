@@ -1989,6 +1989,18 @@ function groupedPeople(S){
     return (Object.keys(groups).length>1||g!=='Overig'?'<h3 class="pgrp">'+esc(g)+'</h3>':'')+cards;
   }).join('');
 }
+/* Rechts in beeld alleen wie er nu is: companions bij de party, en NPC's wier location overeenkomt met die van de party (de ene naam
+   bevat de andere, bv. "Rivendell" en "Rivendell, de eetzaal"). inGame.area (bv. "Rivendell") toont iedereen in dat gebied.
+   Het Dagboek (tab Personen) blijft iedereen tonen. */
+function peopleHere(S){
+  const norm=t=>String(t||'').replace(/\([^)]*\)/g,'').trim().toLowerCase();
+  const g=S.inGame||{}, area=norm(g.area), places=[g.location,...Object.values(S.pcs||{}).map(p=>p&&p.location)].map(norm).filter(Boolean);
+  const withParty=new Set(Object.entries(S.companions||{}).filter(([k,v])=>!(v&&v.afwezig===true)).map(([k,v])=>String((v&&v.name)||k).toLowerCase()));
+  return Object.fromEntries(Object.entries(S.npcs||{}).filter(([k,v])=>{
+    const loc=norm(v&&v.location);
+    return withParty.has(String((v&&v.name)||k).toLowerCase())||!!loc&&(places.some(p=>p.includes(loc)||loc.includes(p))||!!area&&loc.startsWith(area));
+  }));
+}
 function peopleHtml(S){
   return groupedPeople(S)||'<small style="color:var(--mute)">Niemand in de Stand.</small>';
 }
@@ -2001,7 +2013,7 @@ function renderSide(){
     return;
   }
   const q=listOf((S.quests||{}).open).map(t=>'<div class="q">'+esc(t)+'</div>').join('')||'<small style="color:var(--mute)">Geen open opdrachten.</small>';
-  const html=locationCard()+'<h2>Personen</h2>'+peopleHtml(S)+'<h2>Opdrachten</h2>'+q;
+  const html=locationCard()+'<h2>Personen hier</h2>'+peopleHtml(Object.assign({},S,{npcs:peopleHere(S)}))+'<h2>Opdrachten</h2>'+q;
   if(html!==lastSide){lastSide=html; el.innerHTML=html;}
 }
 async function loadMemories(C){
