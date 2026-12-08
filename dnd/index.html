@@ -161,7 +161,8 @@ h2{color:var(--gold);font-size:17px;margin:14px 0 6px}
 .ic.act{outline:2px solid var(--gold);font-weight:bold}
 .ic .hpb{height:4px;margin:2px 0 0}.ic small{display:block;font-size:11px;color:var(--mute);font-weight:normal}
 .ic.out{opacity:.45}.ic.out .icn,.cb.out b{text-decoration:line-through}
-.cbsum{font-size:13px;color:var(--mute);margin-bottom:8px}
+.cbsum{font-size:13px;color:var(--mute);margin-bottom:8px}.cbdown{font-size:12px;color:var(--mute);margin:4px 4px 8px}
+.cbres{display:contents}#sidemain .cb:not(.act):not(:focus) .cbres{display:none} /* hulpbronnen alleen bij wie aan de beurt is (of na een tik) */
 #sidemain .cb{margin:0 2px 6px;min-width:0;max-width:none}
 #sidemain .cb.foe{background:rgba(61,36,32,.9);border-color:#7a3426}.cb.foe .av{border-color:#a8432f}
 #sidemain .cb.act{outline:2px solid var(--gold);box-shadow:0 0 10px rgba(200,162,74,.45)}
@@ -299,6 +300,27 @@ input[type=file]{max-width:220px;color:var(--mute);font-size:13px}
 .battle #scenebar{grid-column:2;grid-row:1}.battle #battlecol{grid-column:1;grid-row:1/-1;border-right:1px solid rgba(200,162,74,.35)}
 .battle #thread{grid-column:2;grid-row:2;min-height:0}.battle #statusbar{grid-column:2;grid-row:3;max-height:16vh}.battle #compose{grid-column:2;grid-row:4;max-height:52vh;overflow-y:auto}
 .battle #side{width:270px}
+}
+/* gevecht op een laptop: kleinere letter en dichtere indeling, zodat meer vertelling en knoppen tegelijk zichtbaar zijn (Gerben, 2026-12-08).
+   De eigen leesgrootte (--lees) blijft daarbovenop werken. */
+@media(min-width:1000px) and (max-height:1000px){
+body:has(.battle) header{padding-top:3px;padding-bottom:3px}body:has(.battle) header h1{font-size:15px}
+body:has(.battle) footer{font-size:10px;padding:0 0 1px}body:has(.battle) nav button{padding-top:4px;padding-bottom:4px}
+.battle #gamemain{grid-template-columns:minmax(0,1.3fr) minmax(400px,1fr)}
+.battle #scenebar{white-space:normal;font-size:12px;padding:3px 10px}
+.battle #thread{padding:6px 8px}.battle #thread .msg{font-size:14px;line-height:1.4;padding:8px 10px;margin-bottom:8px}.battle #thread .msg.dm{font-size:14.5px}
+.battle #thread .msg .who{font-size:11px}.battle #thread .mrow,.battle #thread .mpar{margin:6px 0}
+.battle #thread .pts{width:44px}.battle #thread .pt{width:44px;height:44px}.battle #thread .ptn{font-size:10px}.battle #thread .locpic{height:90px}
+.battle #statusbar{font-size:13px;line-height:1.35;padding:4px 10px;max-height:20vh}
+.battle #compose{padding:5px 10px 6px;gap:4px}
+.battle #compose textarea{min-height:44px;height:48px}
+.battle #compose :is(textarea,select,input[type=text],input[type=number]){font-size:14px;padding:4px 8px}
+.battle #compose .b{font-size:13px;padding:4px 10px}
+.battle #bmbar{font-size:13px;gap:4px 10px;padding:4px 10px}
+.battle #compose .rollbar:not(.open){display:none}.battle #compose #rolltgl{display:inline-block} /* worpvelden inklapbaar, zoals op de telefoon */
+.battle #side{width:250px;padding:6px 8px}.battle #sidemain h2{font-size:15px;margin:4px 0}
+.battle #sidemain .cb{padding:3px 6px;margin-bottom:4px;gap:6px}.battle #sidemain .cb .av{width:34px;height:34px}
+.battle #sidemain .cb b{font-size:13px}.battle #sidemain .cb small{font-size:11px}.battle #sidemain .chip{font-size:10px;padding:0 5px}.battle #sidemain .hpb{margin:2px 0 1px}
 }
 /* mijn status: condities, concentratie, death saves, hulpbronnen */
 .trkline{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:5px}
@@ -1807,14 +1829,18 @@ function hpText(x){return x.hp?'HP '+x.hp.cur+'/'+x.hp.max+(x.hp.temp?' (+'+x.hp
 function combatHtml(info){
   const foes=info.list.filter(x=>x.foe), own=info.list.filter(x=>!x.foe);
   const sum=[foes.length?'Vijanden: '+foes.filter(x=>!x.out).length+' van '+foes.length+' over':'',own.length?'Eigen kant: '+own.filter(x=>!x.out).length+' van '+own.length+' overeind':''].filter(Boolean).join(' · ');
-  return '<h2>⚔ Initiatief'+(info.round?' · ronde '+info.round:'')+'</h2><div class="cbsum">'+sum+'</div>'+info.list.map(x=>{
+  return '<h2>⚔ Initiatief'+(info.round?' · ronde '+info.round:'')+'</h2><div class="cbsum">'+sum+'</div>'+info.list.filter(x=>!(x.foe&&x.out)).map(x=>{
     const o=x.o, name=String(o.name), n=npcs[slug(name)];
     /* "Orc 2" gebruikt het portret van "Orc" als het zelf geen afbeelding heeft */
     const parts=name.split(' '), last=parts[parts.length-1];
     const pic=(n&&n.img)||parts.length<2||!(Number(last)>0||(last.length===1&&last>='A'&&last<='Z'))?name:parts.slice(0,-1).join(' ');
     const small=[x.act?'aan de beurt':'',hpText(x),hpLabel(x),o.note?String(o.note):''].filter(Boolean).join(' · ');
-    return '<div class="pc cb'+(x.foe?' foe':'')+(x.act?' act':'')+(x.out?' out':'')+'" data-who="'+esc(name)+'" tabindex="0"><span class="cbn">'+(o.init!=null?esc(o.init):'·')+'</span>'+avatar(pic)+'<div class="pi"><b>'+esc(name)+'</b>'+hpBar(x)+(small?'<small>'+esc(small)+'</small>':'')+'<div class="chips">'+(x.c?resChips(x.c):'')+condChips(x.c||o)+'</div></div></div>';
-  }).join('');
+    return '<div class="pc cb'+(x.foe?' foe':'')+(x.act?' act':'')+(x.out?' out':'')+'" data-who="'+esc(name)+'" tabindex="0"><span class="cbn">'+(o.init!=null?esc(o.init):'·')+'</span>'+avatar(pic)+'<div class="pi"><b>'+esc(name)+'</b>'+hpBar(x)+(small?'<small>'+esc(small)+'</small>':'')+'<div class="chips">'+(x.c?'<span class="cbres">'+resChips(x.c)+'</span>':'')+condChips(x.c||o)+'</div></div></div>';
+  }).join('')+defeatedHtml(foes.filter(x=>x.out));
+}
+/* uitgeschakelde vijanden: samen op een regel onder de lijst (tik op een naam om hem op de kaart te zien) */
+function defeatedHtml(l){
+  return l.length?'<div class="cbdown">Uitgeschakeld: '+l.map(x=>'<span data-who="'+esc(String(x.o.name))+'" tabindex="0">'+esc(String(x.o.name))+'</span>').join(', ')+'</div>':'';
 }
 function renderInit(){
   const bar=$('#initbar'); if(!bar) return;
