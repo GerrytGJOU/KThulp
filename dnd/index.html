@@ -1134,7 +1134,8 @@ function renderBounds(){
 /* ---------- spel ---------- */
 function portraitsFor(m){
   if(m.type==='narration'&&Array.isArray(m.speakers)){
-    return m.speakers.map(n=>[slug(n),n]).filter(([k])=>npcs[k]&&npcs[k].img).slice(0,4);
+    /* ook sprekers zonder portret meenemen: anders krijgt hun citaat het plaatje van een andere spreker */
+    return m.speakers.map(n=>[slug(n),n]).slice(0,4);
   }
   if(m.type==='action'||m.type==='pass'){
     const e=Object.entries(npcs).find(([k,n])=>n.forPlayer===m.author&&n.img); return e?[[e[0],e[1].name]]:[];
@@ -1192,7 +1193,7 @@ function renderGame(){
     let inner;
     const seen=new Set(), story=t=>m.type==='narration'?link(md(t),seen):md(t);
     if(m.type==='narration'&&pts.length){
-      inner=narrBlocks(txt,pts).map(x=>{const bd=story(x.b); return x.pt?'<div class="mrow">'+ptHtml(x.pt)+'<div class="mtxt">'+bd+'</div></div>':'<div class="mpar">'+bd+'</div>'}).join('')+(chips?'<div class="rolls">'+chips+'</div>':'')+chg;
+      inner=narrBlocks(txt,pts).map(x=>{const bd=story(x.b); return x.pt&&npcs[x.pt[0]]&&npcs[x.pt[0]].img?'<div class="mrow">'+ptHtml(x.pt)+'<div class="mtxt">'+bd+'</div></div>':'<div class="mpar">'+bd+'</div>'}).join('')+(chips?'<div class="rolls">'+chips+'</div>':'')+chg;
     } else if(m.type==='narration') inner=story(txt)+(chips?'<div class="rolls">'+chips+'</div>':'')+chg;
     else if(pts.length) inner='<div class="mrow"><div class="pts"><img class="pt" src="'+npcs[pts[0][0]].img+'" data-zoom="'+pts[0][0]+'" alt="'+esc(pts[0][1])+'"></div><div class="mtxt">'+body+'</div></div>';
     else inner=body;
