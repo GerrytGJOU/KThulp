@@ -2027,6 +2027,30 @@ function peopleHere(S){
     return withParty.has(String((v&&v.name)||k).toLowerCase())||!!loc&&(places.some(p=>p.includes(loc)||loc.includes(p))||!!area&&loc.startsWith(area));
   }));
 }
+/* Rechts alleen de open opdrachten die bij deze plek horen: place (Stand) of regio (wereldregister) komt overeen met de plek of het gebied
+   van de party, of de companion-NPC is hier. Opdrachten zonder plek staan alleen in het Dagboek. */
+function questsHere(S){
+  const norm=t=>String(t||'').replace(/\([^)]*\)/g,'').trim().toLowerCase();
+  const g=S.inGame||{}, area=norm(g.area), places=[g.location,...Object.values(S.pcs||{}).map(p=>p&&p.location)].map(norm).filter(Boolean);
+  const match=t=>{const x=norm(t); return !!x&&(places.some(p=>p.includes(x)||x.includes(p))||(!!area&&(x.includes(area)||area.includes(x))));};
+  const here=new Set(Object.keys(peopleHere(S)).map(k=>k.toLowerCase()));
+  const out=[], seen=new Set(), nt=t=>String(t||'').toLowerCase().replace(/[^a-z0-9à-ž]+/g,' ').trim();
+  const add=(title,detail)=>{const k=nt(title); if(!k||seen.has(k)) return; seen.add(k); out.push({title,detail});};
+  const open=(x=>Array.isArray(x)?x:Object.values(x||{}))((S.quests||{}).open);
+  open.forEach(o=>{
+    const it=typeof o==='string'?{title:o}:(o&&typeof o==='object'?o:null); if(!it) return;
+    const title=String(it.title||it.name||it.quest||it.titel||'').trim(), detail=String(it.detail||it.description||it.beschrijving||'').trim();
+    const npc=String(it.npc||'').toLowerCase(), plek=it.place||it.location||it.plaats;
+    if(title&&(match(plek)||(npc&&here.has(npc)))) add(title,detail);
+  });
+  const L=MapL();
+  Object.values(wQuests||{}).forEach(x=>{
+    if(!x||!x.title||x.status!=='active') return;
+    const rg=L&&L.REGIONS&&L.REGIONS[x.region];
+    if(rg&&match(rg.name)) add(x.title,'');
+  });
+  return out;
+}
 function peopleHtml(S){
   return groupedPeople(S)||'<small style="color:var(--mute)">Niemand in de Stand.</small>';
 }
@@ -2038,8 +2062,8 @@ function renderSide(){
     if(h!==lastSide){lastSide=h; el.innerHTML=h; const a=el.querySelector('.cb.act'); if(a) el.scrollTop+=a.getBoundingClientRect().top-el.getBoundingClientRect().top-90;}
     return;
   }
-  const q=listOf((S.quests||{}).open).map(t=>'<div class="q">'+esc(t)+'</div>').join('')||'<small style="color:var(--mute)">Geen open opdrachten.</small>';
-  const html=locationCard()+'<h2>Personen hier</h2>'+peopleHtml(Object.assign({},S,{npcs:peopleHere(S)}))+'<h2>Opdrachten</h2>'+q;
+  const q=questsHere(S).map(x=>'<div class="q"><b>'+esc(x.title)+'</b>'+(x.detail?'<br><small style="color:var(--mute)">'+esc(x.detail)+'</small>':'')+'</div>').join('')||'<small style="color:var(--mute)">Geen opdrachten op deze plek. Alle opdrachten staan in het Dagboek.</small>';
+  const html=locationCard()+'<h2>Personen hier</h2>'+peopleHtml(Object.assign({},S,{npcs:peopleHere(S)}))+'<h2>Opdrachten hier</h2>'+q;
   if(html!==lastSide){lastSide=html; el.innerHTML=html;}
 }
 async function loadMemories(C){
