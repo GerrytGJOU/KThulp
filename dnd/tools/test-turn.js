@@ -92,7 +92,7 @@ function device(data, llm) {
     push: () => ({ key: "-k" + String(++pushed).padStart(4, "0") }) });
   const chars = data.dnd.characters;
   const ctx = { console: { log: () => {}, warn: (...a) => warnings.push(a.join(" ")), error: (...a) => warnings.push(a.join(" ")) }, window: { DNDWorld: World }, DNDWorld: World, DNDPromptAdapt, BattleMap, Tracker, Archive, DNDSturing,
-    db: { ref: p => ref(p || "") }, cid: "T1", me: { uid: "u1", name: "Anna" }, cfg: data.dnd.config, npcs: {}, locs: {}, chars, sceneKey: "", bigNext: false, curDM: null, LEASE_MS: 3 * 60 * 1000,
+    db: { ref: p => ref(p || "") }, cid: "T1", index: data.dnd.campaignIndex, me: { uid: "u1", name: "Anna" }, cfg: data.dnd.config, npcs: {}, locs: {}, chars, sceneKey: "", bigNext: false, curDM: null, LEASE_MS: 3 * 60 * 1000,
     cp: (p, C) => "dnd/campaigns/" + (C || "T1") + "/" + p, tblPath: k => "dnd/" + k, keyOk: () => true, provider: () => "gemini", partyOf: () => data.dnd.campaignIndex.T1.party,
     campChars: () => Object.values(chars), pcMap: () => ({ Aria: "Anna" }), isGen: () => false, sheetText: c => c.name, listOf: x => x || [], mapOn: () => true, MapL: () => mapLib,
     rollDice: () => ({}), systemPrompt: () => "", curSetting: () => ({}), DNDRulesets: { get: () => ({}) }, summarize: async () => {},

@@ -520,6 +520,7 @@ header>span{display:flex;align-items:center}
 <script src="aiperso.js?v=4"></script>
 <script src="prompt-adapt.js?v=1"></script>
 <script src="partytable.js?v=2"></script>
+<script src="gasten.js?v=1"></script>
 <script src="levelup.js?v=3"></script>
 <script src="battlemap.js?v=8"></script>
 <script src="gevecht.js?v=1"></script>
@@ -531,7 +532,7 @@ header>span{display:flex;align-items:center}
 <script src="hulp-regels.js?v=1"></script>
 <script src="hulp.js?v=9"></script>
 <script src="sturing.js?v=1"></script>
-<script src="icons.js?v=4"></script>
+<script src="icons.js?v=5"></script>
 <script>
 "use strict";
 firebase.initializeApp({
@@ -694,7 +695,7 @@ function startApp(){
   rebindTables();
   db.ref('dnd/config').on('value',s=>{cfg=s.val()||{};if(screen==='menu'||tab==='set')renderSet()});
   db.ref('dnd/characters').on('value',s=>{chars=s.val()||{};markNav(); if(!sheetEdit){ if(screen==='menu'&&menuView==='chars') renderSheet($('#sheetbox')); else if(screen==='camp'&&tab==='sheet') renderSheetTab(); } if(screen==='camp') renderGame();});
-  db.ref('dnd/campaignIndex').on('value',s=>{index=s.val()||{};renderIndex();rebindTables()});
+  db.ref('dnd/campaignIndex').on('value',s=>{index=s.val()||{};renderIndex();rebindTables(); if(screen==='camp'){ if(tab==='gasten') renderGasten(); else if(tab==='more') renderMore(); }});
   $('#topback').onclick=()=>showMenu('home');
   // browser-/telefoon-terugknop: blijf binnen de app (nooit terug naar de website)
   history.replaceState({dnd:1},''); history.pushState({dnd:2},'');
@@ -922,15 +923,7 @@ function newStoryForm(){
   if(ids.length) $('#ncopy').value='__tpl__';
   const nsync=()=>{const mid=$('#nset').value==='middenaarde', nw=!mid||$('#nwm').value==='nieuw'; $('#nwl').style.display=$('#nwm').style.display=mid?'':'none'; $('#nold').style.display=nw?'none':''; $('#nstartwrap').style.display=nw?'':'none'; if(nw) $('#nclaude').checked=true; { const rs0=(DNDSettings.get($('#nset').value).ruleset)||'dnd2024'; document.querySelectorAll('[data-pc]').forEach(x=>{ const n=x.dataset.pc, cs=allChars().filter(c=>c.player===n&&(c.ruleset||'dnd2024')===rs0), first=cs.find(c=>!c.dead); x.innerHTML='<option value="">➕ nog te maken</option>'+cs.map(c=>'<option value="'+esc(c.k)+'">'+esc(c.name)+(c.dead?' (inactief)':'')+'</option>').join('')+preOpts($('#nset').value); x.value=(mid&&first)?first.k:''; }); } const si=DNDSettings.list().find(s=>s.id===$('#nset').value); $('#nsetinfo').textContent=si?si.blurb:''};
   $('#nwm').onchange=nsync; $('#nset').onchange=nsync; nsync();
-  $('#naddpl').onclick=async()=>{
-    const v=(prompt('Naam van de nieuwe speler (zoals die in het spel heet):')||'').trim(); if(!v) return;
-    const em=(prompt('Google-mailadres van '+v+' (daarmee logt die speler in):')||'').trim().toLowerCase(); if(!/^[^\s@#$\[\]\/]+@[^\s@#$\[\]\/]+\.[^\s@#$\[\]\/]+$/.test(em)){alert('Dat is geen geldig e-mailadres. De speler is niet toegevoegd.');return}
-    const l=playerNames(); if(l.some(x=>x.toLowerCase()===v.toLowerCase())){alert('Die speler staat er al.');return}
-    l.push(v); cfg.players=l; db.ref('dnd/config/players').set(l);
-    await db.ref('dnd/playerRequests/'+em.replace(/\./g,',')).set({name:v,email:em,by:me?me.name:'',t:Date.now()});
-    alert('"'+v+'" staat op de spelerslijst. Voor het inloggen moet de beheerder het mailadres nog goedkeuren (node dnd/tools/speler.js apply).');
-    f.innerHTML=''; newStoryForm();
-  };
+  $('#naddpl').onclick=async()=>{ const v=await addPlayerPrompt(); if(!v) return; f.innerHTML=''; newStoryForm(); };
   $('#ncreate').onclick=async()=>{
     const t=$('#ntitle').value.trim(); if(!t){alert('Geef het verhaal een naam.');return}
     const party={}; f.querySelectorAll('[data-pn]').forEach(c=>{ if(c.checked){ const n=c.dataset.pn, sel=[...f.querySelectorAll('[data-pc]')].find(x=>x.dataset.pc===n); party[n]=sel?sel.value:''; } });
@@ -1050,6 +1043,7 @@ function enterCampaign(id){
   <section class="tab" id="t-canon"><div class="scroll" id="canonbox"></div></section>
   <section class="tab" id="t-set"><div class="scroll" id="setbox"></div></section>
   <section class="tab" id="t-grens"><div class="scroll" id="grensbox"></div></section>
+  <section class="tab" id="t-gasten"><div class="scroll" id="gastenbox"></div></section>
   <nav><button data-t="game">Spel</button><button data-t="diary">Dagboek</button><button data-t="sheet">Karakter</button><button data-t="map">Kaart</button><button data-t="more">Meer</button></nav>`;
   document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>setTab(b.dataset.t));
   ['input','change','click'].forEach(ev=>$('#compose').addEventListener(ev,saveDraft));
@@ -1083,9 +1077,9 @@ function enterCampaign(id){
 function setTab(t){
   tab=t;
   document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.id==='t-'+t));
-  const navT=(t==='stand'||t==='canon'||t==='set'||t==='table'||t==='grens')?'more':t;
+  const navT=(t==='stand'||t==='canon'||t==='set'||t==='table'||t==='grens'||t==='gasten')?'more':t;
   document.querySelectorAll('nav button').forEach(x=>{const on=x.dataset.t===navT; x.classList.toggle('on',on); if(on) x.setAttribute('aria-current','page'); else x.removeAttribute('aria-current')});
-  ({game:renderGame,ooc:renderOoc,diary:renderDiary,map:renderMap,more:renderMore,sheet:renderSheetTab,stand:renderStand,canon:renderCanon,set:renderSet,table:renderTable,grens:renderBounds})[t]();
+  ({game:renderGame,ooc:renderOoc,diary:renderDiary,map:renderMap,more:renderMore,sheet:renderSheetTab,stand:renderStand,canon:renderCanon,set:renderSet,table:renderTable,grens:renderBounds,gasten:renderGasten})[t]();
 }
 document.addEventListener('click',e=>{const g=e.target.closest('[data-goto]'); if(g&&screen==='camp') setTab(g.dataset.goto)});
 const BACK='<button class="b alt sm" data-goto="more" style="margin-bottom:8px">‹ Meer</button>';
@@ -1100,6 +1094,7 @@ function renderMore(){
   if(screen!=='camp') return;
   const ptOn=ptData&&ptData.open&&window.PartyTable, ptDot=ptOn&&tableDot()?' ●':'';
   $('#morebox').innerHTML='<div class="tiles">'+(ptOn?tile('data-goto="table"','🧵','Tafel der Draden'+ptDot,'Gesprekken en keuzes over de partij'):'')+
+    tile('data-goto="gasten"','👥','Spelers en gasten',gastenSub())+
     tile('data-goto="grens"','🛡','Grenzen'+(boundCount()?' ('+boundCount()+')':''),'Wat niet in dit verhaal voorkomt')+
     tile('data-goto="stand"','📜','Stand en versies','Wat de DM bijhoudt, met eerdere versies')+
     tile('data-goto="canon"','📚','Canon','Achtergronddocumenten voor de DM')+
@@ -1134,6 +1129,72 @@ function askFeedbackNote(k){
   const f=myFeedback(k); if(!f) return;
   DNDHulp.open({label:'Reden bij je feedback',html:'<h3>'+(f.dir==='meer'?'Meer':'Minder')+' hiervan</h3><label for="fbnote">Wat precies? (mag leeg blijven)</label><textarea id="fbnote" maxlength="300" placeholder="bv. de gesprekken met Elrond, minder lange beschrijvingen">'+esc(f.note||'')+'</textarea><div class="row" style="margin-top:8px"><button type="button" class="b" id="fbsave">Bewaar</button></div>',
     wire:box=>{box.querySelector('#fbsave').onclick=()=>{const v=box.querySelector('#fbnote').value; DNDHulp.close(); writeFeedback(k,f.dir,v)}}},true);
+}
+/* ---------- Spelers en gasten (drop-in, drop-out): campaignIndex/{id}/presence, logica in gasten.js ---------- */
+function presOf(){ const x=index[cid]; return (x&&x.presence)||{} }
+function curRound(){ return turn&&turn.round!=null?turn.round:((index[cid]&&index[cid].round)||0) }
+function gastenSub(){
+  const p=partyOf(); if(!p) return 'Wie er meespeelt';
+  const pr=presOf(), r=curRound(), ns=Object.keys(p), g=ns.filter(n=>DNDGasten.isGuest(pr,n)).length, off=ns.filter(n=>!DNDGasten.isActive(pr,n,r)).length;
+  return (g||off)?[g?g+(g>1?' gasten':' gast'):'',off?off+' niet aan tafel':''].filter(Boolean).join(' · '):'Gasten erbij of eraf, spelers even uit';
+}
+/* een nieuwe speler op de spelerslijst zetten (naam + Google-mailadres); geeft de naam terug, of null als het niet doorging */
+async function addPlayerPrompt(){
+  const v=(prompt('Naam van de nieuwe speler (zoals die in het spel heet):')||'').trim(); if(!v) return null;
+  const em=(prompt('Google-mailadres van '+v+' (daarmee logt die speler in):')||'').trim().toLowerCase(); if(!/^[^\s@#$\[\]\/]+@[^\s@#$\[\]\/]+\.[^\s@#$\[\]\/]+$/.test(em)){alert('Dat is geen geldig e-mailadres. De speler is niet toegevoegd.');return null}
+  const l=playerNames(); if(l.some(x=>x.toLowerCase()===v.toLowerCase())){alert('Die speler staat er al.');return null}
+  l.push(v); cfg.players=l; db.ref('dnd/config/players').set(l);
+  await db.ref('dnd/playerRequests/'+em.replace(/\./g,',')).set({name:v,email:em,by:me?me.name:'',t:Date.now()});
+  alert('"'+v+'" staat op de spelerslijst. Voor het inloggen moet de beheerder het mailadres nog goedkeuren (node dnd/tools/speler.js apply).');
+  return v;
+}
+/* wie net uit het spel gaat terwijl de beurt wacht op die speler: overslaan, zodat de ronde niet blijft hangen */
+async function dropFromTurn(n){
+  if(!turn||turn.status!=='waiting'||!turn.awaiting||!turn.awaiting[n]) return;
+  const round=turn.round;
+  await db.ref(cp('pending/skip_'+slug(n))).set({round:round,name:n,text:'(doet nu niet mee: de speler is niet aan tafel; de DM bestuurt dit personage niet)',pass:true,skipped:true,by:me.name,t:Date.now()});
+  const res=await removeAwaiting(n,round); if(res==='resolve') resolve(false);
+}
+function renderGasten(){
+  if(screen!=='camp') return;
+  const box=$('#gastenbox'), ae=document.activeElement;
+  if(box.dataset.built==='1'&&ae&&box.contains(ae)&&/^(INPUT|SELECT)$/.test(ae.tagName)) return; /* niet midden in het invullen alles opnieuw tekenen */
+  const p=partyOf(), C=cid;
+  if(!p){ box.innerHTML=BACK+'<div class="card"><h3>👥 Spelers en gasten</h3>Dit is een oud verhaal zonder eigen spelerslijst. Hier valt dus niets in te stellen.</div>'; box.dataset.built='1'; return; }
+  const pr=presOf(), r=curRound(), base='dnd/campaignIndex/'+C, setId=(index[C]&&index[C].settingId)||'middenaarde', rs=(DNDSettings.get(setId).ruleset)||'dnd2024';
+  const turnsOpt=(sel)=>'<option value="">tot ik het wijzig</option>'+[1,2,3,4,5,6,8,10,15,20].map(n=>'<option value="'+n+'"'+(String(sel)===String(n)?' selected':'')+'>'+n+(n===1?' beurt':' beurten')+'</option>').join('');
+  const rows=Object.entries(p).map(([n,k])=>{
+    const ch=k&&chars[k], act=DNDGasten.isActive(pr,n,r), guest=DNDGasten.isGuest(pr,n), pp=pr[n]||{}, left=(pp.until!=null&&act)?Math.max(0,pp.until-r):'';
+    return '<div class="card" style="margin:6px 0"><div class="row" style="flex-wrap:wrap;gap:8px;align-items:center"><div style="flex:1;min-width:150px"><b>'+(act?'<span style="color:#7fbf7f" title="Aan tafel">●</span> ':'<span style="color:var(--mute)" title="Niet aan tafel">○</span> ')+esc(n)+'</b>'+(guest?' <small style="color:var(--gold)">gast</small>':'')+'<br><small style="color:var(--mute)">'+(ch?esc(ch.name):'<span style="color:#d9a441">nog geen personage: laat '+esc(n)+' eerst een personage maken (Menu → Personage maken)</span>')+' · '+esc(DNDGasten.label(pr,n,r))+'</small></div>'+
+      '<select data-gturns="'+esc(n)+'" aria-label="Aantal beurten voor '+esc(n)+'">'+turnsOpt(left||'')+'</select>'+
+      (act?'<button type="button" class="b alt sm" data-goff="'+esc(n)+'">Doet even niet mee</button>':'<button type="button" class="b sm" data-gon="'+esc(n)+'">Weer meedoen</button>')+
+      (guest?'<button type="button" class="b alt sm" data-gdrop="'+esc(n)+'" aria-label="'+esc(n)+' van de lijst halen">✕ Van de lijst</button>':'')+'</div></div>'; }).join('');
+  const free=playerNames().filter(n=>!(n in p));
+  box.innerHTML=BACK+'<div class="card"><h3>👥 Spelers en gasten</h3><div>Wie speelt de komende beurten mee? Een speler die even niet meedoet, blijft in het verhaal: zijn personage loopt op de achtergrond mee zonder dat de DM er iets mee beslist. Een gast kun je voor een aantal beurten laten meedoen. Wijzigingen gelden vanaf de volgende beurt (ronde '+(r+1)+').</div></div>'+rows+
+    '<div class="card"><h3>➕ Gast of speler erbij</h3><label for="gwho">Wie?</label><select id="gwho"><option value="">— kies —</option>'+free.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('')+'<option value="__new">➕ Nieuwe speler (naam en Google-mailadres)…</option></select><br><br>'+
+    '<label for="gchar">Personage</label><select id="gchar"></select><br><br><label for="gturns">Hoelang?</label><select id="gturns">'+turnsOpt('3')+'</select><br><br><button type="button" class="b" id="gadd2">Laat meedoen als gast</button><div class="cctip" id="gnote"></div></div>';
+  box.dataset.built='1';
+  const fillChars=()=>{ const n=$('#gwho').value, cs=allChars().filter(c=>c.player===n&&!c.dead&&(c.ruleset||'dnd2024')===rs), first=cs[0];
+    $('#gchar').innerHTML='<option value="">➕ nog te maken (de speler maakt zelf een personage)</option>'+cs.map(c=>'<option value="'+esc(c.k)+'">'+esc(c.name)+'</option>').join('')+'<optgroup label="Voorgemaakt (meteen speelbaar)">'+premadeList(setId).map(x=>'<option value="pre:'+esc(x.id)+'">'+esc(x.label)+'</option>').join('')+'</optgroup>';
+    if(first) $('#gchar').value=first.k; };
+  $('#gwho').onchange=async()=>{ if($('#gwho').value==='__new'){ const v=await addPlayerPrompt(); if(v){ box.dataset.built=''; renderGasten(); const s=$('#gwho'); if(s){ s.value=v; fillChars(); } } else { $('#gwho').selectedIndex=0; fillChars(); } return; } fillChars(); };
+  fillChars();
+  const say=t=>db.ref(cp('messages')).push(sysMsg(t));
+  $('#gadd2').onclick=async()=>{
+    const n=$('#gwho').value; if(!n||n==='__new'){ $('#gnote').textContent='Kies eerst een speler of voeg een nieuwe speler toe.'; return; }
+    let k=$('#gchar').value; const up={};
+    if(k.indexOf('pre:')===0){ const rec=premadeRecord(setId,k.slice(4),n); if(!rec){ $('#gnote').textContent='Dat voorgemaakte personage kon niet worden gemaakt.'; return; } const nk=premadeKey(rec.name,chars); if(nk!==rec.name.toLowerCase()) rec.name=rec.name+' '+nk.split('_').pop(); up['dnd/characters/'+nk]=rec; k=nk; }
+    const beurten=$('#gturns').value;
+    Object.assign(up,DNDGasten.addGuestPaths(base,n,k,r,beurten));
+    $('#gadd2').disabled=true;
+    try{ await db.ref().update(up); await say(n+' doet vanaf de volgende beurt mee als gast'+(beurten?' (voor '+beurten+(beurten==='1'?' beurt':' beurten')+')':'')+'.'); }catch(e){ saveFailed(e); }
+    box.dataset.built=''; renderGasten();
+  };
+  box.querySelectorAll('[data-goff]').forEach(b=>b.onclick=async()=>{ const n=b.dataset.goff; try{ await db.ref().update(DNDGasten.setOffPaths(base,n,true,pr[n])); await say(n+' doet de komende beurten even niet mee.'); await dropFromTurn(n); }catch(e){ saveFailed(e); } box.dataset.built=''; renderGasten(); });
+  box.querySelectorAll('[data-gon]').forEach(b=>b.onclick=async()=>{ const n=b.dataset.gon, sel=box.querySelector('[data-gturns="'+n+'"]'), up=DNDGasten.setOffPaths(base,n,false,pr[n]);
+    try{ if(sel&&sel.value) Object.assign(up,DNDGasten.setBeurtenPaths(base,n,r,sel.value,Object.assign({},pr[n],{off:null,until:null}))); await db.ref().update(up); await say(n+' doet vanaf de volgende beurt weer mee'+(sel&&sel.value?' (voor '+sel.value+(sel.value==='1'?' beurt':' beurten')+')':'')+'.'); }catch(e){ saveFailed(e); } box.dataset.built=''; renderGasten(); });
+  box.querySelectorAll('[data-gturns]').forEach(s=>s.onchange=async()=>{ const n=s.dataset.gturns; if(!DNDGasten.isActive(pr,n,r)) return; try{ await db.ref().update(DNDGasten.setBeurtenPaths(base,n,r,s.value,pr[n])); }catch(e){ saveFailed(e); } box.dataset.built=''; renderGasten(); });
+  box.querySelectorAll('[data-gdrop]').forEach(b=>b.onclick=async()=>{ const n=b.dataset.gdrop; try{ await dropFromTurn(n); await db.ref().update(DNDGasten.removePaths(base,n)); await say(n+' doet niet meer mee als gast.'); }catch(e){ saveFailed(e); } box.dataset.built=''; renderGasten(); });
 }
 function renderBounds(){
   if(screen!=='camp') return;
@@ -1436,7 +1497,7 @@ Regels:
 - ${R.dice}
 - Grote momenten laat je aan Claude Code over (die heeft alle informatie): zet nextTurn.handoff {"to":"claude","reason":"..."} wanneer de VOLGENDE scène groot is: een locatie afsluiten en naar een nieuwe reizen, een finale of belangrijke onthulling, ${S.bigFigure}, een Act-overgang of een groot gevecht. Doe het bij twijfel liever wel dan niet, maar niet voor gewone scènes (gesprekken, verkennen, kleine ontmoetingen); laat anders handoff op null. Na een groot moment in de wereldstatus (reis, Act, laatste laag, dood van een belangrijke NPC) draagt de app de volgende beurt zelf over.
 - nextTurn.awaiting bevat SPELERNAMEN (zoals in SPELERS), nooit de naam van een personage; de vraag in nextTurn.prompt moet gericht zijn aan precies de speler(s) in awaiting (noem daarin hun personage). Stel je een vraag aan een bepaald personage, dan staat de speler van dat personage in awaiting, niet de anderen.
-- Als meerdere of alle spelers moeten reageren zet je al hun namen in awaiting; bij combat de volgende speler; bij een enkele speler alleen die naam. Geef elke speler aandacht: laat in een gezamenlijke scène elk personage iets te doen of te kiezen krijgen.
+- Als meerdere of alle spelers moeten reageren zet je al hun namen in awaiting; bij combat de volgende speler; bij een enkele speler alleen die naam. Geef elke speler aandacht: laat in een gezamenlijke scène elk personage iets te doen of te kiezen krijgen. Gastspelers en spelers die even niet meedoen: staat er achter een speler in SPELERS een opmerking tussen blokhaken, dan volg je die. Een speler die niet meespeelt zet je nooit in awaiting en zijn personage neemt zonder zijn inbreng geen beslissingen, hoewel het in de wereld blijft bestaan (op de achtergrond bij de groep of logisch achtergebleven, zonder levensgevaar). Een nieuwe gast laat je natuurlijk aansluiten en je geeft zijn personage snel iets te doen.
 - Houd de STAND bij via statePatch (deep merge; null verwijdert een sleutel; lijsten worden vervangen). Gebruik EXACT dit schema, met de naam van het personage als sleutel:
   ${S.exInGame}
    "pcs":{"Personagenaam":{"player":"Spelernaam","location":"",${R.pcStats},"concentration":null,"inventory":[],"knowledge":[]}},
@@ -1542,7 +1603,7 @@ async function callLLM(sys,user,retryNote,json,opts){
   return callGemini(sys,user,retryNote,json,opts.model||(opts.big?cfg.bigModel:null),opts.maxOut);
 }
 function pcMap(){const m={};campChars().forEach(c=>{if(c&&c.player&&c.name)m[c.name]=c.player});return m}
-function parseDM(txt,names){
+function parseDM(txt,names,presence,round){
   let s=txt.replace(/^```(?:json)?\s*/,'').replace(/```\s*$/,'').trim(); const ja=s.indexOf('{'), jb=s.lastIndexOf('}'); if(ja>=0&&jb>ja) s=s.slice(ja,jb+1);
   const o=JSON.parse(s);
   if(typeof o.narration!=='string'||!o.narration) throw new Error('narration ontbreekt');
@@ -1560,6 +1621,7 @@ function parseDM(txt,names){
   const fa=window.DNDWorld?DNDWorld.fixAwaiting(nt,names,pcMap()):null;
   let aw=fa?fa.awaiting:(Array.isArray(nt.awaiting)?nt.awaiting.filter(n=>names.includes(n)):[]);
   if(!aw.length) aw=names.slice();
+  if(window.DNDGasten&&presence) aw=DNDGasten.filterAwaiting(aw,names,presence,Number(round)+1); /* alleen wie meespeelt (gasten en afwezigen) */
   if(fa&&fa.note) console.warn('awaiting:',fa.note);
   o.nextTurn={awaiting:aw,blind:!!nt.blind,prompt:String(nt.prompt||'Wat doen jullie?'),checks:nt.checks&&typeof nt.checks==='object'?nt.checks:null,handoff:(nt.handoff&&nt.handoff.to==='claude')?{to:'claude',reason:String(nt.handoff.reason||'groot moment').slice(0,200)}:null};
   return o;
@@ -1615,7 +1677,7 @@ async function resolve(retry,forceGemini){
     const sheets=campChars(C).filter(c=>c.player&&!c.dead).map(c=>isGen(c)?genDMText(c):sheetText(c)).join('\n\n');
     const npcNames=Object.values(npcs).filter(n=>!n.forPlayer).map(n=>n.name);
     const user=
-`# SPELERS (awaiting bevat altijd de SPELERNAAM, nooit de naam van het personage)\n${allNames.map(n=>{const pk=party&&party[n]; const c=pk?chars[pk]:Object.values(chars||{}).find(x=>x&&x.player===n);return n+(c?' (speelt '+c.name+')':'')}).join(', ')}\n\n# CANON\n${canonTxt||'(nog leeg)'}\n\n# KARAKTERBLADEN (rekenkundig leidend; de Stand heeft de actuele HP)\n${sheets||'(geen)'}\n\n# SAMENVATTING VAN EERDERE RONDES\n${sums.join('\n')||'(nog geen)'}\n\n${memBlocks}\n\n# BEKENDE NPC'S (voor "speakers")\n${npcNames.join(', ')||'(nog geen)'}\n\n# LOGBOEK (laatste 40)\n${logs.slice(-40).map(l=>'- ['+(l.inGameDate||'')+'] '+l.fact).join('\n')||'(leeg)'}\n\n# ACTUELE STAND\n${JSON.stringify(Archive.compact(state))}\n\n# OPEN OPDRACHTEN (een echt nieuwe scène sluit hierop aan; gewone beurten en dialoog hoeven dat niet)\n${listOf((state.quests||{}).open).map(t=>'- '+t).join('\n')||'(geen)'}\n\n# WERELDSTATUS (stabiele IDs; wijzig alleen via worldDelta)\n${worldTxt||'(niet actief)'}\n\n# KAARTPLAATSEN (kies hieruit het id voor "place")
+`# SPELERS (awaiting bevat altijd de SPELERNAAM, nooit de naam van het personage)\n${allNames.map(n=>{const pk=party&&party[n]; const c=pk?chars[pk]:Object.values(chars||{}).find(x=>x&&x.player===n);return n+(c?' (speelt '+c.name+')':'')+(window.DNDGasten?DNDGasten.dmNote((index[C]&&index[C].presence)||null,n,round,!!c):'')}).join(', ')}\n\n# CANON\n${canonTxt||'(nog leeg)'}\n\n# KARAKTERBLADEN (rekenkundig leidend; de Stand heeft de actuele HP)\n${sheets||'(geen)'}\n\n# SAMENVATTING VAN EERDERE RONDES\n${sums.join('\n')||'(nog geen)'}\n\n${memBlocks}\n\n# BEKENDE NPC'S (voor "speakers")\n${npcNames.join(', ')||'(nog geen)'}\n\n# LOGBOEK (laatste 40)\n${logs.slice(-40).map(l=>'- ['+(l.inGameDate||'')+'] '+l.fact).join('\n')||'(leeg)'}\n\n# ACTUELE STAND\n${JSON.stringify(Archive.compact(state))}\n\n# OPEN OPDRACHTEN (een echt nieuwe scène sluit hierop aan; gewone beurten en dialoog hoeven dat niet)\n${listOf((state.quests||{}).open).map(t=>'- '+t).join('\n')||'(geen)'}\n\n# WERELDSTATUS (stabiele IDs; wijzig alleen via worldDelta)\n${worldTxt||'(niet actief)'}\n\n# KAARTPLAATSEN (kies hieruit het id voor "place")
 ${mapOn()?MapL().ids.join(', '):''}
 
 ${compTxt?'# COMPANION-LEVEL (actieve companions zijn altijd van het level van de PC\'s; dit komt bovenop het canon-statblock)\n'+compTxt+'\n\n':''}# DM-NOTITIES (privé: nooit tonen of citeren)\n${notesTxt||'(nog geen)'}\n\n# RECENTE GESCHIEDENIS\n${hist||'(begin van het verhaal)'}\n\n# VOORGEGOOIDE DOBBELSTENEN VOOR NPC/VIJAND (in volgorde gebruiken)\n${JSON.stringify(rollDice())}\n\n# ACTIES DEZE RONDE\n${pend.length?pend.map(p=>p.name+': '+p.text).join('\n'):'(geen: open het verhaal met de startsituatie uit canon/stand)'}`;
@@ -1624,7 +1686,7 @@ ${compTxt?'# COMPANION-LEVEL (actieve companions zijn altijd van het level van d
     for(let i=0;i<2;i++){
       const r=await callLLM(DNDPromptAdapt.adapt(systemPrompt(curSetting().prompt,DNDRulesets.get(curSetting().ruleset)),DNDRulesets.get(curSetting().ruleset)),user,note,true,{big});usage=r.usage;usedModel=r.model;
       let parsed;
-      try{parsed=parseDM(r.txt,allNames)}catch(e){note=e.message;if(i===1)throw new Error('Ongeldige DM-uitvoer: '+note);continue}
+      try{parsed=parseDM(r.txt,allNames,(index[C]&&index[C].presence)||null,round)}catch(e){note=e.message;if(i===1)throw new Error('Ongeldige DM-uitvoer: '+note);continue}
       if(world&&window.DNDWorld){
         const sp=DNDWorld.checkSpeakers(world,parsed.speakers,parsed.worldDelta&&parsed.worldDelta.region);
         if(sp.errors.length){ note='sprekers ongeldig: '+sp.errors.join('; '); if(i===1){ worldRejected=(worldRejected||[]).concat(sp.errors); parsed.speakers=parsed.speakers.filter(s=>sp.bad.indexOf(s)<0); } else continue; }

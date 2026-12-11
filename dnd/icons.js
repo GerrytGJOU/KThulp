@@ -22,6 +22,7 @@
     masks: "M4 5c3 2 6 2 9 0v6a4.5 4.5 0 0 1-9 0zM7 9h.01M10 9h.01M13 11c2 1 5 1 7-1v6a4 4 0 0 1-7.5 2",
     sparkle: "M12 3l2 6 6 3-6 3-2 6-2-6-6-3 6-3z",
     spool: "M7 4h10M7 20h10M9 4v16M15 4v16M9 8l6 3M9 12l6 3",
+    people: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20v-1.5A5 5 0 0 1 7.5 14h3a5 5 0 0 1 5 4.5V20M16 4.5a3.5 3.5 0 0 1 0 6.5M18.5 14.3A5 5 0 0 1 21.5 18.5V20",
     shield: "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z",
     scroll: "M7 4h11a2 2 0 0 1 2 2v2h-4M16 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2h9v2M7 4a2 2 0 0 0-2 2v10M9 9h4M9 12h4",
     books: "M4 4h4v16H4zM10 4h4v16h-4zM16 6l3.5-1 3 14-3.5 1z",
@@ -71,7 +72,7 @@
   const EMOJI = {
     "⚔": "swords", "🔔": "bell", "▶": "play", "◀": "back", "⏹": "stop", "⏭": "skip", "＋": "plus", "➕": "plus", "✖": "close", "✔": "check", "✅": "check",
     "🖼": "image", "⚙": "gear", "🌍": "globe", "🧾": "sheet", "🧙": "wand", "⎘": "copy", "✎": "pencil", "✍": "pencil", "📝": "pencil", "🗑": "trash", "🎭": "masks", "🆕": "sparkle", "✨": "sparkle",
-    "🧵": "spool", "🛡": "shield", "📜": "scroll", "📚": "books", "👍": "thumbUp", "👎": "thumbDown", "💬": "chat", "👣": "feet", "🎲": "die", "↻": "redo", "↶": "undo", "↩": "undo",
+    "🧵": "spool", "👥": "people", "🛡": "shield", "📜": "scroll", "📚": "books", "👍": "thumbUp", "👎": "thumbDown", "💬": "chat", "👣": "feet", "🎲": "die", "↻": "redo", "↶": "undo", "↩": "undo",
     "📍": "pin", "🤖": "bot", "📋": "copy", "➡": "arrowRight", "⬆": "arrowUp", "↑": "arrowUp", "❔": "help", "⚠": "warning", "◎": "ring", "🎯": "target", "📅": "calendar", "💥": "burst",
     "🔊": "speaker", "🧠": "bulb", "🔍": "search", "🔎": "search", "⤢": "expand", "⌖": "crosshair", "⌛": "hourglass", "⏳": "hourglass", "🎁": "gift", "🧭": "compass",
     "👤": "user", "🤝": "users", "💎": "gem", "📖": "book", "💰": "coins", "☠": "skull", "🩹": "health", "🔒": "lock", "📱": "phone", "🧳": "bag", "🏹": "bow", "🏠": "home",

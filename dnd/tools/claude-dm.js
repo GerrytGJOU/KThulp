@@ -38,6 +38,7 @@ const MapData = require("../map-data.js"), MapLib = require("../map-lib.js");
 let MAPL = null; /* kaartlaag van de setting van deze campagne (null = geen kaart) */
 function buildMapLib(S) { const m = S.map; if (!m || m.enabled === false) return null; if (m.maps) return MapLib.make(m); return MapLib.make(MapLib.fromLegacy(MapData)); }
 const PT = require("../partytable.js");
+const Gasten = require("../gasten.js");
 
 /* ---------- Firebase CLI ---------- */
 function fb(args) {
@@ -270,13 +271,14 @@ function cmdContext(cid, flags) {
   const msgs = get("/dnd/" + cp(cid, "messages"), "--order-by-key --limit-to-last 24");
   const allChars = get("/dnd/characters") || {}, npcs = get("/dnd/" + T(cid, "npcs")) || {};
   const party = (get("/dnd/campaignIndex/" + cid) || {}).party || null, chars = partyFilter(allChars, party);
+  const presence = (get("/dnd/campaignIndex/" + cid + "/presence")) || null;
   const wacht = party ? Object.entries(party).filter(([n, k]) => !k || !allChars[k]).map(([n]) => n) : [];
   const first = !Object.keys(state).length;
   const out = [];
   { const sb = settingBlock(sid); if (sb) out.push(sb); const rb = rulesetBlock(); if (rb) out.push(rb); }
   if (turn.handoff && turn.handoff.to === "claude") out.push("# OVERDRACHT (jij speelt deze beurt omdat het een groot moment is)\n" + turn.handoff.reason + ". Neem de tijd voor een thematisch sterke, rijke scène (mag langer dan 180 woorden), gebruik alle canon en de wereldstatus, en zet daarna met nextTurn.handoff:null de volgende beurt terug naar Gemini, tenzij het grote moment meerdere beurten duurt.");
   out.push("# TURN\nronde " + turn.round + ", status " + turn.status + (turn.prompt ? ", laatste vraag: " + turn.prompt : "") + (turn.checks ? ", gevraagde checks: " + JSON.stringify(turn.checks) : "") + (first ? "\n(LET OP: Stand is leeg: dit is de openingsbeurt; neem de beginsituatie uit D1/Stand #1 over)" : ""));
-  out.push("# SPELERS (nextTurn.awaiting bevat altijd de SPELERNAAM, nooit de naam van het personage; de vraag in nextTurn.prompt richt je aan dezelfde speler)\n" + (party ? Object.entries(party).map(([n, k]) => n + (k && allChars[k] ? " (speelt " + allChars[k].name + ")" : " (heeft nog geen personage)")) : [...new Set([...vals(get("/dnd/" + cp(cid, "players"))), ...vals(chars).map(c => c.player).filter(Boolean)])].map(n => { const c = vals(chars).find(x => x.player === n); return n + (c ? " (speelt " + c.name + ")" : ""); })).join(", ") + (wacht.length ? "\n(LET OP: " + wacht.join(", ") + " heeft nog geen personage; speel de opening pas als alle spelers een personage hebben, en zeg dat tegen Gerben)" : ""));
+  out.push("# SPELERS (nextTurn.awaiting bevat altijd de SPELERNAAM, nooit de naam van het personage; de vraag in nextTurn.prompt richt je aan dezelfde speler)\n" + (party ? Object.entries(party).map(([n, k]) => n + (k && allChars[k] ? " (speelt " + allChars[k].name + ")" : " (heeft nog geen personage)") + Gasten.dmNote(presence, n, turn.round, !!(k && allChars[k]))) : [...new Set([...vals(get("/dnd/" + cp(cid, "players"))), ...vals(chars).map(c => c.player).filter(Boolean)])].map(n => { const c = vals(chars).find(x => x.player === n); return n + (c ? " (speelt " + c.name + ")" : ""); })).join(", ") + (wacht.length ? "\n(LET OP: " + wacht.join(", ") + " heeft nog geen personage; speel de opening pas als alle spelers een personage hebben, en zeg dat tegen Gerben)" : ""));
   const want = typeof flags.canon === "string" && flags.canon !== "true" ? flags.canon.split(",") : null;
   out.push("# CANON" + (flags.canon ? "" : " (alleen index; gebruik --canon of --canon=id,id om de tekst te lezen)"));
   const cparts = [];
@@ -315,7 +317,7 @@ function cmdContext(cid, flags) {
   out.push("# ACTIES DEZE RONDE\n" + (pend.length ? pend.map(p => p.name + ": " + p.text).join("\n") : "(geen: open het verhaal)"));
   console.log(out.join("\n\n"));
 }
-function parseDM(o, names, chars) {
+function parseDM(o, names, chars, presence, round) {
   if (typeof o.narration !== "string" || !o.narration) throw new Error("narration ontbreekt");
   o.statePatch = o.statePatch && typeof o.statePatch === "object" ? o.statePatch : {};
   o.logEntries = Array.isArray(o.logEntries) ? o.logEntries : [];
@@ -334,6 +336,7 @@ function parseDM(o, names, chars) {
   const fa = World.fixAwaiting(nt, names, pcs);
   let aw = fa.awaiting;
   if (!aw.length) aw = names.slice();
+  if (presence) aw = Gasten.filterAwaiting(aw, names, presence, Number(round) + 1); /* alleen wie meespeelt (gasten en afwezigen) */
   if (fa.note) console.log("let op: " + fa.note);
   o.nextTurn = { awaiting: aw, blind: !!nt.blind, prompt: String(nt.prompt || "Wat doen jullie?"), checks: nt.checks && typeof nt.checks === "object" ? nt.checks : null, handoff: (nt.handoff && nt.handoff.to === "claude") ? { to: "claude", reason: String(nt.handoff.reason || "groot moment").slice(0, 200) } : null };
   return o;
@@ -350,7 +353,7 @@ function cmdApply(cid, file, flags) {
   const party = (get("/dnd/campaignIndex/" + cid) || {}).party || null;
   const chars = partyFilter(get("/dnd/characters") || {}, party);
   const names = party ? Object.keys(party) : [...new Set([...vals(get("/dnd/" + cp(cid, "players"))), ...vals(chars).map(c => c.player).filter(Boolean)])];
-  const out = parseDM(JSON.parse(fs.readFileSync(file, "utf8")), names, chars);
+  const out = parseDM(JSON.parse(fs.readFileSync(file, "utf8")), names, chars, (get("/dnd/campaignIndex/" + cid + "/presence")) || null, round);
   const pendE = Object.entries(get("/dnd/" + cp(cid, "pending")) || {}).filter(([k, p]) => p.round === round);
   const pend = pendE.map(e => e[1]).sort((a, b) => a.t - b.t);
   { const ec = World.echoCheck(out.narration, pend.map(p => p.text)); if (ec && !flags.force) throw new Error("De vertelling herhaalt letterlijk wat een speler zei of deed (\"" + ec + "\"). Laat de wereld reageren met nieuwe informatie; niets is opgeslagen."); }
