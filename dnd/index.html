@@ -1937,10 +1937,11 @@ function nameCardHtml(kind,key,said){
       [['Waar',o.location],['Stand',o.status],['Houding',o.attitude]].filter(x=>x[1]&&typeof x[1]!=='object').map(x=>'<div><small style="color:var(--mute)">'+x[0]+':</small> '+esc(x[1])+'</div>').join('');
     const facts=[]; Object.values(wBack||{}).forEach(b=>{const w=wNpcs&&wNpcs[b.npc], nm=(w&&w.name)||(S.npcs&&S.npcs[b.npc]&&S.npcs[b.npc].name)||b.npc; if(slug(nm)!==key) return; (b.layers||[]).forEach(l=>{if((b.revealed||{})[l.n]&&l.know) facts.push(l.know)})});
     const mine=myChar()&&myChar().name, pc=mine&&(S.pcs||{})[mine];
-    const words=[...DNDGemak.aliases([e]).keys()].map(x=>x.toLowerCase());
-    /* alleen hele woorden: "de man" mag niet raken op "gewonde man" */
-    const wre=words.length?new RegExp('(?<![\\p{L}\\p{N}])('+words.map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')(?![\\p{L}\\p{N}])','u'):null;
-    listOf(pc&&pc.knowledge).forEach(t=>{if(wre&&wre.test(String(t).toLowerCase())) facts.push(t)});
+    const keys=[...DNDGemak.aliases([e]).keys()];
+    /* alleen hele woorden: "de man" mag niet raken op "gewonde man". Een los woord (achternaam) alleen met hoofdletter: "Rook" is een naam, "rook" de rook of het werkwoord. */
+    const mk=(arr,fl)=>arr.length?new RegExp('(?<![\\p{L}\\p{N}])('+arr.map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')(?![\\p{L}\\p{N}])',fl):null;
+    const reMulti=mk(keys.filter(w=>/\s/.test(w)),'iu'), reSingle=mk(keys.filter(w=>!/\s/.test(w)),'u');
+    listOf(pc&&pc.knowledge).forEach(t=>{const x=String(t); if((reMulti&&reMulti.test(x))||(reSingle&&reSingle.test(x))) facts.push(t)});
     if(facts.length) h+='<h2>Wat je weet</h2>'+facts.map(t=>'<div class="q">'+esc(t)+'</div>').join('');
   }
   return h+'<div class="row" style="margin-top:10px"><button class="b" type="button" data-nksearch="'+esc(said||e.name)+'">Zoek in het verhaal</button><button class="b alt" type="button" data-nkclose="1">Sluiten</button></div>';
