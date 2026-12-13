@@ -2,6 +2,8 @@
 
 Werkwijze voor een Claude Code-sessie die de spelleider speelt in plaats van Gemini (Dungeon Master, Keeper, Handler, Referee of GM, afhankelijk van het spelsysteem). Alles gaat via `dnd/tools/claude-dm.js` (Firebase CLI, al ingelogd). Er staan geen geheimen in deze map; de DM-geheimen staan in de database. Deze handleiding is in de eerste plaats geschreven voor Midden-aarde (De Stille Wegen, D&D 2024); wat alleen daarvoor geldt, staat onder een eigen kop.
 
+**Laptop en cloud (sinds 2026-12-13):** een DM-sessie kan ook als Claude Code-cloudsessie draaien, zonder laptop; zie `CLOUD_DM.md`. Het privémateriaal uit `dnd/_prive/` en de D&D-afspraken uit het geheugen lopen dan via `node dnd/tools/prive-sync.js pull`/`push`. Ook op de laptop: begin een DM-gesprek met `pull` en eindig met `push` als `_prive/` of het geheugen veranderd is.
+
 ## Voorbereiding
 1. In de app: ⚙ Instellingen, "Wie is de DM?" op **Claude (handmatig via Claude Code)** zetten. Wanneer alle spelers hebben ingediend, krijgt de beurt dan de status "claude" en wacht hij op deze sessie. Wil iemand toch Gemini, dan staat er een knop "Laat Gemini deze beurt toch spelen".
 2. Open deze map in Claude Code en start het gesprek met de startprompt.

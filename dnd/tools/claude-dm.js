@@ -42,7 +42,7 @@ const Gasten = require("../gasten.js");
 
 /* ---------- Firebase CLI ---------- */
 function fb(args) {
-  const r = spawnSync("firebase " + args + " --project " + PROJECT, { shell: true, encoding: "utf8", maxBuffer: 1 << 28, env: { ...process.env, MSYS_NO_PATHCONV: "1" } });
+  const r = spawnSync("firebase " + args + " --project " + PROJECT, { shell: true, encoding: "utf8", maxBuffer: 1 << 28, env: require("./fb-cred.js").env() }); /* in de cloud: serviceaccount (fb-cred.js) */
   if (r.status !== 0) throw new Error("firebase " + args.split(" ")[0] + " faalde: " + (r.stderr || r.stdout || "").trim().slice(0, 400));
   return r.stdout;
 }

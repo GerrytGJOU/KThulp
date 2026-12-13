@@ -13,7 +13,7 @@ const once = process.argv.includes("--eenmalig");
 const every = Math.max(10, Number(arg("elke")) || 30) * 1000;
 
 function get(p) {
-  const r = spawnSync("firebase database:get \"" + p + "\" --project " + PROJECT, { shell: true, encoding: "utf8", maxBuffer: 1 << 26, env: { ...process.env, MSYS_NO_PATHCONV: "1" } });
+  const r = spawnSync("firebase database:get \"" + p + "\" --project " + PROJECT, { shell: true, encoding: "utf8", maxBuffer: 1 << 26, env: require("./fb-cred.js").env() });
   if (r.status !== 0) throw new Error((r.stderr || r.stdout || "").trim().slice(0, 200));
   const o = r.stdout.trim(); return !o || o === "null" ? null : JSON.parse(o);
 }
