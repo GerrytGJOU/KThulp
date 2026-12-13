@@ -78,6 +78,7 @@ Een worp van een speler komt binnen als `[worp: ...]` in zijn actie (zie `player
 - Na een wijziging aan `dnd/tracker.js`: `node dnd/tools/test-tracker.js`.
 
 ## Gevechtskaart
+- Stealth: wie verborgen is (PC, bondgenoot of opgemerkte vijand), krijgt "Hidden (Stealth 18)" in `conditions` (PC in `pcs`, anderen in `initiative` of `companions`); de kaart toont dat. Haal het weg zodra diegene wordt gezien of zelf aanvalt.
 - Verslagen vijanden blijven op de kaart liggen (zwart-wit; haal ze niet uit `battle.pos`, zet `health` 0 of status "verslagen"). Wie vlucht: status "gevlucht" in `initiative` en uit `battle.pos`; de herhaling op de kaart laat hem dan zien weggaan.
 - Begin je een gevecht, zet dan naast `initiative` ook `battle` (title, grid, pos, size, speed, floor, decor): zie GEVECHTSKAART in de systeemprompt. `context` toont de kaart als tekst met onderlinge afstanden.
 - De zetten van de spelers (`[kaart: ...]`) verwerkt `apply` zelf; geef in `statePatch.battle.pos` alleen wie jij verzet. `apply` weigert een ongeldige plek (muur, dubbel vakje, buiten de kaart) en waarschuwt bij een te lange zet.

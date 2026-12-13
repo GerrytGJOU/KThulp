@@ -11,6 +11,7 @@
     ["Charmed", "Ch", "Je kunt de betoverer niet aanvallen; die heeft voordeel op sociale checks tegen jou."],
     ["Deafened", "Df", "Je hoort niets."],
     ["Exhaustion", "Ex", "Per niveau -2 op d20-worpen en -5 ft snelheid; niveau 6 is dodelijk."],
+    ["Hidden", "Hi", "Verborgen (Stealth): wie je niet vindt, weet niet waar je bent; voordeel op je aanval, nadeel op aanvallen tegen jou. Aanvallen, roepen of gezien worden verraadt je."],
     ["Frightened", "Fr", "Nadeel op checks en aanvallen zolang je de bron ziet; je kunt er niet naartoe."],
     ["Grappled", "Gr", "Snelheid 0; nadeel op aanvallen tegen anderen dan wie je vasthoudt."],
     ["Incapacitated", "In", "Geen Action, Bonus Action of Reaction; concentratie breekt."],
@@ -157,11 +158,13 @@
     }).filter(Boolean).join("\n");
   }
   /* tekentjes bij een token op de kaart: [{t, label, color}] */
+  /* de conditie bij een regel uit de Stand; "Verborgen" en "Stealth" tellen als Hidden */
+  function conditionOf(x) { const s = lower(x).replace(/^(verborgen|stealth|in stealth)/, "hidden"); return CONDITIONS.find(k => s.indexOf(lower(k[0])) === 0) || null; }
   function marks(p) {
     const r = [];
     if (p && hpCur(p) === 0) r.push({ t: "☠", label: "0 HP", color: "#7a1f14" });
     if (p && p.concentration) r.push({ t: "◎", label: "Concentratie: " + p.concentration, color: "#2c5f8a" });
-    conditions(p).forEach(x => { const d = CONDITIONS.find(k => lower(x).indexOf(lower(k[0])) === 0); r.push({ t: d ? d[1] : x.slice(0, 2), label: x, color: "#6b4a12" }); });
+    conditions(p).forEach(x => { const d = conditionOf(x), unseen = !!d && (d[0] === "Hidden" || d[0] === "Invisible"); r.push({ t: d ? d[1] : x.slice(0, 2), label: x, color: unseen ? "#3d3560" : "#6b4a12", unseen }); });
     return r;
   }
 
@@ -283,5 +286,5 @@
     return out;
   }
 
-  return { changes, why, CONDITIONS, CONC, parseRes, conditions, concentrationSpells, hpCur, hitDiceMax, apply, settle, report, marks, guard, guardNote };
+  return { changes, why, CONDITIONS, conditionOf, CONC, parseRes, conditions, concentrationSpells, hpCur, hitDiceMax, apply, settle, report, marks, guard, guardNote };
 });

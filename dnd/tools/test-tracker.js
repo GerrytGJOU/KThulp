@@ -95,4 +95,9 @@ t("changes: de reden van de DM komt achter de juiste regel", () => {
   eq(T.changes(p, n, { aria: "de wolf bijt", Opdrachten: "de waard vraagt het", Onbekend: "x" }), ["Aria: HP 10 → 4 (de wolf bijt)", "Ben: HP 10 → 9", "Opdrachten: nieuw ‘Zoek’ (de waard vraagt het)"]);
   eq(T.changes(p, n, "onzin").length, 3); eq(T.why({ Aria: "  veel   tekst  ".repeat(40), x: 3, y: "" }).aria.length, 120); eq(Object.keys(T.why([1])), []);
 });
+t("Hidden: ook als Verborgen of Stealth, en het token telt als niet te zien", () => {
+  eq(["Hidden (Stealth 18)", "Verborgen", "Stealth 15", "Invisible"].map(x => T.marks({ conditions: [x] })[0].unseen), [true, true, true, true]);
+  eq(T.marks({ conditions: ["Prone"] })[0].unseen, false);
+  eq(T.conditionOf("in stealth")[0], "Hidden");
+});
 console.log(pass + " geslaagd, " + fail + " mislukt"); process.exit(fail ? 1 : 0);

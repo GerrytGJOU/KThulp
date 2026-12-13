@@ -61,7 +61,7 @@ const BMUI = (function () {
     const e = ctx.entry(t.name), mine = ctx.mine, side = t.side === "pc" ? "Speler" : t.side === "foe" ? "Vijand" : t.side === "ally" ? "Bondgenoot" : "Onbekend";
     const state = e ? [hpText(e), hpLabel(e)].filter(Boolean).join(" · ") : "", note = e && e.o.note ? String(e.o.note) : "";
     const marks = window.Tracker ? Tracker.marks(personOf(t.name)) : [];
-    const explain = x => { const d = window.Tracker && Tracker.CONDITIONS.find(k => low(x.label).indexOf(low(k[0])) === 0); return '<div class="bmc"><i style="background:' + x.color + '">' + esc(x.t) + "</i><span><b>" + esc(x.label) + "</b>" + (d ? ": " + esc(d[2]) : "") + "</span></div>"; };
+    const explain = x => { const d = window.Tracker && Tracker.conditionOf(x.label); return '<div class="bmc"><i style="background:' + x.color + '">' + esc(x.t) + "</i><span><b>" + esc(x.label) + "</b>" + (d ? ": " + esc(d[2]) : "") + "</span></div>"; };
     const h = '<button type="button" class="bmx" data-cardx="1" aria-label="Sluiten">✕</button><b>' + esc(t.name) + "</b> <small>" + side +
       (mine && mine !== t ? " · op " + BattleMap.dist(mine, t) * 5 + " ft" : "") + " · vak " + BattleMap.sq(t.x, t.y) + "</small>" +
       (state ? "<div>" + esc(state) + "</div>" : "") + (e ? hpBar(e) : "") + (note ? "<div>" + esc(note) + "</div>" : "") + marks.map(explain).join("") +

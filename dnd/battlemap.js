@@ -319,8 +319,8 @@
     el("circle", { cx: c + 2, cy: c + 3, r: r + 1, fill: "#000", opacity: .35 }, g); el("circle", { cx: c, cy: c, r, fill: "#3a1812" }, g);
     if (pic) el("image", { href: pic, x: c - r, y: c - r, width: 2 * r, height: 2 * r, "clip-path": "url(#bmrond)", preserveAspectRatio: "xMidYMid slice" }, g);
     else { const p = t.name.split(" "), nr = /^(\d+|[A-Z])$/.test(p[p.length - 1]) && p.length > 1 ? p[p.length - 1] : ""; el("text", { x: c, y: c + (t.size > 1 ? 14 : 7), "text-anchor": "middle", "font-size": t.size > 1 ? 40 : nr ? 17 : 22, fill: "#f2d9c8" }, g).textContent = t.name[0] + nr; }
-    el("circle", { cx: c, cy: c, r, fill: "none", stroke: color, "stroke-width": 4 }, g);
-    const o = { g, glow: el("circle", { cx: c, cy: c, r: r + 5, fill: "none", stroke: "#ffd86b", "stroke-width": 3, class: "bmpulse" }, g), back: el("rect", { x: c - 22, y: d - 8, width: 44, height: 6, rx: 3, fill: "#000" }, g), bar: el("rect", { x: c - 21, y: d - 7, height: 4, rx: 2 }, g) };
+    const ring = el("circle", { cx: c, cy: c, r, fill: "none", stroke: color, "stroke-width": 4 }, g);
+    const o = { g, ring, glow: el("circle", { cx: c, cy: c, r: r + 5, fill: "none", stroke: "#ffd86b", "stroke-width": 3, class: "bmpulse" }, g), back: el("rect", { x: c - 22, y: d - 8, width: 44, height: 6, rx: 3, fill: "#000" }, g), bar: el("rect", { x: c - 21, y: d - 7, height: 4, rx: 2 }, g) };
     el("text", { x: c, y: d + 8, "text-anchor": "middle", "font-size": 11, fill: "#fff", stroke: "#000", "stroke-width": 3, "paint-order": "stroke" }, g).textContent = t.name.length > 16 ? t.name.slice(0, 15) + "…" : t.name;
     return o;
   }
@@ -368,7 +368,9 @@
       if (pct != null) { o.bar.setAttribute("width", 42 * pct / 100); o.bar.setAttribute("fill", pct > 60 ? "#5aa86a" : pct > 25 ? "#c9a13b" : "#c0523a"); }
       o.glow.style.display = view.current.indexOf(t.name) >= 0 && !t.out ? "" : "none";
       /* tekentjes voor condities, concentratie en 0 HP, rechtsboven op het token */
-      const mk = view.marks ? view.marks(t.name).slice(0, 4) : [], sig = JSON.stringify(mk);
+      const all = view.marks ? view.marks(t.name) : [], mk = all.slice(0, 4), sig = JSON.stringify(mk);
+      const unseen = !t.out && all.some(x => x.unseen);
+      if (unseen) { o.g.style.opacity = .55; o.ring.setAttribute("stroke-dasharray", "7 6"); } else o.ring.removeAttribute("stroke-dasharray");
       if (o.mk !== sig) { o.mk = sig; if (o.mg) o.mg.remove(); o.mg = el("g", {}, o.g);
         mk.forEach((x, i) => { const cx = d - 8 - i * 15, g = el("g", {}, o.mg); el("title", {}, g).textContent = x.label; el("circle", { cx, cy: 8, r: 8.5, fill: x.color, stroke: "#f2e4c0", "stroke-width": 1.2 }, g); el("text", { x: cx, y: 11.5, "text-anchor": "middle", "font-size": x.t.length > 1 ? 9 : 12, fill: "#fff" }, g).textContent = x.t; }); }
     });
