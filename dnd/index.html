@@ -607,7 +607,7 @@ function ping(t){
   }
 }
 function maybePing(oldT,newT){
-  if(!me||!newT||newT.status!=='waiting'||!newT.awaiting||!newT.awaiting[me.name]) return;
+  if(!me||!newT||newT.status!=='waiting'||!newT.awaiting||!newT.awaiting[me.name]||newT.reopened===me.name) return;
   const was=oldT&&oldT.round===newT.round&&oldT.status==='waiting'&&oldT.awaiting&&oldT.awaiting[me.name]; if(was) return;
   const mine=pending[me.uid]; if(mine&&mine.round===newT.round) return;
   ping(newT);
@@ -1324,8 +1324,8 @@ function renderGame(){
       cpz.innerHTML=''; return;
     }
     sb.innerHTML='🤖 <b>De DM (Claude) is aan zet.</b>'+(turn.handoff&&turn.handoff.reason?'<br><small>Groot moment: '+esc(turn.handoff.reason)+'</small>':'')+'<br><small>Vraag Gerben om de beurt te laten spelen in het Claude Code-gesprek.</small>';
-    cpz.innerHTML='<button class="b alt" id="usegem">Laat Gemini deze beurt toch spelen</button>';
-    $('#usegem').onclick=()=>resolve(true,true); return;
+    cpz.innerHTML=mineLineHtml(mine)+'<button class="b alt" id="usegem">Laat Gemini deze beurt toch spelen</button>';
+    $('#usegem').onclick=()=>resolve(true,true); wireReopen(mine); return;
   }
   if(turn.status==='resolving'){
     const stuck=turn.resolvingSince&&Date.now()-turn.resolvingSince>LEASE_MS;
@@ -1335,8 +1335,8 @@ function renderGame(){
   }
   if(turn.status==='error'){
     sb.innerHTML='<span class="err">Fout: '+esc(turn.lastError||'onbekend')+'</span>';
-    cpz.innerHTML='<button class="b red" id="retry">Opnieuw proberen</button>';
-    $('#retry').onclick=()=>resolve(true); return;
+    cpz.innerHTML=mineLineHtml(mine)+'<button class="b red" id="retry">Opnieuw proberen</button>';
+    $('#retry').onclick=()=>resolve(true); wireReopen(mine); return;
   }
   const others=aw.filter(n=>n!==me.name);
   let st='<b class="stq'+(promptOpen===turn.round?' heel':'')+'">➡️ '+esc(turn.prompt||'Aan zet')+'</b>';
@@ -1363,8 +1363,10 @@ function renderGame(){
     <div class="row"><button class="b" id="send">${mine?'Actie vervangen':'Verstuur'}</button><button class="b alt" id="pass">Ik pas</button><button class="b alt" id="rolltgl" type="button">🎲 Worp</button>
     ${others.length>1?'<button class="b alt" id="skip">Zonder iedereen verder</button>':''}
     ${others.map(n=>'<button class="b alt sm" data-skip="'+esc(n)+'" type="button">⏭ Zonder '+esc(n)+'</button>').join('')}
-    ${mine?'<div class="mineline">'+(String(mine.text).length>60?'<details class="otheract"><summary>Ingediend: '+esc(String(mine.text).slice(0,60).trim())+'…</summary>'+esc(mine.text)+'</details>':'<small class="otheract">Ingediend: '+esc(mine.text)+'</small>')+'<small><a href="#" id="editmine">wijzig</a></small></div>':''}</div>`;
-    const em=$('#editmine'); if(em) em.onclick=e=>{e.preventDefault(); const sp=rollSplit(mine.text); BMUI.edit(mine.text); draft=BMUI.strip(sp.text); rollExtras=sp.rolls; rollDraft='';rollKey='';rollNat='';rollNat2='';rollAdv='';rollO={};rollFree='';rollDmg='';rollDmgX='';rollTgt='';rollCleave=false;rollHew=false;monkReset(); if(document.activeElement) document.activeElement.blur(); renderGame(); const a=$('#act'); if(a) a.focus()};
+    ${mine&&turn.reopened===me.name?'<button class="b alt" id="keepmine" type="button">Toch niet wijzigen</button>':''}
+    ${mineLineHtml(mine)}</div>`;
+    const em=$('#editmine'); if(em) em.onclick=e=>{e.preventDefault(); fillFromMine(mine); if(document.activeElement) document.activeElement.blur(); renderGame(); const a=$('#act'); if(a) a.focus()};
+    const km=$('#keepmine'); if(km) km.onclick=async()=>{ draft=''; if(await removeAwaiting(me.name,turn.round)==='resolve') resolve(false); };
     $('#act').value=draft;
     $('#act').oninput=e=>draft=e.target.value; wireRoll();
     $('#send').onclick=()=>submit(false);
@@ -1380,6 +1382,31 @@ function renderGame(){
     document.querySelectorAll('[data-skip]').forEach(b=>b.onclick=()=>skipPlayer(b));
   }
 }
+/* ---------- ingediende actie wijzigen ---------- */
+function mineLineHtml(mine){
+  if(!mine) return '';
+  const t=String(mine.text);
+  return '<div class="mineline">'+(t.length>60?'<details class="otheract"><summary>Ingediend: '+esc(t.slice(0,60).trim())+'…</summary>'+esc(t)+'</details>':'<small class="otheract">Ingediend: '+esc(t)+'</small>')+'<small><a href="#" id="editmine">wijzig</a></small></div>';
+}
+function fillFromMine(mine){
+  const sp=rollSplit(mine.text); BMUI.edit(mine.text); draft=mine.pass?'':BMUI.strip(sp.text); rollExtras=sp.rolls; rollDraft='';rollKey='';rollNat='';rollNat2='';rollAdv='';rollO={};rollFree='';rollDmg='';rollDmgX='';rollTgt='';rollCleave=false;rollHew=false;monkReset();
+}
+/* de beurt wacht op de DM: zet hem terug op jouw invoer. Niet als de DM al bezig is (dan heeft hij je oude actie al gelezen). */
+async function reopenMine(mine){
+  const round=turn.round, name=me.name;
+  composeRound=round; /* anders wist het hertekenen de teruggezette tekst als een nieuwe ronde (na herladen) */
+  fillFromMine(mine);
+  try{
+    const r=await within(db.ref(cp('turn')).transaction(t=>{
+      if(t===null) return t;
+      if(t.round!==round||(t.status!=='claude'&&t.status!=='error')||(t.busy&&Date.now()-t.busy<15*60*1000)) return;
+      t.status='waiting'; t.awaiting={[name]:true}; t.reopened=name; t.busy=null; t.lastError=null;
+      return t;
+    }),SEND_WAIT);
+    if(!r.committed) alert('Wijzigen kan niet meer: de DM is al met deze beurt bezig.');
+  }catch(e){ netNote('⚠ Wijzigen is niet gelukt ('+e.message+').'); }
+}
+function wireReopen(mine){ const em=$('#editmine'); if(em) em.onclick=e=>{e.preventDefault(); reopenMine(mine)}; }
 /* ---------- toegankelijkheid ---------- */
 /* een veld zonder naam krijgt er een: de tekst van het label ervoor, anders de plaatshouder */
 function nameFields(root){
@@ -1448,6 +1475,7 @@ async function removeAwaiting(name,round){
     became=false;
     if(t.awaiting&&t.awaiting[name]){
       delete t.awaiting[name];
+      if(t.reopened===name) delete t.reopened;
       if(!Object.keys(t.awaiting).length) t.awaiting=null;
     }
     if(!t.awaiting){ const ch=t.dmChoice||(t.handoff&&t.handoff.to==='claude'?'claude':null); if(ch==='claude'){t.status='claude';became=false;} else {t.status='resolving';t.resolvingSince=Date.now();became=true;} }
