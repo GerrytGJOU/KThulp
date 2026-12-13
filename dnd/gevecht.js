@@ -15,9 +15,12 @@
     map.tokens.slice().sort((a, b) => rank(a.name) - rank(b.name)).forEach(k => {
       const e = (list || []).find(x => low(x.o.name) === low(k.name));
       const foe = e ? !!e.foe : k.side === "foe";
-      t[k.name] = { x: k.x, y: k.y, foe, hp: !foe && e && e.hp ? num(e.hp.cur) : null, pct: e ? num(e.pct) : null, out: !!k.out, gone: !!(e && e.gone) };
+      t[k.name] = { x: k.x, y: k.y, size: k.size || 1, side: k.side || (foe ? "foe" : "pc"), foe, hp: !foe && e && e.hp ? num(e.hp.cur) : null, pct: e ? num(e.pct) : null, out: !!k.out, gone: !!(e && e.gone), fled: !!k.fled };
     });
-    return { grid: JSON.stringify(map.grid), t };
+    /* wel in de initiatieflijst, niet (meer) op de kaart: daaruit volgt waarom iemand weg is */
+    const off = {};
+    (list || []).forEach(e => { const n = String(e.o.name); if (!t[n]) off[n] = { gone: !!e.gone, down: !!e.down }; });
+    return { grid: JSON.stringify(map.grid), t, off };
   }
 
   /* Gebeurtenissen tussen twee momentopnamen, in initiatiefvolgorde. Van vijanden nooit getallen, alleen geraakt, hersteld of verslagen.
@@ -30,7 +33,12 @@
       if (!a) return out.push({ name, from: null, to: [b.x, b.y], text: "verschijnt", kind: "" });
       const moved = (a.x !== b.x || a.y !== b.y) && !(skip && low(skip) === low(name));
       let text = "", kind = "";
-      if (b.out && !a.out) { text = b.gone ? "gevlucht" : b.foe ? "verslagen" : "uitgeschakeld"; kind = b.gone ? "" : "schade"; }
+      const extra = {};
+      if (b.out && !a.out) {
+        text = b.gone ? "gevlucht" : b.foe ? "verslagen" : "uitgeschakeld"; kind = b.gone ? "" : "schade";
+        if (b.fled) extra.leave = "gevlucht"; else if (!b.gone) extra.die = true;
+        if (extra.leave || extra.die) extra.ghost = ghost(b);
+      }
       else if (b.foe) {
         if (a.pct != null && b.pct != null && a.pct !== b.pct) { text = b.pct < a.pct ? "geraakt" : "hersteld"; kind = b.pct < a.pct ? "schade" : "goed"; }
       }
@@ -38,10 +46,21 @@
         const d = b.hp - a.hp;
         text = (d < 0 ? "−" + (-d) : "+" + d) + (text ? " · " + text : ""); kind = d < 0 ? "schade" : "goed";
       }
-      if (moved || text) out.push({ name, from: moved ? [a.x, a.y] : null, to: [b.x, b.y], text, kind });
+      if (moved || text) out.push(Object.assign({ name, from: moved ? [a.x, a.y] : null, to: [b.x, b.y], text, kind }, extra));
     });
-    return out;
+    /* van de kaart verdwenen (wie al uitgeschakeld was, telt niet opnieuw) */
+    Object.keys(old.t).forEach(name => {
+      const a = old.t[name]; if (cur.t[name] || a.out) return;
+      const why = (cur.off || {})[name] || {}, leave = why.gone ? "gevlucht" : why.down ? "verslagen" : "weg";
+      const ev = { name, from: null, to: [a.x, a.y], text: leave, kind: leave === "verslagen" ? "schade" : "", ghost: ghost(a) };
+      if (leave === "verslagen") ev.die = true; else ev.leave = leave;
+      out.push(ev);
+    });
+    /* eerst lopen en raken, dan wie sneuvelt, als laatste wie vlucht of weggaat */
+    const rank = e => e.leave ? 2 : e.die ? 1 : 0;
+    return out.sort((x, y) => rank(x) - rank(y));
   }
+  const ghost = k => ({ size: k.size || 1, side: k.side || (k.foe ? "foe" : "pc") });
   function describe(ev, sq) {
     const parts = [];
     if (ev.from) parts.push(sq(ev.from[0], ev.from[1]) + " → " + sq(ev.to[0], ev.to[1]));

@@ -65,7 +65,8 @@
       const out = !!o && (/gevlucht|overgegeven|verslagen|dood|gedood|bewusteloos|uitgeschakeld/i.test(String(o.status || "")) || (o.health != null && Number(o.health) === 0)) || cur === 0;
       const size = Math.max(1, Math.min(4, Number((b.size || {})[name]) || 1));
       const speed = Number((b.speed || {})[name]) || Number((speeds || {})[name]) || 30;
-      tokens.push({ name, x: p[0], y: p[1], size, side, out, speed });
+      const fled = !!o && /gevlucht/i.test(String(o.status || ""));
+      tokens.push({ name, x: p[0], y: p[1], size, side, out, fled, speed });
     });
     return { grid, W, H, tokens, title: String(b.title || ""), from: b.from || {}, floor: FLOORS[b.floor] ? b.floor : "gras", decor: b.decor || {} };
   }
@@ -181,6 +182,17 @@
     });
     return { errors: [...new Set(errors)], warnings, bad: [...new Set(bad)] };
   }
+  /* wie verslagen is, blijft op de kaart liggen (ook als de beurt hem uit pos haalt); wie gevlucht of overgegeven is, mag eraf */
+  function keepFallen(prev, state) {
+    const old = prev && hasGrid(prev.battle) ? prev.battle : null, b = state.battle;
+    if (!old || !hasGrid(b) || JSON.stringify(old.grid) !== JSON.stringify(b.grid)) return;
+    Object.entries(old.pos || {}).forEach(([n, at]) => {
+      if (Object.keys(b.pos || {}).some(k => lower(k) === lower(n))) return;
+      const o = order(state).find(x => lower(x.name) === lower(n)); if (!o) return;
+      const st = String(o.status || "");
+      if (!/gevlucht|overgegeven/i.test(st) && (/verslagen|dood|gedood|bewusteloos|uitgeschakeld/i.test(st) || (o.health != null && Number(o.health) === 0))) (b.pos || (b.pos = {}))[n] = at;
+    });
+  }
   /* nieuwe Stand na een beurt: eerst de zetten van de spelers, dan de wijzigingen van de DM (die gaan voor), daarna het spoor ("from") */
   function advance(prev, actions, patch, merge) {
     const base = JSON.parse(JSON.stringify(prev || {}));
@@ -188,6 +200,7 @@
     const state = merge(base, patch || {});
     if (state.battle && !order(state).length) delete state.battle; /* gevecht voorbij: kaart weg */
     if (!state.battle) return { state, errors: [], warnings: [], bad: [] };
+    keepFallen(prev, state);
     const res = check(state, prev);
     if (hasGrid(state.battle)) {
       const from = {}, old = prev && prev.battle && JSON.stringify(prev.battle.grid) === JSON.stringify(state.battle.grid) ? prev.battle.pos || {} : {};
@@ -300,6 +313,17 @@
     for (let x = 0; x < m.W; x++) el("text", { x: x * S + S / 2, y: -7, "text-anchor": "middle", "font-size": 13, fill: "#c8a24a" }, svg).textContent = col(x);
     for (let y = 0; y < m.H; y++) el("text", { x: -12, y: y * S + S / 2 + 5, "text-anchor": "middle", "font-size": 13, fill: "#c8a24a" }, svg).textContent = y + 1;
   }
+  function drawToken(parent, t, pic) {
+    const d = t.size * S, r = d / 2 - 3, c = d / 2;
+    const g = el("g", { class: "bmtok" }, parent), color = t.side === "pc" ? "#4f8fc4" : t.side === "ally" ? "#5aa86a" : t.side === "foe" ? "#c0523a" : "#9a917f";
+    el("circle", { cx: c + 2, cy: c + 3, r: r + 1, fill: "#000", opacity: .35 }, g); el("circle", { cx: c, cy: c, r, fill: "#3a1812" }, g);
+    if (pic) el("image", { href: pic, x: c - r, y: c - r, width: 2 * r, height: 2 * r, "clip-path": "url(#bmrond)", preserveAspectRatio: "xMidYMid slice" }, g);
+    else { const p = t.name.split(" "), nr = /^(\d+|[A-Z])$/.test(p[p.length - 1]) && p.length > 1 ? p[p.length - 1] : ""; el("text", { x: c, y: c + (t.size > 1 ? 14 : 7), "text-anchor": "middle", "font-size": t.size > 1 ? 40 : nr ? 17 : 22, fill: "#f2d9c8" }, g).textContent = t.name[0] + nr; }
+    el("circle", { cx: c, cy: c, r, fill: "none", stroke: color, "stroke-width": 4 }, g);
+    const o = { g, glow: el("circle", { cx: c, cy: c, r: r + 5, fill: "none", stroke: "#ffd86b", "stroke-width": 3, class: "bmpulse" }, g), back: el("rect", { x: c - 22, y: d - 8, width: 44, height: 6, rx: 3, fill: "#000" }, g), bar: el("rect", { x: c - 21, y: d - 7, height: 4, rx: 2 }, g) };
+    el("text", { x: c, y: d + 8, "text-anchor": "middle", "font-size": 11, fill: "#fff", stroke: "#000", "stroke-width": 3, "paint-order": "stroke" }, g).textContent = t.name.length > 16 ? t.name.slice(0, 15) + "…" : t.name;
+    return o;
+  }
   /* view = {marks(naam), pic(naam), pct(naam), current:[namen], budget:{routes, left} | null, path, target, mover} */
   function render(svg, m, view) {
     const sig = JSON.stringify([m.grid, m.floor, m.decor]);
@@ -307,9 +331,12 @@
       svg._sig = sig; svg.innerHTML = ""; svg._tok = {};
       svg.setAttribute("viewBox", "-22 -22 " + (m.W * S + 30) + " " + (m.H * S + 30));
       const defs = el("defs", {}, svg), clip = el("clipPath", { id: "bmrond", clipPathUnits: "objectBoundingBox" }, defs); el("circle", { cx: .5, cy: .5, r: .5 }, clip);
+      /* zwart-wit voor wie uitgeschakeld is (een SVG-filter werkt ook op de iPad) */
+      el("feColorMatrix", { type: "saturate", values: 0 }, el("filter", { id: "bmgrijs" }, defs));
       drawTerrain(svg, m, defs);
       svg._hi = el("g", { "pointer-events": "none" }, svg); svg._tg = el("g", {}, svg); svg._over = el("g", { "pointer-events": "none" }, svg);
     }
+    svg._pic = view.pic;
     const hi = svg._hi, over = svg._over; hi.innerHTML = ""; over.innerHTML = "";
     const mid = (x, y, size) => [(x + size / 2) * S, (y + size / 2) * S];
     if (view.budget) Object.values(view.budget.routes).forEach(n => {
@@ -324,20 +351,18 @@
     const seen = {};
     m.tokens.forEach(t => {
       seen[t.name] = true;
-      const d = t.size * S, r = d / 2 - 3, c = d / 2, pic = view.pic(t.name, t.side), key = (pic ? "p" : "t") + t.size + t.side;
+      const d = t.size * S, pic = view.pic(t.name, t.side), key = (pic ? "p" : "t") + t.size + t.side;
       let o = svg._tok[t.name];
       if (!o || o.key !== key) {
         if (o) o.g.remove();
-        const g = el("g", { class: "bmtok" }, svg._tg), color = t.side === "pc" ? "#4f8fc4" : t.side === "ally" ? "#5aa86a" : t.side === "foe" ? "#c0523a" : "#9a917f";
-        el("circle", { cx: c + 2, cy: c + 3, r: r + 1, fill: "#000", opacity: .35 }, g); el("circle", { cx: c, cy: c, r, fill: "#3a1812" }, g);
-        if (pic) el("image", { href: pic, x: c - r, y: c - r, width: 2 * r, height: 2 * r, "clip-path": "url(#bmrond)", preserveAspectRatio: "xMidYMid slice" }, g);
-        else { const p = t.name.split(" "), nr = /^(\d+|[A-Z])$/.test(p[p.length - 1]) && p.length > 1 ? p[p.length - 1] : ""; el("text", { x: c, y: c + (t.size > 1 ? 14 : 7), "text-anchor": "middle", "font-size": t.size > 1 ? 40 : nr ? 17 : 22, fill: "#f2d9c8" }, g).textContent = t.name[0] + nr; }
-        el("circle", { cx: c, cy: c, r, fill: "none", stroke: color, "stroke-width": 4 }, g);
-        o = { g, key, glow: el("circle", { cx: c, cy: c, r: r + 5, fill: "none", stroke: "#ffd86b", "stroke-width": 3, class: "bmpulse" }, g), back: el("rect", { x: c - 22, y: d - 8, width: 44, height: 6, rx: 3, fill: "#000" }, g), bar: el("rect", { x: c - 21, y: d - 7, height: 4, rx: 2 }, g) };
-        el("text", { x: c, y: d + 8, "text-anchor": "middle", "font-size": 11, fill: "#fff", stroke: "#000", "stroke-width": 3, "paint-order": "stroke" }, g).textContent = t.name.length > 16 ? t.name.slice(0, 15) + "…" : t.name;
+        o = Object.assign({ key }, drawToken(svg._tg, t, pic));
         svg._tok[t.name] = o;
       }
-      o.g.style.transform = "translate(" + t.x * S + "px," + t.y * S + "px)"; o.g.style.opacity = t.out ? .3 : 1;
+      o.g.style.transform = "translate(" + t.x * S + "px," + t.y * S + "px)";
+      fallen(o.g, t.out); o.g.style.display = t.fled ? "none" : "";
+      /* uitgeschakelden liggen onder wie nog staat */
+      if (t.out && !o.low) svg._tg.insertBefore(o.g, svg._tg.firstChild);
+      o.low = t.out;
       const pct = view.pct(t.name);
       o.back.style.display = o.bar.style.display = pct == null ? "none" : "";
       if (pct != null) { o.bar.setAttribute("width", 42 * pct / 100); o.bar.setAttribute("fill", pct > 60 ? "#5aa86a" : pct > 25 ? "#c9a13b" : "#c0523a"); }
@@ -366,20 +391,30 @@
         el("text", { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 - 6, "text-anchor": "middle", "font-size": 17, fill: "#fff", stroke: "#000", "stroke-width": 4, "paint-order": "stroke" }, over).textContent = dist(view.aim, t) * 5 + " ft"; }
     }
   }
+  function fallen(g, out) { g.style.opacity = out ? .6 : 1; if (out) g.setAttribute("filter", "url(#bmgrijs)"); else g.removeAttribute("filter"); }
   /* herhaling van wat er veranderde (events uit gevecht.js): na elkaar lopen en een tekst boven het token. De tokens staan al op hun nieuwe plek.
+     Wie in deze beurt sneuvelt of weggaat, speelt als kopie (ghost): die staat er eerst nog gewoon en wordt op zijn moment grijs of verdwijnt.
      Geeft de totale duur in milliseconden. */
   function replay(svg, m, events) {
     if (!svg || !svg._tok) return 0;
     if (!svg._fx || svg._fx.parentNode !== svg) svg._fx = el("g", { "pointer-events": "none" }, svg);
-    svg._fx.innerHTML = ""; clearTimeout(svg._fxT);
-    let at = .2; const moved = [];
+    const clear = () => { (svg._fxT || []).forEach(clearTimeout); svg._fxT = []; if (svg._fx) svg._fx.innerHTML = ""; Object.values(svg._tok).forEach(o => { o.g.style.visibility = ""; }); };
+    clear();
+    let at = .2; const moved = [], place = (x, y) => "translate(" + x * S + "px," + y * S + "px)";
     events.forEach(ev => {
-      const t = m.tokens.find(x => x.name === ev.name), o = svg._tok[ev.name]; if (!t || !o) return;
+      let t = m.tokens.find(x => x.name === ev.name), o = svg._tok[ev.name], wrap = null;
+      if (ev.ghost && (ev.leave || ev.die)) {
+        if (o) o.g.style.visibility = "hidden";
+        t = { name: ev.name, x: ev.to[0], y: ev.to[1], size: ev.ghost.size, side: ev.ghost.side };
+        wrap = el("g", {}, svg._fx); o = drawToken(wrap, t, svg._pic && svg._pic(t.name, t.side));
+        o.glow.style.display = o.back.style.display = o.bar.style.display = "none";
+        o.g.style.transform = place(t.x, t.y);
+      }
+      if (!t || !o) return;
       if (ev.from) {
-        const end = "translate(" + t.x * S + "px," + t.y * S + "px)";
-        o.g.style.transition = "none"; o.g.style.transform = "translate(" + ev.from[0] * S + "px," + ev.from[1] * S + "px)";
+        o.g.style.transition = "none"; o.g.style.transform = place(ev.from[0], ev.from[1]);
         o.g.getBoundingClientRect(); /* beginstand vastleggen voordat de overgang start */
-        o.g.style.transition = "transform .8s ease " + at + "s"; o.g.style.transform = end; moved.push(o.g); at += .8;
+        o.g.style.transition = "transform .8s ease " + at + "s"; o.g.style.transform = place(t.x, t.y); if (!wrap) moved.push(o.g); at += .8;
       }
       if (ev.text) {
         const w = el("g", { class: "bmzweef" }, svg._fx); w.style.animationDelay = at + "s";
@@ -387,9 +422,18 @@
           fill: ev.kind === "schade" ? "#ff8a73" : ev.kind === "goed" ? "#9fe6a8" : "#fff4c4", stroke: "#000", "stroke-width": 5, "paint-order": "stroke" }, w).textContent = ev.text;
         at += .5;
       }
+      if (ev.die && wrap) { const g = o.g; svg._fxT.push(setTimeout(() => fallen(g, true), Math.round(at * 1000))); at += .5; }
+      if (ev.leave && wrap) {
+        /* wegschuiven naar de dichtstbijzijnde kaartrand en vervagen */
+        const e = [[t.x, -1, 0], [m.W - t.x - t.size, 1, 0], [t.y, 0, -1], [m.H - t.y - t.size, 0, 1]].sort((p, q) => p[0] - q[0])[0];
+        wrap.getBoundingClientRect();
+        wrap.style.transition = "transform 1s ease-in " + at + "s, opacity 1s ease-in " + at + "s";
+        if (ev.leave === "gevlucht") wrap.style.transform = "translate(" + e[1] * S * 1.5 + "px," + e[2] * S * 1.5 + "px)";
+        wrap.style.opacity = 0; at += 1;
+      }
     });
     const ms = Math.round((at + 1.8) * 1000);
-    svg._fxT = setTimeout(() => { moved.forEach(g => { g.style.transition = ""; }); if (svg._fx) svg._fx.innerHTML = ""; }, ms);
+    svg._fxT.push(setTimeout(() => { moved.forEach(g => { g.style.transition = ""; }); clear(); }, ms));
     return ms;
   }
   /* vakje onder de muis of vinger */

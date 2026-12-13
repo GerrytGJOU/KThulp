@@ -39,4 +39,24 @@ t("acties: vrij bij je beurt in een nieuwe ronde, bewaard binnen de ronde en bui
   eq(G.economy(s, 5, true), { round: 5, used: {} });
   eq(G.toggle(s, "action").used, { reaction: true });
 });
+t("van de kaart gehaald: gevlucht, verslagen of weg, met een kopie om af te spelen", () => {
+  const zonder = l => na({ Mira: [0, 0] }, Object.assign({ Mira: { hp: { cur: 20, max: 30 }, pct: 66 } }, l));
+  const een = l => G.changes(A(), zonder(l))[0];
+  eq([een({ "Orc 1": { gone: true } }).leave, een({ "Orc 1": { down: true } }).die, een({}).leave], ["gevlucht", true, "weg"]);
+  eq(een({ "Orc 1": { down: true } }).ghost, { size: 1, side: "foe" });
+  eq(een({ "Orc 1": { down: true } }).to, [3, 0]);
+});
+t("wie al uitgeschakeld was en verdwijnt, speelt niet opnieuw", () => eq(G.changes(na({ "Orc 1": [3, 0, true] }, { "Orc 1": {} }), na({}, {})), []));
+t("eerst lopen en raken, dan sneuvelen, dan vluchten", () => {
+  const voor = na({ "Orc 1": [3, 0], "Orc 2": [2, 0], Mira: [0, 0] }, { "Orc 1": { pct: 50 }, "Orc 2": { pct: 50 }, Mira: {} });
+  const nu = na({ "Orc 2": [2, 0], Mira: [1, 0] }, { "Orc 1": { gone: true }, "Orc 2": { pct: 0 }, Mira: {} });
+  nu.t["Orc 2"].out = true;
+  eq(G.changes(voor, nu).map(e => e.name), ["Mira", "Orc 2", "Orc 1"]);
+});
+t("verslagenen blijven liggen, gevluchten mogen van de kaart", () => {
+  const merge = (a, p) => { const r = Object.assign({}, a, p); if (p.battle) r.battle = Object.assign({}, a.battle, p.battle); if (p.battle && p.battle.pos) { r.battle.pos = Object.assign({}, a.battle.pos, p.battle.pos); Object.keys(r.battle.pos).forEach(k => { if (r.battle.pos[k] === null) delete r.battle.pos[k]; }); } return r; };
+  const prev = { initiative: { order: [{ name: "Orc 1" }, { name: "Orc 2" }] }, battle: { grid: ["....", "...."], pos: { "Orc 1": "A1", "Orc 2": "B1" } } };
+  const na2 = B.advance(prev, [], { initiative: { order: [{ name: "Orc 1", health: 0, status: "verslagen" }, { name: "Orc 2", status: "gevlucht" }] }, battle: { pos: { "Orc 1": null, "Orc 2": null } } }, merge).state;
+  eq(na2.battle.pos, { "Orc 1": "A1" });
+});
 console.log(pass + " geslaagd, " + fail + " mislukt"); process.exit(fail ? 1 : 0);

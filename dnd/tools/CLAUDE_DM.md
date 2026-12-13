@@ -78,6 +78,7 @@ Een worp van een speler komt binnen als `[worp: ...]` in zijn actie (zie `player
 - Na een wijziging aan `dnd/tracker.js`: `node dnd/tools/test-tracker.js`.
 
 ## Gevechtskaart
+- Verslagen vijanden blijven op de kaart liggen (zwart-wit; haal ze niet uit `battle.pos`, zet `health` 0 of status "verslagen"). Wie vlucht: status "gevlucht" in `initiative` en uit `battle.pos`; de herhaling op de kaart laat hem dan zien weggaan.
 - Begin je een gevecht, zet dan naast `initiative` ook `battle` (title, grid, pos, size, speed, floor, decor): zie GEVECHTSKAART in de systeemprompt. `context` toont de kaart als tekst met onderlinge afstanden.
 - De zetten van de spelers (`[kaart: ...]`) verwerkt `apply` zelf; geef in `statePatch.battle.pos` alleen wie jij verzet. `apply` weigert een ongeldige plek (muur, dubbel vakje, buiten de kaart) en waarschuwt bij een te lange zet.
 - "[gebied: ...]" in een actie is een spreukgebied van de speler met wie erin staat; controleer vorm, maat, bereik en dekking.
