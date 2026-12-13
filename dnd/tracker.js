@@ -2,8 +2,8 @@
    Gedeelde logica voor app en DM-script. Alles staat in de Stand: state.pcs.<naam> = {hp, resources, conditions,
    concentration, deathSaves:{success,fail}, selfLog:[...]}. selfLog = wat de speler zelf aanpaste sinds de laatste beurt. */
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory(); else root.Tracker = factory();
-})(typeof self !== "undefined" ? self : this, function () {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("./voorraad.js")); else root.Tracker = factory(root.DNDStock);
+})(typeof self !== "undefined" ? self : this, function (Stock) {
   "use strict";
   /* conditie, afkorting op de kaart, korte uitleg */
   const CONDITIONS = [
@@ -220,7 +220,7 @@
       });
       if (Array.isArray(o.inventory) && changed(p.inventory, o.inventory)) {
         if (!Array.isArray(p.inventory)) { err(n, "inventaris is geen lijst meer", "teruggezet"); p.inventory = o.inventory; return; }
-        const now = p.inventory.map(x => lower(itemName(x))), gone = o.inventory.map(itemName).filter(x => x && now.indexOf(lower(x)) < 0);
+        const now = p.inventory.map(x => lower(Stock.label(x))), gone = o.inventory.map(x => Stock.label(x)).filter(x => x && now.indexOf(lower(x)) < 0);
         if (gone.length >= 3 || (o.inventory.length >= 2 && gone.length === o.inventory.length)) warnings.push(n + ": " + gone.length + " van " + o.inventory.length + " voorwerpen verdwenen (" + gone.slice(0, 5).join(", ") + (gone.length > 5 ? ", …" : "") + ")");
       }
     });
@@ -254,8 +254,10 @@
       if (!changed(or[k], nr[k])) return;
       if (nr[k] == null) out.push(k + " vervalt"); else if (or[k] == null) out.push(k + " " + shown(nr[k])); else arrow(k, shown(or[k]), shown(nr[k]));
     });
-    const list = x => (Array.isArray(x) ? x : []).map(itemName).filter(Boolean), oi = list(o.inventory), ni = list(p.inventory);
-    ni.filter(x => oi.indexOf(x) < 0).forEach(x => out.push("+ " + x)); oi.filter(x => ni.indexOf(x) < 0).forEach(x => out.push("− " + x));
+    const stocks = l => { const m = new Map(); (Array.isArray(l) ? l : []).forEach(x => { if (itemName(x)) m.set(lower(Stock.label(x)), { name: Stock.label(x), qty: Stock.count(x) }); }); return m; };
+    const os0 = stocks(o.inventory), ns0 = stocks(p.inventory);
+    ns0.forEach((v, k) => { const a = os0.get(k); if (!a) out.push("+ " + (v.qty === null ? "" : v.qty + " ") + v.name); else if (v.qty !== null && a.qty !== v.qty) arrow(v.name, a.qty === null ? "?" : String(a.qty), v.qty); });
+    os0.forEach((v, k) => { if (!ns0.has(k)) out.push("− " + v.name); });
     if (changed(o.equipped, p.equipped) && Array.isArray(p.equipped)) out.push("in gebruik: " + p.equipped.map(itemName).join(", "));
     const oc = conditions(o), nc = conditions(p);
     nc.filter(x => oc.indexOf(x) < 0).forEach(x => out.push("+ " + x)); oc.filter(x => nc.indexOf(x) < 0).forEach(x => out.push("− " + x));

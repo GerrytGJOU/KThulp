@@ -1,0 +1,66 @@
+/* Aantallen in de inventory: een voorwerp is "naam + getal" ({name:"Arrows", qty:35}), zodat speler en DM alleen het getal aanpassen.
+   Oude tekst ("36 Arrows") en voorraadtellers (uses.per "voorraad" met itemUse) worden als aantal gelezen en bij de eerste wijziging omgezet.
+   Eén bestand voor browser (window.DNDStock) en Node (tests: node dnd/tools/test-voorraad.js). */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.DNDStock = factory();
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+  const low = s => String(s).toLowerCase();
+  const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
+  const rawName = x => String(isObj(x) ? x.name || x.naam || x.title || "" : x == null ? "" : x).trim();
+  const num = v => v === null || v === undefined || v === "" || !isFinite(Number(v)) ? null : Math.max(0, Math.round(Number(v)));
+  /* "36 Arrows", "10 dagen Rations", "2 Oil Flasks"; niet "50 ft Rope" en niet geld */
+  const COUNTED = /^(\d+)(?!\s*(?:ft|feet|foot|m|meter|lb|lbs|kg|gp|sp|cp|pp|ep)\b)(?:\s*[x×])?\s+(?:(?:dagen|porties|days|portions)\s+)?(\D.*)$/i;
+  const parts = s => { const m = COUNTED.exec(s); return m && !/\b\d+\s*(gp|sp|cp|pp|ep)\b/i.test(s) ? { qty: Number(m[1]), name: m[2].trim() } : null; };
+  /* de naam zonder het aantal ervoor of "(10 porties)" erachter */
+  function label(x) { const n = rawName(x), p = parts(n); return (p ? p.name : n).replace(/\s*\(\d+[^)]*\)\s*$/, "").trim() || n; }
+  const stockMax = x => isObj(x) && x.uses && x.uses.per === "voorraad" && Number(x.uses.max) > 0 ? Number(x.uses.max) : null;
+  /* het aantal van een voorwerp, of null als het geen aantal heeft; used = wat er van een voorraadteller al af is */
+  function count(x, used, max) {
+    if (isObj(x) && num(x.qty) !== null) return num(x.qty);
+    const m = stockMax(x) || Number(max) || null;
+    if (m) return Math.max(0, m - (Number(used) || 0));
+    const p = parts(rawName(x)); return p ? p.qty : null;
+  }
+  const same = (x, name) => low(rawName(x)) === low(name) || low(label(x)) === low(name);
+  const find = (inv, name) => { const i = inv.findIndex(x => low(rawName(x)) === low(name)); return i >= 0 ? i : inv.findIndex(x => same(x, name)); };
+  const counted = (x, qty) => isObj(x) ? Object.assign({}, x, { name: label(x) === rawName(x) ? rawName(x) : label(x), qty }) : { name: label(x), qty };
+  /* een onderdeel van een pak ("10 Torches") als los voorwerp */
+  const loose = s => { const p = parts(s); return p ? { name: label(s), qty: p.qty } : s; };
+
+  /* nieuw aantal voor één voorwerp; value: getal, of "+2" / "-1". pack = {name, parts:[tekst]} als het voorwerp nog in een pak zit: dat pak wordt dan uitgepakt.
+     Geeft {inventory, from, to, name} of null als het voorwerp er niet is. */
+  function set(inventory, name, value, opts) {
+    const o = opts || {}; let inv = (inventory || []).slice(), i = find(inv, name);
+    if (i < 0 && o.pack) {
+      const at = find(inv, o.pack.name);
+      if (at >= 0 && o.pack.parts.some(p => same(p, name))) { inv.splice(at, 1, ...o.pack.parts.map(loose)); i = find(inv, label(name)); }
+    }
+    if (i < 0) return null;
+    const from = count(inv[i], o.used, o.max), delta = typeof value === "string" && /^\s*[+\-−]/.test(value);
+    const v = Number(String(value).replace("−", "-").replace(/\s/g, ""));
+    if (!isFinite(v) || String(value).trim() === "" || (delta && from === null)) return null;
+    const to = num(delta ? from + v : v), next = counted(inv[i], to);
+    inv[i] = next;
+    return { inventory: inv, from, to, name: label(next) };
+  }
+
+  /* de korte weg voor de DM: pcs.<naam>.qty = {"Arrows": "-1", "Lembas": 8} wordt in de inventory verwerkt en weer weggehaald.
+     usedOf(pc, naam) = wat er van een oude voorraadteller al af is. Geeft de meldingen over wat niet kon. */
+  function apply(state, usedOf) {
+    const errors = [];
+    Object.entries((state && state.pcs) || {}).forEach(([pc, p]) => {
+      if (!isObj(p) || p.qty === undefined) return;
+      Object.entries(isObj(p.qty) ? p.qty : {}).forEach(([name, value]) => {
+        const i = find(p.inventory || [], name), item = i >= 0 ? p.inventory[i] : null;
+        const r = set(p.inventory, name, value, { used: item && usedOf ? usedOf(pc, rawName(item)) : 0 });
+        if (r) p.inventory = r.inventory; else errors.push(pc + ": \"" + name + "\" staat niet in de inventory of het getal klopt niet (" + value + ")");
+      });
+      delete p.qty;
+    });
+    return errors;
+  }
+
+  return { label, count, set, apply, parts, stockMax };
+});

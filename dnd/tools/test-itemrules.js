@@ -11,10 +11,10 @@ let pass = 0, fail = 0;
 const t = (n, f) => { try { f(); pass++; } catch (e) { fail++; console.log("MISLUKT: " + n + "\n  " + e.message); } };
 const ok = (v, m) => { if (!v) throw new Error(m || "onwaar"); };
 const mk = (inv, itemUse) => {
-  const env = { inv, itemUse };
+  const env = { inv, itemUse, stock: require("../voorraad.js") };
   const fn = new Function("env", "const window={};const slug=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,60)||'x';" +
     "const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;');" +
-    "const sheetOpen={};const getState=()=>({pcs:{Wulfgrim:{inventory:env.inv}}});" +
+    "const sheetOpen={};const turn={status:'waiting'};const DNDStock=env.stock;window.DNDStock=env.stock;const getState=()=>({pcs:{Wulfgrim:{inventory:env.inv}}});" +
     "function itemText(x){if(x==null)return '';if(typeof x!=='object')return String(x);return x.name||''}" + code + "return {invHtml,ITEMRULES};");
   return fn(env);
 };
@@ -60,9 +60,10 @@ t("lange toelichting staat niet in het vak, wel in de pop-up; ook een korte niet
 t("standaardregels: wapen, pakonderdeel, Healer's Kit met teller, onbekend voorwerp", () => {
   const m = mk(["4 Handaxes", "Explorer's Pack (Backpack, 10 Torches)", "Healer's Kit", "Vreemd ding"]);
   const open = k => { m.ITEMRULES.open = k; return m.invHtml({ ...c, itemUse: { healer_s_kit: 3 } }); };
-  ok(/1d6 slashing/.test(open("4_handaxes")) && /Vex:/.test(open("4_handaxes")));
-  ok(/Brandt 1 uur/.test(open("10_torches")) && /Explorer/.test(open("10_torches")));
-  ok(open("healer_s_kit").includes("7 / 10 over"));
+  ok(/1d6 slashing/.test(open("handaxes")) && /Vex:/.test(open("handaxes")));
+  ok(/Brandt 1 uur/.test(open("torches")) && /Explorer/.test(open("torches")));
+  ok(/data-qty="Healer's Kit"/.test(open("healer_s_kit")) && /value="7"/.test(open("healer_s_kit")) && /van 10/.test(open("healer_s_kit")), "voorraad als getal");
+  ok(/data-qty="4 Handaxes" data-used="0"/.test(open("handaxes")) && /data-pack="Explorer's Pack"/.test(open("torches")), "aantal in vak en pakonderdeel");
   ok(/Geen bijzondere regels/.test(open("vreemd_ding")));
 });
 t("uitgerust: alleen die wapens in de vakken, en een bijzonder wapen vervangt zijn basisaanval", () => {

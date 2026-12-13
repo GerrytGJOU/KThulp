@@ -33,6 +33,8 @@ const World = require("../world.js");
 const Archive = require("../archive.js"); /* stukken: nieuwe markeren, lange tekst inkorten */
 const Tracker = require("../tracker.js"); /* hulpbronnen, concentratie, death saves */
 const Sturing = require("../sturing.js"); /* grenzen en feedback van de spelers */
+const Stock = require("../voorraad.js"); /* aantallen in de inventory */
+const usedOf = chars => (pc, name) => { const c = vals(chars).find(x => x && x.name === pc); return c && Number((c.itemUse || {})[slug(name)]) || 0; };
 const BattleMap = require("../battlemap.js"); /* gevechtskaart: controle en tekstweergave */
 const MapData = require("../map-data.js"), MapLib = require("../map-lib.js");
 let MAPL = null; /* kaartlaag van de setting van deze campagne (null = geen kaart) */
@@ -386,6 +388,8 @@ function cmdApply(cid, file, flags) {
     wplan = v.plan; v.warnings.forEach(w => console.log("let op:", w));
   }
   const adv = BattleMap.advance(state, pend, out.statePatch, deepMerge), newState = adv.state;
+  const qtyErr = Stock.apply(newState, usedOf(chars));
+  if (qtyErr.length && !flags.force) throw new Error("aantallen (pcs.<naam>.qty) kloppen niet:\n- " + qtyErr.join("\n- ") + "\nGebruik de naam zoals in de inventory (niets is opgeslagen).");
   const guard = Tracker.guard(state, newState, vals(chars));
   if (guard.errors.length && !flags.force) throw new Error("onmogelijke waarden in statePatch:\n- " + guard.errors.map(e => e.replace(/ \([^()]*\)$/, "")).join("\n- ") + "\nCorrigeer het JSON-bestand en probeer opnieuw (niets is opgeslagen). Klopt het toch, gebruik --force.");
   if (world) guard.warnings.push(...World.deadCheck(Object.assign({}, world.npcs, wplan && wplan.npcs), state, newState));
@@ -520,6 +524,7 @@ function cmdStatePatch(cid, file, flags) {
   if (!patch || typeof patch !== "object" || Array.isArray(patch)) throw new Error("Patch moet een JSON-object zijn.");
   const stateStr = get("/dnd/" + cp(cid, "state")) || "{}";
   const mergedState = deepMerge(JSON.parse(typeof stateStr === "string" ? stateStr : JSON.stringify(stateStr)), patch);
+  { const e = Stock.apply(mergedState, usedOf(get("/dnd/characters"))); if (e.length && !flags.force) throw new Error("aantallen kloppen niet:\n- " + e.join("\n- ") + "\nNiets is opgeslagen."); }
   const merged = JSON.stringify(mergedState);
   { const g = Tracker.guard(JSON.parse(typeof stateStr === "string" ? stateStr : JSON.stringify(stateStr)), mergedState, vals(get("/dnd/characters")));
     if (g.errors.length && !flags.force) throw new Error("onmogelijke waarden:\n- " + g.errors.map(e => e.replace(/ \([^()]*\)$/, "")).join("\n- ") + "\nNiets is opgeslagen. Klopt het toch, gebruik --force.");
