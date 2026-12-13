@@ -60,8 +60,15 @@ t("subclass-feature op het juiste level (Wild Heart 6, Gloom Stalker 7)", () => 
   const r = tha(); r.level = 6; ok(LU.plan(r).feats.some(f => f[0] === "Iron Mind"));
 });
 t("onbekende klasse krijgt een nette waarschuwing; level 12 is de grens", () => {
-  const m = { name: "X", class: "Monk", level: 3, hitDice: "3d8", abilities: { con: 12 }, features: "" }; ok(LU.plan(m).notes.some(n => /Player's Handbook/.test(n)));
+  const m = { name: "X", class: "Wizard", level: 3, hitDice: "3d6", abilities: { con: 12 }, features: "" }; ok(LU.plan(m).notes.some(n => /Player's Handbook/.test(n)));
   const w = wulf(); w.level = 12; eq(LU.plan(w).ok, false);
+});
+t("Monk 4 → 5: Extra Attack, Stunning Strike, Martial Arts d8 op Unarmed Strike en monk-wapen", () => {
+  const m = { name: "B", class: "Monk", subclass: "Warrior of Mercy", level: 4, hitDice: "4d8", hpMax: 31, ac: 17, speed: 40, abilities: { dex: 18, wis: 16, con: 14 }, features: "",
+    attacks: [{ name: "Dagger", ability: "dex", damage: "1d6+4 piercing", notes: "Finesse, Light · Martial Arts mogelijk" }, { name: "Unarmed Strike (Martial Arts)", ability: "dex", damage: "1d6+4 bludgeoning", notes: "" }, { name: "Shortbow", ability: "dex", damage: "1d6+4 piercing", notes: "" }] };
+  const p = LU.plan(m); ok(p.feats.some(f => f[0] === "Stunning Strike")); ok(!p.notes.some(n => /Player's Handbook/.test(n)));
+  const r = LU.apply(m, { hpMode: "avg" }); eq(r.c.attacks[0].damage, "1d8+4 piercing"); eq(r.c.attacks[1].damage, "1d8+4 bludgeoning"); eq(r.c.attacks[2].damage, "1d6+4 piercing"); eq(r.c.speed, 40);
+  const r6 = LU.apply(Object.assign({}, r.c), { hpMode: "avg" }); eq(r6.c.speed, 45); ok(/Physician/.test(r6.c.features));
 });
 t("pending: alleen aangekondigd en alleen voor de eigen speler", () => { const c = wulf(); c.levelUp = { status: "announced", to: 4 }; eq(LU.pending(c, "Gerben"), true); eq(LU.pending(c, "Maurits"), false); c.levelUp.status = "done"; eq(LU.pending(c, "Gerben"), false); eq(LU.pending(wulf(), "Gerben"), false); });
 t("weergave: verschillende keuzes voor Barbarian en Ranger (nepdocument)", () => {

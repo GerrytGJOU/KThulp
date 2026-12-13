@@ -522,16 +522,16 @@ header>span{display:flex;align-items:center}
 <script src="prompt-adapt.js?v=1"></script>
 <script src="partytable.js?v=2"></script>
 <script src="gasten.js?v=1"></script>
-<script src="levelup.js?v=3"></script>
+<script src="levelup.js?v=4"></script>
 <script src="battlemap.js?v=10"></script>
 <script src="gevecht.js?v=2"></script>
 <script src="battle-ui.js?v=9"></script>
 <script src="archive.js?v=3"></script>
-<script src="tracker.js?v=8"></script>
+<script src="tracker.js?v=9"></script>
 <script src="tracker-ui.js?v=4"></script>
 <script src="undo.js?v=1"></script>
 <script src="hulp-regels.js?v=1"></script>
-<script src="hulp.js?v=9"></script>
+<script src="hulp.js?v=10"></script>
 <script src="sturing.js?v=1"></script>
 <script src="icons.js?v=5"></script>
 <script>
@@ -1364,7 +1364,7 @@ function renderGame(){
     ${others.length>1?'<button class="b alt" id="skip">Zonder iedereen verder</button>':''}
     ${others.map(n=>'<button class="b alt sm" data-skip="'+esc(n)+'" type="button">⏭ Zonder '+esc(n)+'</button>').join('')}
     ${mine?'<div class="mineline">'+(String(mine.text).length>60?'<details class="otheract"><summary>Ingediend: '+esc(String(mine.text).slice(0,60).trim())+'…</summary>'+esc(mine.text)+'</details>':'<small class="otheract">Ingediend: '+esc(mine.text)+'</small>')+'<small><a href="#" id="editmine">wijzig</a></small></div>':''}</div>`;
-    const em=$('#editmine'); if(em) em.onclick=e=>{e.preventDefault(); const sp=rollSplit(mine.text); BMUI.edit(mine.text); draft=BMUI.strip(sp.text); rollExtras=sp.rolls; rollDraft='';rollKey='';rollNat='';rollNat2='';rollAdv='';rollO={};rollFree='';rollDmg='';rollDmgX='';rollTgt='';rollCleave=false;rollHew=false; if(document.activeElement) document.activeElement.blur(); renderGame(); const a=$('#act'); if(a) a.focus()};
+    const em=$('#editmine'); if(em) em.onclick=e=>{e.preventDefault(); const sp=rollSplit(mine.text); BMUI.edit(mine.text); draft=BMUI.strip(sp.text); rollExtras=sp.rolls; rollDraft='';rollKey='';rollNat='';rollNat2='';rollAdv='';rollO={};rollFree='';rollDmg='';rollDmgX='';rollTgt='';rollCleave=false;rollHew=false;monkReset(); if(document.activeElement) document.activeElement.blur(); renderGame(); const a=$('#act'); if(a) a.focus()};
     $('#act').value=draft;
     $('#act').oninput=e=>draft=e.target.value; wireRoll();
     $('#send').onclick=()=>submit(false);
@@ -1404,7 +1404,7 @@ const draftKey=()=>'dnd_concept_'+cid+'_'+(me&&me.uid);
 function saveDraft(){
   if(!cid||!turn||!me) return;
   try{
-    const d={round:turn.round,draft,rollDraft,rollKey,rollNat,rollNat2,rollAdv,rollExtras,rollFree,rollDmg,rollDmgX,rollTgt,rollCleave,rollHew,rollRage,rollO};
+    const d={round:turn.round,draft,rollDraft,rollKey,rollNat,rollNat2,rollAdv,rollExtras,rollFree,rollDmg,rollDmgX,rollTgt,rollCleave,rollHew,rollRage,rollO,rollMonk,rollHarm,rollStun,rollDmgH};
     if(draft||rollNat||rollDraft||rollExtras.length||rollFree||rollDmg) localStorage.setItem(draftKey(),JSON.stringify(d)); else localStorage.removeItem(draftKey());
   }catch(e){}
 }
@@ -1413,6 +1413,7 @@ function loadDraft(){
     const d=JSON.parse(localStorage.getItem(draftKey())||'null'); if(!d||!turn||d.round!==turn.round) return;
     draft=d.draft||''; rollDraft=d.rollDraft||''; rollKey=d.rollKey||null; rollNat=d.rollNat||''; rollNat2=d.rollNat2||''; rollAdv=d.rollAdv||''; rollExtras=Array.isArray(d.rollExtras)?d.rollExtras:[];
     rollFree=d.rollFree||''; rollDmg=d.rollDmg||''; rollDmgX=d.rollDmgX||''; rollTgt=d.rollTgt||''; rollCleave=!!d.rollCleave; rollHew=!!d.rollHew; rollRage=!!d.rollRage; rollO=d.rollO&&typeof d.rollO==='object'?d.rollO:{};
+    rollMonk=d.rollMonk==='ma'||d.rollMonk==='flurry'?d.rollMonk:''; rollHarm=!!d.rollHarm; rollStun=!!d.rollStun; rollDmgH=d.rollDmgH||'';
   }catch(e){}
 }
 const within=(p,ms)=>new Promise((ok,nok)=>{ const t=setTimeout(()=>nok(new Error('geen antwoord van de server')),ms); p.then(v=>{clearTimeout(t);ok(v)},e=>{clearTimeout(t);nok(e)}); });
@@ -1532,7 +1533,7 @@ Regels:
   OM DE BEURT: zolang er een gevecht is, zet je in nextTurn.awaiting alleen de speler(s) van wie het personage nu aan de beurt is in de initiatiefvolgorde: speel eerst alle vijanden en companions tot de volgende PC. Staan beide PC's direct na elkaar (niemand ertussen die nog meedoet), zet dan beide namen erin. Zet bij het einde van het gevecht "initiative":null en "battle":null.
 - STUKKEN: krijgen of vinden de PC's iets om later terug te lezen (een brief, bericht, kaart of schets, aantekening, vers, opschrift, of een vondst met een verhaal), bewaar het dan in dezelfde beurt in de Stand: statePatch.documents.<korte_sleutel> = {"title","kind":"brief|vondst|kaart|notitie|lied","text":"de volledige tekst of een heldere beschrijving, in het Nederlands","from":"","date":"datum in het verhaal","found":"waar en hoe","image":"alleen als dnd/assets/docs/ dat bestand al bevat, bv. schets_brug.webp","for":"personagenaam, alleen als slechts die PC het kent"}. Zet er alleen in wat de PC's werkelijk gelezen of gezien hebben, nooit geheimen. De app toont een nieuw stuk als kaartje onder je bericht en bewaart het onder Dagboek, Stukken. Verander een bestaand stuk alleen door de velden mee te geven die wijzigen; in de ACTUELE STAND is lange tekst ingekort, stuur die nooit ingekort terug.
 - BIJHOUDEN: de spelers houden zelf hulpbronnen, concentratie, condities, death saves en rusten bij in de Stand (pcs.<naam>); jij mag ze ook aanpassen. Staat er pcs.<naam>.selfLog, dan is dat al verwerkt: trek dat gebruik NIET nogmaals af en neem die waarde als uitgangspunt (selfLog zet of wis jij nooit zelf). Wijzig je pcs.<naam>.resources, geef dan alleen de sleutels die door jouw beurt veranderen, in dezelfde vorm ("2/3", "3d12"). CONCENTRATIE: zet pcs.<naam>.concentration (spreuknaam, of null) als een concentratiespreuk begint of eindigt; neemt wie concentreert schade, vraag dan via nextTurn.checks een Constitution save (DC 10, of de helft van de schade als dat hoger is) en verbreek bij mislukken; Incapacitated verbreekt hem direct. DEATH SAVES: een PC op 0 HP krijgt "Unconscious"; de speler voert zijn death save zelf in (pcs.<naam>.deathSaves), vraag er in het gevecht om aan het begin van zijn beurt. Schade op 0 HP is een mislukte save (een critical twee); genezing zet HP boven 0 en haalt Unconscious weg. Een rust sta je in de vertelling toe; de speler voert hem zelf uit met de rustknop.
-- AANVALLEN VAN SPELERS: elk aanvalsblok is een eigen aanval; "→ naam" is het doelwit, "(Cleave)" de Cleave-aanval. Zonder pijl volg je de tekst van de actie, in de volgorde van de blokken; vraag alleen na als het doelwit echt onduidelijk is. Jij bepaalt tegen de verborgen AC of de aanval raak is en telt de schade alleen bij raak; eerbiedig voorwaarden van de speler ("als die raakt, dan Cleave", "als hij al dood is, richt ik op ..."). Controleer de bonus op de schade (Cleave: geen ability modifier, Rage Damage wel; extra dobbels alleen als de feature hier geldt) en reken stilzwijgend met het juiste getal. Noem in de vertelling bij ELKE aanval direct na de handeling het totaal en de uitkomst, bv. "(aanval 17, raak)" of "(aanval 12, mis)"; noem nooit de AC. Werk daarna health in initiative en de exacte HP in dmNotes bij. GREAT WEAPON MASTER: staat bij de schade "(incl. Great Weapon Master +N)", dan zit die bonus al in het totaal: tel hem niet nog eens op, maar trek hem eraf als de aanval niet bij de Attack action op de eigen beurt hoort (bv. Opportunity Attack). "(Hew, alleen na crit of kill)" is een voorwaardelijke bijaanval: voer hem alleen uit als die speler deze beurt met een melee-wapen (ook via Cleave) een critical scoorde of een wezen op 0 HP bracht en zijn Bonus Action nog vrij is (Rage activeren kost die ook); hoogstens één keer per beurt. Is het gekozen doel dan al uitgeschakeld, volg de tekst van de actie of neem de dichtstbijzijnde vijand binnen bereik. Anders zeg je kort "(Hew vervalt)" en blijft de Bonus Action ongebruikt. SHARPSHOOTER ("[Sharpshooter]" bij de aanval): geen nadeel op lange afstand of met een vijand binnen 5 ft, en half en three-quarters cover geven het doel geen AC-bonus; vroeg je daardoor eerder nadeel, negeer dat.
+- AANVALLEN VAN SPELERS: elk aanvalsblok is een eigen aanval; "→ naam" is het doelwit, "(Cleave)" de Cleave-aanval. Zonder pijl volg je de tekst van de actie, in de volgorde van de blokken; vraag alleen na als het doelwit echt onduidelijk is. Jij bepaalt tegen de verborgen AC of de aanval raak is en telt de schade alleen bij raak; eerbiedig voorwaarden van de speler ("als die raakt, dan Cleave", "als hij al dood is, richt ik op ..."). Controleer de bonus op de schade (Cleave: geen ability modifier, Rage Damage wel; extra dobbels alleen als de feature hier geldt) en reken stilzwijgend met het juiste getal. Noem in de vertelling bij ELKE aanval direct na de handeling het totaal en de uitkomst, bv. "(aanval 17, raak)" of "(aanval 12, mis)"; noem nooit de AC. Werk daarna health in initiative en de exacte HP in dmNotes bij. MONK: "(Bonus Action)" is de gratis Martial Arts-bijaanval, "(Flurry of Blows n/m, ...)" de Flurry-slagen (samen één Bonus Action, 1 Focus Point). "+ Hand of Harm (1 FP)" en "+ Stunning Strike (1 FP, Constitution save DC N)" gelden alleen bij raak: mist de aanval, dan telt de Hand of Harm-schade niet, gebeurt er geen Stunning Strike en kost het geen Focus Point. Bij Stunning Strike rol jij de Constitution save van het doelwit (mislukt: Stunned tot het begin van de volgende beurt van de monk; gelukt: halve snelheid en voordeel op de volgende aanval tegen hem). Trek gebruikte Focus Points af in de Stand (resources "Focus Points") als de speler dat niet zelf deed. GREAT WEAPON MASTER: staat bij de schade "(incl. Great Weapon Master +N)", dan zit die bonus al in het totaal: tel hem niet nog eens op, maar trek hem eraf als de aanval niet bij de Attack action op de eigen beurt hoort (bv. Opportunity Attack). "(Hew, alleen na crit of kill)" is een voorwaardelijke bijaanval: voer hem alleen uit als die speler deze beurt met een melee-wapen (ook via Cleave) een critical scoorde of een wezen op 0 HP bracht en zijn Bonus Action nog vrij is (Rage activeren kost die ook); hoogstens één keer per beurt. Is het gekozen doel dan al uitgeschakeld, volg de tekst van de actie of neem de dichtstbijzijnde vijand binnen bereik. Anders zeg je kort "(Hew vervalt)" en blijft de Bonus Action ongebruikt. SHARPSHOOTER ("[Sharpshooter]" bij de aanval): geen nadeel op lange afstand of met een vijand binnen 5 ft, en half en three-quarters cover geven het doel geen AC-bonus; vroeg je daardoor eerder nadeel, negeer dat.
 - Doet een PC iets waarbij een check hoort (waarnemen, sluipen, overtuigen, ...) maar staat er geen [worp: ...] in zijn actie, dan: (a) vraag de check via nextTurn.checks als er spanning of risico is, of (b) gebruik bij een kleine waarneming ${R.passive} en noem die in de tekst, bv. \"(passieve Perception 13)\". Negeer zo'n actie nooit en geef niet stilzwijgend alleen de uitkomst van de speler die wel rolde.
 - INFORMATIE PER UITKOMST: bij een waarnemings-, kennis- of onderzoekscheck hangt de hoeveelheid informatie af van het totaal, in lagen: een lage uitkomst geeft het oppervlakkige (wat iedereen ziet), een gemiddelde uitkomst een bruikbaar detail, een hoge uitkomst het verborgen of veelzeggende detail (een wapen, een insigne, een accent, een verborgen gebaar). Bedenk de lagen vooraf en geef elke speler precies de lagen die zijn totaal verdient; verklap de DC's niet.
 - GEVECHT: zodra een gevecht begint (de eerste aanval of initiatiefworp) zet je VERPLICHT "initiative" in de Stand; de app toont dan een initiatieftracker in plaats van locatie, personen en opdrachten. Velden: "round", "active" (exact de naam van wie nu aan de beurt is) en "order" met ALLE deelnemers die de spelers kennen: beide PC's, elke meevechtende bondgenoot en elke opgemerkte vijand apart ("Orc 1", "Orc 2", "Orc-kapitein"). Per deelnemer: name, init, enemy (true of false). PC's: alleen name en init (HP, hulpbronnen en conditions komen uit pcs). Bondgenoten: ook "hp":{"current","max"} (zichtbaar als getal). Vijanden: NOOIT hp-cijfers, alleen "health" = resterend percentage, afgerond op tientallen (100 = fris, 50 of lager = bloodied, 0 = verslagen; zolang hij leeft minstens 10); de exacte vijandelijke HP houd je bij in dmNotes. Gevluchte of overgegeven deelnemers: "status":"gevlucht" of "overgegeven". "conditions" mag bij iedereen. Verslagen deelnemers blijven in de lijst staan. Verborgen vijanden voeg je pas toe als ze opgemerkt worden. Werk elke beurt "round", "active", health, hp en conditions bij (order is een lijst: altijd volledig meegeven), en zet initiative op null zodra het gevecht voorbij is.
@@ -2481,6 +2482,7 @@ let rollDmg='', rollDmgX=''; /* schade bij een aanvalsworp: dobbelsteenresultaat
 let rollOpen=null; /* telefoon: worpblok open of dicht (null = automatisch) */
 let rollHew=false; /* Great Weapon Master: voorwaardelijke bijaanval */
 let rollTgt='', rollCleave=false; /* doelwit uit de initiatieflijst en of dit de Cleave-aanval is */
+let rollMonk='', rollHarm=false, rollStun=false, rollDmgH=''; /* Monk: soort aanval (''|ma|flurry), Hand of Harm, Stunning Strike en de Hand of Harm-dobbel */
 
 function amod(c,k){return Math.floor((((c.abilities||{})[k])||10)/2-5)}
 function pbOf(c){return Math.floor(((Number(c.level)||1)-1)/4)+2}
@@ -2549,7 +2551,16 @@ function featAtk(c,a){
   return {gwm:gwm&&w.heavy?pbOf(c):0,canHew:gwm&&w.melee,sharp:/Sharpshooter/i.test(f)&&w.ranged};
 }
 function featNote(c,a){const f=featAtk(c,a); return [f.gwm?'Great Weapon Master: +'+f.gwm+' schade in de Attack action':'',f.canHew?'Hew na crit of kill':'',f.sharp?'Sharpshooter':''].filter(Boolean).join(' · ')}
-function dmgInfo(c,key,rage,cleave,hew){
+/* Monk: Martial Arts-dobbel, Flurry of Blows, Hand of Harm (Warrior of Mercy) en Stunning Strike bij deze aanval; null voor andere classes en wapens */
+function monkDie(L){return L>=17?'1d12':L>=11?'1d10':L>=5?'1d8':'1d6'}
+function monkInfo(c,a){
+  if(!c||c.class!=='Monk'||!a) return null;
+  const L=Number(c.level)||1, unarmed=/unarmed/i.test(a.name||''); if(!unarmed&&!/martial arts/i.test(a.notes||'')) return null;
+  return {unarmed,die:monkDie(L),flurryN:L>=10?3:2,fp:L>=2,harm:unarmed&&L>=3&&/mercy/i.test(c.subclass||''),stun:L>=5,wis:amod(c,'wis'),dc:8+pbOf(c)+amod(c,'wis')};
+}
+/* wat de eerdere worpen van deze beurt al gebruikten (Flurry-slagen, bonus-aanval, Hand of Harm en Stunning Strike zijn één keer per beurt) */
+function monkUsed(){const t=rollExtras.join(' | '); return {flurry:(t.match(/Flurry of Blows/g)||[]).length,ma:/\(Bonus Action\)/.test(t),harm:/Hand of Harm/.test(t),stun:/Stunning Strike/.test(t)}}
+function dmgInfo(c,key,rage,cleave,hew,harm){
   if(String(key).indexOf('atk:')!==0) return null;
   const a=attacksOf(c)[Number(String(key).slice(4))]; if(!a||!a.damage) return null;
   const txt=String(a.damage).replace(/−/g,'-');
@@ -2563,30 +2574,39 @@ function dmgInfo(c,key,rage,cleave,hew){
   const canCleave=/cleave/i.test(a.notes||'');
   if(cleave&&canCleave) mod-=Math.max(0,amod(c,a.ability||'str')); /* Cleave: geen ability modifier op de schade */
   const ft=featAtk(c,a), gwm=hew?0:ft.gwm; mod+=gwm; /* Hew is een Bonus Action, dus zonder de Heavy-bonus */
-  return {name:a.name||'Aanval',dice,mod,type:base[3]||'',canCleave,gwm,canHew:ft.canHew,sharp:ft.sharp};
+  const mk=monkInfo(c,a);
+  return {name:a.name||'Aanval',dice,mod,type:base[3]||'',canCleave,gwm,canHew:ft.canHew,sharp:ft.sharp,monk:mk,harm:harm&&mk&&mk.harm?{dice:mk.die,mod:mk.wis}:null};
 }
 /* "7", "3+4" of "3 4" is geldig; geeft de som en de losse getallen, anders null */
 function diceSum(v){const p=String(v||'').split(/[+ ,&]+/).filter(Boolean); return p.length&&p.every(x=>Number.isInteger(Number(x))&&Number(x)>0)?{n:p.reduce((a,x)=>a+Number(x),0),parts:p}:null}
-function dmgText(d,v,vx){
+function dmgText(d,v,vx,vh){
   const a=d.dice?diceSum(v):{n:0,parts:[]}, x=diceSum(vx); if(!a) return null;
+  const h=d.harm?diceSum(vh):null; if(d.harm&&!h) return null;
   const total=Math.max(0,a.n+d.mod+(x?x.n:0)), bits=a.parts.slice();
   if(d.mod||!bits.length) bits.push(String(d.mod));
+  if(h){ const ht=Math.max(0,h.n+d.harm.mod), hb=h.parts.concat(d.harm.mod?[String(d.harm.mod)]:[]).join(' + ').replace(/\+ -/g,'− ');
+    const r=dmgText(Object.assign({},d,{harm:null}),v,vx); return {total:total+ht,text:r.text+' + Hand of Harm: '+hb+' = '+ht+' necrotic (samen '+(total+ht)+')'}; }
   return {total,text:'schade: '+bits.join(' + ').replace(/\+ -/g,'− ')+(x?' + extra '+x.parts.join(' + '):'')+' = '+total+(d.type?' '+d.type:'')+(d.gwm?' (incl. Great Weapon Master +'+d.gwm+')':'')};
 }
 function dmgRowHtml(){
   return '<div class="row" id="rtgtrow" style="display:none"><select id="rtgt" aria-label="Doelwit"></select>'+
     '<label id="rcleavewrap" style="font-size:13px"><input type="checkbox" id="rcleave"'+(rollCleave?' checked':'')+'> Cleave-aanval</label>'+
-    '<label id="rhewwrap" style="font-size:13px" title="Great Weapon Master: telt alleen na een critical of als je iemand op 0 HP brengt; kost je Bonus Action"><input type="checkbox" id="rhew"'+(rollHew?' checked':'')+'> Hew-aanval (na crit of kill)</label></div>'+
+    '<label id="rhewwrap" style="font-size:13px" title="Great Weapon Master: telt alleen na een critical of als je iemand op 0 HP brengt; kost je Bonus Action"><input type="checkbox" id="rhew"'+(rollHew?' checked':'')+'> Hew-aanval (na crit of kill)</label>'+
+    '<select id="rmonk" aria-label="Soort monk-aanval" style="display:none" title="Martial Arts: na je Attack action een gratis Unarmed Strike als Bonus Action. Flurry of Blows: voor 1 Focus Point twee (vanaf level 10 drie) Unarmed Strikes als Bonus Action. Je hebt maar één Bonus Action per beurt."><option value="">Attack action</option><option value="ma">Bonus-aanval (Martial Arts, gratis)</option><option value="flurry">Flurry of Blows (Bonus Action, 1 FP)</option></select>'+
+    '<label id="rharmwrap" style="font-size:13px;display:none" title="Warrior of Mercy: één keer per beurt, als je raakt met een Unarmed Strike. Kost 1 Focus Point; extra schade = Martial Arts-dobbel + Wisdom, necrotic. Pas aanvinken als je raakt."><input type="checkbox" id="rharm"'+(rollHarm?' checked':'')+'> Hand of Harm (1 FP)</label>'+
+    '<label id="rstunwrap" style="font-size:13px;display:none" title="Eén keer per beurt, als je raakt met een monk-wapen of Unarmed Strike. Kost 1 Focus Point; het doelwit doet een Constitution save. Mislukt: Stunned tot het begin van je volgende beurt. Gelukt: halve snelheid en de volgende aanval op hem krijgt voordeel."><input type="checkbox" id="rstun"'+(rollStun?' checked':'')+'> Stunning Strike (1 FP)</label></div>'+
     '<div class="row" id="rdmgrow" style="display:none"><span id="rdmglbl" style="font-size:13px;color:var(--gold)"></span>'+
     '<input type="text" id="rdmg" inputmode="tel" aria-label="Uitkomst van de schadedobbels" value="'+esc(rollDmg)+'" style="width:130px">'+
     '<button class="b alt sm" id="rdmgdig" type="button" title="De app gooit de schadedobbels voor je" aria-label="Gooi de schade voor mij">🎲 Schade</button>'+
     '<input type="text" id="rdmgx" inputmode="tel" aria-label="Extra schadedobbels" placeholder="extra dobbels" title="Extra schade, bv. Dreadful Strike of Hunter\'s Mark" value="'+esc(rollDmgX)+'" style="width:130px">'+
+    '<input type="text" id="rdmgh" inputmode="tel" aria-label="Uitkomst van de Hand of Harm-dobbel" value="'+esc(rollDmgH)+'" style="width:130px;display:none">'+
     '<span id="rdmgout" class="chip" style="font-size:13px;padding:4px 10px"></span></div>';
 }
 function rollAll(){return rollExtras.concat([rollDraft,rollFree]).map(x=>String(x||'').replace(/[\[\]]/g,'').trim()).filter(Boolean)}
 function rollTags(list){return list.map(x=>'  [worp: '+x+']').join('')}
 function rollSplit(t){const rolls=[]; const text=String(t||'').replace(/\s*\[worp:([^\]]*)\]/gi,(m,x)=>{rolls.push(x.trim()); return ''}); return {text,rolls};}
-function rollReset(){rollOpen=null;rollTgt='';rollCleave=false;rollHew=false;rollDmg='';rollDmgX='';rollAdv='';rollNat2='';rollExtras=[];rollFree=''}
+function monkReset(){rollMonk='';rollHarm=false;rollStun=false;rollDmgH=''}
+function rollReset(){rollOpen=null;rollTgt='';rollCleave=false;rollHew=false;monkReset();rollDmg='';rollDmgX='';rollAdv='';rollNat2='';rollExtras=[];rollFree=''}
 function rollExtraHtml(){
   if(!myChar()&&!rollExtras.length) return '';
   return (rollExtras.length?'<div class="row rxlist">'+rollExtras.map((x,i)=>'<span class="chip">🎲 '+esc(x)+' <button type="button" class="rxdel" data-rxdel="'+i+'" aria-label="Worp verwijderen">✕</button></span>').join('')+'</div>':'')+
@@ -2600,7 +2620,11 @@ function wireRollExtra(){
   const redraw=()=>{ if(document.activeElement) document.activeElement.blur(); renderGame(); };
   const fr=$('#rfree'); if(fr) fr.oninput=e=>{rollFree=e.target.value};
   const fb=$('#rfreebtn'); if(fb&&fr) fb.onclick=()=>{ fr.hidden=false; fb.remove(); fr.focus(); };
-  const add=$('#rxadd'); if(add) add.onclick=()=>{ const x=rollDraft.trim(); if(!x){alert('Vul eerst de worp hierboven in (kies de worp en je dobbel). Daarna kun je een volgende toevoegen.');return} rollExtras.push(x); rollTgt='';rollCleave=false;rollHew=false; rollDmg='';rollDmgX=''; rollDraft='';rollKey='';rollNat='';rollNat2='';rollAdv='';rollO={}; redraw(); };
+  const add=$('#rxadd'); if(add) add.onclick=()=>{ const x=rollDraft.trim(); if(!x){alert('Vul eerst de worp hierboven in (kies de worp en je dobbel). Daarna kun je een volgende toevoegen.');return} rollExtras.push(x);
+    const c0=myChar(), a0=c0&&String(rollKey).indexOf('atk:')===0?attacksOf(c0)[Number(String(rollKey).slice(4))]:null, mk0=monkInfo(c0,a0), keep=rollMonk==='flurry'&&mk0&&monkUsed().flurry<mk0.flurryN?{key:rollKey,tgt:rollTgt}:null;
+    rollTgt='';rollCleave=false;rollHew=false;monkReset(); rollDmg='';rollDmgX=''; rollDraft='';rollKey='';rollNat='';rollNat2='';rollAdv='';rollO={};
+    if(keep){ rollKey=keep.key; rollTgt=keep.tgt; rollMonk='flurry'; }
+    redraw(); };
   document.querySelectorAll('[data-rxdel]').forEach(b=>b.onclick=()=>{rollExtras.splice(Number(b.dataset.rxdel),1); redraw();});
 }
 
@@ -2631,7 +2655,7 @@ function digiKey(key,who){return [cid,turn?turn.round:0,who||(myChar()||{}).k,ro
 function updateRoll(){
   const c=myChar(), out=$('#rout'); if(!c||!out||isGen(c)) return;
   let r=rollKey?findRoll(c,rollKey,rollRage):null; const nat=Number(rollNat);
-  const info=r?dmgInfo(c,rollKey,rollRage,rollCleave,rollHew):null, isAtk=!!r&&(r.key.indexOf('atk:')===0||r.key==='spell:atk');
+  const info=r?dmgInfo(c,rollKey,rollRage,rollCleave,rollHew,rollHarm):null, mk=info&&info.monk, used=monkUsed(), isAtk=!!r&&(r.key.indexOf('atk:')===0||r.key==='spell:atk');
   const tr=$('#rtgtrow');
   if(tr){
     const fight=isAtk?combatInfo(getState()):null, foes=fight?fight.list.filter(x=>x.foe&&!x.out).map(x=>String(x.o.name)):[];
@@ -2639,10 +2663,19 @@ function updateRoll(){
     if(rollTgt&&isAtk&&foes.indexOf(rollTgt)<0) rollTgt='';
     sel.innerHTML='<option value="">🎯 Doelwit kiezen</option>'+foes.map(n=>'<option'+(n===rollTgt?' selected':'')+'>'+esc(n)+'</option>').join('');
     const canH=!!(info&&info.canHew); $('#rhewwrap').style.display=canH?'':'none';
-    sel.style.display=foes.length?'':'none'; cw.style.display=canC?'':'none'; tr.style.display=foes.length||canC||canH?'':'none';
+    /* Monk: één Bonus Action per beurt, Hand of Harm en Stunning Strike één keer per beurt */
+    const mo=$('#rmonk'), showMo=!!(mk&&mk.unarmed), flurryOk=!!(mk&&mk.fp&&!used.ma&&used.flurry<mk.flurryN), maOk=!used.ma&&!used.flurry;
+    if(rollMonk==='flurry'&&!flurryOk||rollMonk==='ma'&&!maOk||!showMo) rollMonk='';
+    mo.style.display=showMo?'':'none'; mo.querySelector('[value=flurry]').disabled=!flurryOk; mo.querySelector('[value=ma]').disabled=!maOk; mo.value=rollMonk;
+    const showH=!!(mk&&mk.harm&&!used.harm), showS=!!(mk&&mk.stun&&!used.stun);
+    if(!showH&&rollHarm){ rollHarm=false; rollDmgH=''; if(info) info.harm=null; } if(!showS) rollStun=false;
+    $('#rharmwrap').style.display=showH?'':'none'; $('#rharm').checked=rollHarm; $('#rstunwrap').style.display=showS?'':'none'; $('#rstun').checked=rollStun;
+    sel.style.display=foes.length?'':'none'; cw.style.display=canC?'':'none'; tr.style.display=foes.length||canC||canH||showMo||showH||showS?'':'none';
   }
   if(isAtk){ let l=info&&info.canCleave&&rollCleave?r.label.replace('(attack)','(Cleave)'):r.label;
     if(info&&info.canHew&&rollHew) l=r.label.replace('(attack)','(Hew, alleen na crit of kill)');
+    if(mk){ if(rollMonk==='flurry'){ const n=used.flurry+1; l=l.replace('(attack)','(Flurry of Blows '+n+'/'+mk.flurryN+(n===1?', Bonus Action, 1 FP':'')+')'); } else if(rollMonk==='ma') l=l.replace('(attack)','(Bonus Action)');
+      if(info.harm) l+=' + Hand of Harm (1 FP)'; if(rollStun&&mk.stun&&!used.stun) l+=' + Stunning Strike (1 FP, Constitution save DC '+mk.dc+')'; }
     if(info&&info.sharp) l+=' [Sharpshooter]'; r=Object.assign({},r,{label:l+(rollTgt?' → '+rollTgt:'')}); }
   const nat2=Number(rollNat2), ok1=nat>=1&&nat<=20, ok2=!rollAdv||(nat2>=1&&nat2<=20);
   if(r&&ok1&&ok2){ const use=!rollAdv?nat:(rollAdv==='dis'?Math.min(nat,nat2):Math.max(nat,nat2)); rollDraft=rollAdv?rollTextAdv(r,nat,nat2,rollAdv):rollText(r,nat); out.textContent='= '+(use+r.bonus)+(use===20?' ✨':use===1?' 💥':''); }
@@ -2654,9 +2687,14 @@ function updateRoll(){
   const dice=d.dice&&crit?d.dice.replace(/^\d+/,n=>n*2):d.dice;
   $('#rdmglbl').textContent='Schade '+(dice?dice+' ':'')+(d.mod?sgn(d.mod):'')+(d.type?' '+d.type:'')+(d.gwm?' · incl. +'+d.gwm+' Great Weapon Master':'')+(crit&&d.dice?' · critical: dubbele dobbels':'')+
     (crit&&d.canHew&&!rollHew?' · Hew beschikbaar: ➕ Nog een worp en vink Hew aan':'')+(d.sharp?' · Sharpshooter: geen nadeel van dichtbij of ver, half en ¾ cover tellen niet':'');
+  const hDice=d.harm?(crit?d.harm.dice.replace(/^\d+/,n=>n*2):d.harm.dice):'';
+  if(d.harm) $('#rdmglbl').textContent+=' · Hand of Harm '+hDice+(d.harm.mod?' '+sgn(d.harm.mod):'')+' necrotic';
+  if(mk&&rollStun&&mk.stun&&!used.stun) $('#rdmglbl').textContent+=' · Stunning Strike: het doelwit doet een Constitution save DC '+mk.dc;
+  if(mk&&rollMonk==='flurry'&&used.flurry+1<mk.flurryN) $('#rdmglbl').textContent+=' · daarna ➕ Nog een worp voor de volgende Flurry-slag';
+  const hin=$('#rdmgh'); hin.style.display=d.harm?'':'none'; hin.placeholder='Hand of Harm '+hDice;
   const inp=$('#rdmg'); inp.style.display=d.dice?'':'none'; inp.placeholder='uitslag '+dice;
-  const db1=$('#rdmgdig'); if(db1){ db1.style.display=d.dice?'':'none'; db1.dataset.dice=dice||''; }
-  const res=(d.dice?rollDmg.trim():true)?dmgText(d,rollDmg,rollDmgX):null;
+  const db1=$('#rdmgdig'); if(db1){ db1.style.display=d.dice?'':'none'; db1.dataset.dice=dice||''; db1.dataset.harm=hDice; }
+  const res=(d.dice?rollDmg.trim():true)?dmgText(d,rollDmg,rollDmgX,rollDmgH):null;
   $('#rdmgout').textContent=res?'= '+res.total:'vul je schadeworp in';
   if(res&&(d.dice||rollDraft||rollDmgX.trim())) rollDraft=(rollDraft?rollDraft+' · ':d.name+(rollTgt?' → '+rollTgt:'')+' · ')+res.text+(d.dice&&DNDGemak.isDamage(digiKey(rollKey),dice,rollDmg)?' (schade digitaal)':'');
 }
@@ -2677,12 +2715,17 @@ function wireRoll(){
   const cl=$('#rcleave'), hw=$('#rhew');
   if(cl) cl.onchange=e=>{rollCleave=e.target.checked; if(rollCleave){rollHew=false; if(hw) hw.checked=false} updateRoll()};
   if(hw) hw.onchange=e=>{rollHew=e.target.checked; if(rollHew){rollCleave=false; if(cl) cl.checked=false} updateRoll()};
-  sel.onchange=e=>{ if(DNDGemak.isD20(digiKey(rollKey),rollNat,null)){rollNat='';rollNat2=''; $('#rnat').value=''; const x=$('#rnat2'); if(x) x.value=''} /* een digitale uitslag hoort bij die ene worp */ rollKey=e.target.value; rollCleave=false; const cb=$('#rcleave'); if(cb) cb.checked=false; if(hw) hw.checked=false; rollDmg=''; rollDmgX=''; $('#rdmg').value=''; $('#rdmgx').value=''; updateRoll()};
+  const mo=$('#rmonk'), hm=$('#rharm'), stn=$('#rstun'), dh=$('#rdmgh');
+  if(mo) mo.onchange=e=>{rollMonk=e.target.value; updateRoll()};
+  if(hm) hm.onchange=e=>{rollHarm=e.target.checked; if(!rollHarm){rollDmgH=''; dh.value=''} updateRoll()};
+  if(stn) stn.onchange=e=>{rollStun=e.target.checked; updateRoll()};
+  if(dh) dh.oninput=e=>{rollDmgH=e.target.value; updateRoll()};
+  sel.onchange=e=>{ if(DNDGemak.isD20(digiKey(rollKey),rollNat,null)){rollNat='';rollNat2=''; $('#rnat').value=''; const x=$('#rnat2'); if(x) x.value=''} /* een digitale uitslag hoort bij die ene worp */ rollKey=e.target.value; rollCleave=false; const cb=$('#rcleave'); if(cb) cb.checked=false; if(hw) hw.checked=false; rollDmg=''; rollDmgX=''; $('#rdmg').value=''; $('#rdmgx').value=''; monkReset(); if(dh) dh.value=''; updateRoll()};
   $('#rdmg').oninput=e=>{rollDmg=e.target.value; updateRoll()};
   $('#rdmgx').oninput=e=>{rollDmgX=e.target.value; updateRoll()};
   const dg=$('#rdig'); if(dg) dg.onclick=()=>{ if(!rollKey){ $('#rout').textContent='kies eerst welke worp →'; sel.focus(); return; }
     const v=DNDGemak.d20(digiKey(rollKey)); rollNat=String(v[0]); $('#rnat').value=rollNat; if(rollAdv){ rollNat2=String(v[1]); const x=$('#rnat2'); if(x) x.value=rollNat2; } updateRoll(); };
-  const dd=$('#rdmgdig'); if(dd) dd.onclick=()=>{ if(!dd.dataset.dice) return; rollDmg=DNDGemak.damage(digiKey(rollKey),dd.dataset.dice); $('#rdmg').value=rollDmg; updateRoll(); };
+  const dd=$('#rdmgdig'); if(dd) dd.onclick=()=>{ if(!dd.dataset.dice) return; rollDmg=DNDGemak.damage(digiKey(rollKey),dd.dataset.dice); $('#rdmg').value=rollDmg; if(rollHarm&&dd.dataset.harm){ rollDmgH=DNDGemak.damage(digiKey(rollKey+'|harm'),dd.dataset.harm); $('#rdmgh').value=rollDmgH; } updateRoll(); };
   $('#rnat').oninput=e=>{rollNat=e.target.value; updateRoll()};
   const n2=$('#rnat2'); if(n2) n2.oninput=e=>{rollNat2=e.target.value; updateRoll()};
   const ad=$('#radv'); if(ad) ad.onchange=e=>{rollAdv=e.target.value; if(!rollAdv) rollNat2=''; e.target.blur(); renderGame(); };
@@ -2708,13 +2751,34 @@ function openActions(){
   const list=rollList(c,rollRage), atks=attacksOf(c).map((a,i)=>{const r=list.find(x=>x.key==='atk:'+i); return {label:a.name||'Aanval',bonus:r?sgn(r.bonus):'',damage:a.damage||'',key:'atk:'+i}});
   const cls=CC_CLASSES[c.class], lv=Number(c.level)||1, classFeats=cls?Object.keys(cls.feats||{}).filter(l=>Number(l)<=lv).flatMap(l=>cls.feats[l]):[];
   const pc=(getState().pcs||{})[c.name]||{};
-  DNDHulp.showActions(DNDHulp.actionPlan({char:c,attacks:atks,classFeats,resources:listOf(pc.resources),speed:c.speed}),$('#act')?useAction:null);
+  DNDHulp.showActions(DNDHulp.actionPlan({char:c,attacks:atks,classFeats,resources:listOf(pc.resources),speed:c.speed,extra:monkActions(c)}),$('#act')?useAction:null);
+}
+/* Monk: de Focus-opties en (Warrior of Mercy) Hand of Healing/Harm voor "Wat kan ik doen?"; Kies zet bij een aanval ook de soort klaar in het worpblok */
+function monkActions(c){
+  if(!c||c.class!=='Monk') return [];
+  const L=Number(c.level)||1, die=monkDie(L), wis=amod(c,'wis'), mercy=L>=3&&/mercy/i.test(c.subclass||''), dc=8+pbOf(c)+wis, n=L>=10?3:2;
+  const ui=attacksOf(c).findIndex(a=>/unarmed/i.test(a.name||'')), key=ui>=0?'atk:'+ui:'', out=[];
+  if(L>=2){
+    out.push({section:'Bonus Action',name:'Flurry of Blows',sub:'1 Focus Point · '+n+' Unarmed Strikes',key,monk:'flurry',say:'Ik gebruik Flurry of Blows (1 Focus Point).',
+      text:'Bonus Action, na je Attack action: besteed 1 Focus Point en doe '+n+' Unarmed Strikes. In het worpblok kies je bij Unarmed Strike "Flurry of Blows"; na de eerste slag staat de volgende klaar via ➕ Nog een worp.'+(mercy?' Warrior of Mercy: je mag een van die slagen vervangen door Hand of Healing, zonder Focus Point voor de genezing.':'')});
+    out.push({section:'Bonus Action',name:'Patient Defense',sub:'gratis: Disengage · 1 Focus Point: ook Dodge',say:'Ik gebruik Patient Defense.',text:'Bonus Action: Disengage. Besteed je 1 Focus Point, dan doe je Disengage én Dodge.'+(L>=10?' Met Heightened Focus krijg je daarbij tijdelijke HP: twee Martial Arts-dobbels.':'')});
+    out.push({section:'Bonus Action',name:'Step of the Wind',sub:'gratis: Dash · 1 Focus Point: ook Disengage',say:'Ik gebruik Step of the Wind.',text:'Bonus Action: Dash. Besteed je 1 Focus Point, dan doe je Dash én Disengage, en je sprongafstand verdubbelt deze beurt.'+(L>=10?' Met Heightened Focus neem je een bondgenoot mee.':'')});
+  }
+  if(mercy){
+    out.push({section:'Action',name:'Hand of Healing',sub:'1 Focus Point · '+die+(wis?' '+sgn(wis):'')+' HP',say:'Ik gebruik Hand of Healing (1 Focus Point) op ',
+      text:'Magic action: besteed 1 Focus Point, raak een wezen aan en genees '+die+' + Wisdom ('+sgn(wis)+') HP. Bij Flurry of Blows mag je een slag vervangen door Hand of Healing, zonder Focus Point voor de genezing.'+(L>=6?' Physician\'s Touch: je beëindigt ook Blinded, Deafened, Paralyzed, Poisoned of Stunned.':'')});
+    out.push({section:'Bij een treffer',name:'Hand of Harm',sub:'1 Focus Point · +'+die+(wis?' '+sgn(wis):'')+' necrotic',say:'Als ik raak met mijn Unarmed Strike, gebruik ik Hand of Harm (1 Focus Point).',
+      text:'Eén keer per beurt, als je raakt met een Unarmed Strike: besteed 1 Focus Point voor '+die+' + Wisdom ('+sgn(wis)+') extra necrotic schade. In het worpblok vink je bij Unarmed Strike "Hand of Harm" aan.'+(L>=6?' Physician\'s Touch: het doelwit is ook Poisoned tot het einde van je volgende beurt.':'')});
+  }
+  if(L>=5) out.push({section:'Bij een treffer',name:'Stunning Strike',sub:'1 Focus Point · Constitution save DC '+dc,say:'Als ik raak, gebruik ik Stunning Strike (1 Focus Point).',
+    text:'Eén keer per beurt, als je raakt met een monk-wapen of Unarmed Strike: besteed 1 Focus Point. Het doelwit doet een Constitution save DC '+dc+'. Mislukt: Stunned tot het begin van je volgende beurt. Gelukt: halve snelheid en de volgende aanval op hem krijgt voordeel. In het worpblok vink je "Stunning Strike" aan.'});
+  return out;
 }
 /* gekozen mogelijkheid achter de actie zetten; een al ingevulde worp blijft staan */
 function useAction(it){
   if(!$('#act')) return;
   draft=(draft.trim()?draft.trim()+' ':'')+it.say;
-  if(it.key&&!rollNat){ rollKey=it.key; rollDmg=''; rollDmgX=''; rollCleave=false; rollHew=false; rollOpen=true; }
+  if(it.key&&!rollNat){ rollKey=it.key; rollDmg=''; rollDmgX=''; monkReset(); if(it.monk) rollMonk=it.monk; rollCleave=false; rollHew=false; rollOpen=true; }
   if(document.activeElement) document.activeElement.blur();
   renderGame(); const a=$('#act'); if(!a) return; a.value=draft; saveDraft(); a.focus(); a.setSelectionRange(draft.length,draft.length);
 }
@@ -3370,8 +3434,10 @@ function ccCalc(s){
   s.skills.forEach(k=>src.push([k,'Class']));
   if(s.species==='Human'&&s.humanSkill) src.push([s.humanSkill,'Human Skillful']);
   if(s.species==='Elf'&&s.elfSkill) src.push([s.elfSkill,'Elf Keen Senses']);
+  const mercy=s.cls==='Monk'&&s.sub==='Warrior of Mercy'&&L>=3; /* Implements of Mercy: Insight en Medicine (een skill die je al had, telt niet als dubbele keuze) */
   if(has('Skilled')) s.skilledPicks.forEach(k=>src.push([k,'Skilled']));
   const skills={}, seen={}; src.forEach(([k,b])=>{ if(seen[k]) R.issues.push(ccSk(k)+' is dubbel gekozen ('+seen[k]+' én '+b+'): kies een andere skill.'); else seen[k]=b; skills[k]=1; });
+  if(mercy) ['insight','medicine'].forEach(k=>{ if(!skills[k]) skills[k]=1; });
   s.expertise.forEach(k=>{ if(skills[k]) skills[k]=2; });
   R.skills=skills;
   if(cls){ if(s.skills.length<ccSkillN(s,L)) R.warn.push('Class: nog '+(ccSkillN(s,L)-s.skills.length)+' skill(s) te kiezen.'); if(s.expertise.length<ccExpN(s.cls,L)) R.warn.push('Expertise: nog '+(ccExpN(s.cls,L)-s.expertise.length)+' skill(s) te kiezen.'); }
@@ -3472,6 +3538,10 @@ function ccFeaturesText(s,R){
     if(s.cls==='Sorcerer'&&L>=2) out.push('• Sorcery Points: '+L);
     if(cls.choice&&ccChoiceOn(s,L)){ if(cls.choice.styles&&s.style) out.push('• Fighting Style — '+s.style+': '+CC_STYLES[s.style]); else if(!cls.choice.styles&&s.choice){ const o=cls.choice.opts.find(x=>x[0]===s.choice); out.push('• '+cls.choice.label+' — '+s.choice+(o?': '+o[1]:'')); } }
     if(s.sub){ const sb=cls.subs.find(x=>x[0]===s.sub); out.push('• Subclass — '+s.sub+(sb?': '+sb[1]:'')); }
+    if(s.cls==='Monk'&&s.sub==='Warrior of Mercy'&&L>=3){ const md=L>=5?'d8':'d6';
+      out.push('• Hand of Harm [lvl 3]: Eén keer per beurt, als je raakt met een Unarmed Strike: 1 Focus Point voor 1'+md+' + Wisdom extra necrotic schade.');
+      out.push('• Hand of Healing [lvl 3]: Magic action, 1 Focus Point: raak een wezen aan en genees 1'+md+' + Wisdom HP. Bij Flurry of Blows mag je een slag vervangen door Hand of Healing, zonder Focus Point voor de genezing.');
+      out.push('• Implements of Mercy [lvl 3]: Proficiency in Insight en Medicine en met de Herbalism Kit.'); }
     if(s.masteries.length) out.push('• Weapon Mastery: '+s.masteries.join(', '));
     if(s.expertise.length) out.push('• Expertise: '+s.expertise.map(ccSk).join(', '));
     if(s.cls==='Barbarian'&&L>=3) out.push('• Primal Knowledge: tijdens Rage STR voor Acrobatics, Intimidation, Perception, Stealth, Survival');
@@ -3486,7 +3556,7 @@ function ccRecord(s,R){
   const gp=(cls?(s.eqClass==='A'?cls.eqA.gp:cls.eqB):0)+(bg?(s.eqBg==='A'?bg.gp:50):0);
   const langs=[ccSetting().creator.commonLang].concat((s.langs||[]).filter(Boolean)).concat(String(s.extraLangs||'').split(',').map(x=>x.trim()).filter(Boolean));
   const armorP=ccArmorProf(s.cls,s), wpTxt=cls?({SM:'Simple + Martial weapons',S:'Simple weapons',SMl:'Simple weapons + Martial weapons met Light',SMf:'Simple weapons + Martial weapons met Finesse of Light'})[(s.cls==='Cleric'&&s.choice==='Protector')||(s.cls==='Druid'&&s.choice==='Warden')?'SM':cls.wp]:'';
-  const tools=[cls&&cls.tools!=='—'?cls.tools:'',bg?(s.bgTool.trim()||bg.tool):''].filter(Boolean).join('; ');
+  const tools=[cls&&cls.tools!=='—'?cls.tools:'',bg?(s.bgTool.trim()||bg.tool):'',s.cls==='Monk'&&s.sub==='Warrior of Mercy'&&R.L>=3?'Herbalism Kit (Warrior of Mercy)':''].filter(Boolean).join('; ');
   const inv=R.inv.slice();
   const eq=inv.concat(R.worn&&R.worn.type!=='none'?['(draagt: '+R.worn.label+(R.wearShield?' + Shield':'')+')']:R.wearShield?['(draagt: Shield)']:[]);
   Object.assign(c,{name:s.name.trim(),player:s.player,level:R.L,ac:R.ac,hpMax:R.hp||10,speed:R.speed,initiativeBonus:R.initBonus,hitDice:R.hitDice||'',

@@ -34,6 +34,13 @@
       9: [["Brutal Strike", "Laat bij Reckless Attack de Advantage vallen voor +1d10 schade en een extra effect (Forceful Blow of Hamstring Blow). Rage Damage +3."]],
       11: [["Relentless Rage", "Val je op 0 HP tijdens Rage, dan kun je een DC 10 CON-save doen om op 2x je level HP te blijven (DC +5 per gebruik)."]]
     },
+    Monk: {
+      5: [["Extra Attack", "Twee aanvallen per Attack-actie."], ["Stunning Strike", "Eén keer per beurt, als je raakt met een monk-wapen of Unarmed Strike: besteed 1 Focus Point; het doelwit doet een Constitution save (DC 8 + PB + Wisdom). Mislukt: Stunned tot het begin van je volgende beurt. Gelukt: halve snelheid en voordeel op de volgende aanval tegen hem."]],
+      6: [["Empowered Strikes", "Je Unarmed Strikes mogen force-schade doen in plaats van hun gewone schade."]],
+      7: [["Evasion", "Bij een Dexterity save voor halve schade: gelukt = geen schade, mislukt = halve schade (niet als je Incapacitated bent)."]],
+      9: [["Acrobatic Movement", "Zonder armor of schild loop je in je beurt over verticale wanden en over vloeistof zonder te vallen."]],
+      10: [["Heightened Focus", "Flurry of Blows geeft drie Unarmed Strikes; Patient Defense geeft ook tijdelijke HP (twee Martial Arts-dobbels); Step of the Wind neemt een bondgenoot mee."], ["Self-Restoration", "Aan het einde van je beurt beëindig je Charmed, Frightened of Poisoned; eten en drinken overslaan geeft geen Exhaustion."]]
+    },
     Ranger: {
       5: [["Extra Attack", "Twee aanvallen per Attack-actie."]],
       6: [["Roving", "+10 ft Speed zonder zware armor; je krijgt een Climb Speed en Swim Speed gelijk aan je Speed."]],
@@ -42,6 +49,7 @@
     }
   };
   const SUBFEATS = {
+    "Warrior of Mercy": { 6: [["Physician's Touch", "Hand of Harm maakt het doelwit ook Poisoned tot het einde van je volgende beurt; Hand of Healing beëindigt ook Blinded, Deafened, Paralyzed, Poisoned of Stunned."]], 11: [["Flurry of Healing and Harm", "Bij Flurry of Blows mag je elke slag vervangen door Hand of Healing zonder Focus Point voor de genezing, en Hand of Harm bij een Flurry-slag kost geen Focus Point (nog steeds één keer per beurt). Wisdom-modifier keer per Long Rest (minstens 1)."]] },
     "Path of the Wild Heart": { 6: [["Aspect of the Wilds", "Kies Owl (Darkvision 60 ft), Panther (Climb Speed) of Salmon (Swim Speed); de keuze mag je na een Long Rest wijzigen."]], 10: [["Nature Speaker", "Je kunt Commune with Nature als ritueel casten (Wisdom)."]] },
     "Gloom Stalker": { 7: [["Iron Mind", "Proficiency in Wisdom saves (heb je die al, dan in Intelligence of Charisma saves)."]], 11: [["Stalker's Flurry", "Eén keer per beurt: mist een aanval met je wapen, dan doe je meteen een extra wapenaanval."]] }
   };
@@ -166,6 +174,13 @@
       if (pn > po) p.choices.push({ id: "spell", type: "text", label: "Nieuwe voorbereide spell (" + (HALF_SLOTS[L].length > 1 ? "level 1 of 2" : "level 1") + "; de DM keurt magie goed)", list: RANGER_SPELLS_1.concat(HALF_SLOTS[L].length > 1 ? RANGER_SPELLS_2 : []) });
       if (JSON.stringify(HALF_SLOTS[L]) !== JSON.stringify(HALF_SLOTS[L - 1])) p.notes.push("Spell slots: " + slotText(HALF_SLOTS[L]) + ".");
     }
+    if (cl === "Monk") {
+      const die = n => n >= 17 ? "d12" : n >= 11 ? "d10" : n >= 5 ? "d8" : "d6", mv = n => n >= 18 ? 30 : n >= 14 ? 25 : n >= 10 ? 20 : n >= 6 ? 15 : n >= 2 ? 10 : 0;
+      p.monk = { dieOld: die(L - 1), die: die(L), speed: mv(L) - mv(L - 1) };
+      p.notes.push("Focus Points: nu " + L + " (zet ze ook zo in de Stand).");
+      if (p.monk.die !== p.monk.dieOld) p.notes.push("Martial Arts-dobbel wordt " + p.monk.die + ": je Unarmed Strike gaat vanzelf mee.");
+      if (p.monk.speed) p.notes.push("Unarmored Movement: +" + p.monk.speed + " ft Speed (gaat vanzelf mee).");
+    }
     if (!FEATS[cl]) p.notes.push("Class-specifieke features van level " + L + " (" + cl + "): lees ze na in het Player's Handbook en meld ze aan de DM; deze app kent ze nog niet.");
     return p;
   }
@@ -224,7 +239,15 @@
     p.choices.forEach(ch => { if (ch.type === "select" && !String(picks[ch.id] || "").trim()) lines.push("(nog te kiezen: " + ch.label + ")"); });
     p.notes.forEach(n => lines.push(n));
     const dexOld = mod((c.abilities || {}).dex || 10);
+    const wisOld = mod((c.abilities || {}).wis || 10);
+    if (p.monk) {
+      /* Martial Arts-dobbel op de Unarmed Strike (en monk-wapens met een kleinere dobbel), en de extra snelheid van Unarmored Movement */
+      if (p.monk.die !== p.monk.dieOld && Array.isArray(out.attacks)) out.attacks = out.attacks.map(a => { const monkW = /unarmed/i.test(a.name || "") || /martial arts/i.test(a.notes || ""); if (!monkW || !a.damage) return a;
+        return Object.assign({}, a, { damage: String(a.damage).replace(/^(\s*)1(d\d+)/, (m, sp, d) => Number(d.slice(1)) < Number(p.monk.die.slice(1)) ? sp + "1" + p.monk.die : m) }); });
+      if (p.monk.speed && c.speed) out.speed = (Number(out.speed) || Number(c.speed)) + p.monk.speed;
+    }
     if (p.cls === "Barbarian" && Number(c.ac) === 10 + dexOld + conOld) out.ac = 10 + mod(ab.dex) + conNew; /* Unarmored Defense */
+    else if (p.cls === "Monk" && Number(c.ac) === 10 + dexOld + wisOld) out.ac = 10 + mod(ab.dex) + mod(ab.wis); /* Unarmored Defense (Monk) */
     else if (mod(ab.dex) !== dexOld) lines.push("Controleer je Armor Class na deze verandering.");
     const cab = CAST_AB[p.cls];
     if (cab && c.spellInfo) { const pb = Math.floor((L - 1) / 4) + 2, m = mod(ab[cab]); let si = String(c.spellInfo);

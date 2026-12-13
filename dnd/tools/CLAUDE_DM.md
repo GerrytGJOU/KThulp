@@ -64,6 +64,11 @@ Een worp van een speler komt binnen als `[worp: ...]` in zijn actie (zie `player
 - "(Hew, alleen na crit of kill)" is voorwaardelijk en kost de Bonus Action; anders "(Hew vervalt)". Zie de regel AANVALLEN VAN SPELERS in de systeemprompt.
 - "[Sharpshooter]": geen nadeel van dichtbij of op lange afstand, half en ¾ cover tellen niet.
 
+## Monk (Bauldog)
+- "(Bonus Action)" is de gratis Martial Arts-bijaanval; "(Flurry of Blows n/m, ...)" zijn de Flurry-slagen: samen één Bonus Action en 1 Focus Point. Bonus-aanval en Flurry sluiten elkaar uit.
+- "+ Hand of Harm (1 FP)" en "+ Stunning Strike (1 FP, Constitution save DC N)" gelden alleen bij raak; bij mis telt de extra necrotic schade niet en kost het geen Focus Point. De app telt de Hand of Harm-schade apart op ("samen N").
+- Stunning Strike: jij rolt de Constitution save van het doelwit. Trek gebruikte Focus Points af in `pcs.<naam>.resources["Focus Points"]` als de speler dat niet zelf deed; ze zijn na een korte rust weer vol.
+
 ## Stukken
 - Brieven, vondsten en notities die de PC's lezen of krijgen bewaar je in `statePatch.documents` (zie de regel STUKKEN in de systeemprompt); `apply` zet het kaartje onder je bericht.
 - Afbeelding bij een stuk: `python -I dnd/tools/doc-image.py <bron> <naam>`, dan `documents.<sleutel>.image`. Eenmalig aanvullen van oude stukken en voorwerpen: `dnd/tools/PROMPT_STUKKEN.md`.

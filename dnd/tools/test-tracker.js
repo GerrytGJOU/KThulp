@@ -39,6 +39,11 @@ t("korte rust: Hit Dice genezen met Constitution, Rage een terug", () => {
   eq([p.hp.current, p.resources["Hit Dice"], p.resources.Rage, p.resources["Heroic Inspiration"]], [20 + 10 + 7, "0d12", "2/3", "0"]);
   ok(go(st(), "Wulfgrim", { op: "shortRest", rolls: [1, 1, 1] }) === null, "meer dobbels dan over");
 });
+t("korte rust: Focus Points (Monk) weer vol", () => {
+  const m = { name: "B", abilities: { con: 14 }, hitDice: "4d8", hpMax: 31, features: "" };
+  const p = T.apply({ pcs: { B: { hp: { current: 31, max: 31 }, resources: { "Focus Points": "1/4" }, conditions: [] } } }, "B", m, { op: "shortRest", rolls: [] }).state.pcs.B;
+  eq(p.resources["Focus Points"], "4/4");
+});
 t("lange rust: alles vol, een niveau uitputting minder", () => {
   const s = st(); s.pcs.Wulfgrim.conditions = ["Exhaustion 2", "Prone"]; s.pcs.Wulfgrim.concentration = "x";
   const p = go(s, "Wulfgrim", { op: "longRest" }).state.pcs.Wulfgrim;

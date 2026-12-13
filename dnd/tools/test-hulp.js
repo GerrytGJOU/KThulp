@@ -43,6 +43,11 @@ t("zonder spreuken of features toch de basis", () => { const p = H.actionPlan({ 
 t("zoeken vindt naam eerst", () => assert.strictEqual(H.search("fog")[0].id, "spell:Fog Cloud"));
 t("zoeken op Nederlands woord", () => assert(H.search("concentratie").some(h => h.id === "term:Concentration")));
 t("te korte zoekterm", () => assert.deepStrictEqual(H.search("a"), []));
+t("extra class-opties en Reactie in Nederlands", () => {
+  const p = H.actionPlan({ char: { features: "Deflect Attacks: Reactie: schade verminderen." }, extra: [{ section: "Bonus Action", name: "Flurry of Blows", text: "x", key: "atk:1", monk: "flurry" }, { section: "Bij een treffer", name: "Hand of Harm", text: "y" }] });
+  assert.deepStrictEqual(p.sections.map(s => s.title), ["Action", "Bonus Action", "Bij een treffer", "Reaction"]);
+  assert.strictEqual(p.sections[1].items[0].monk, "flurry"); assert(p.sections[3].items.some(i => i.name === "Deflect Attacks"));
+});
 t("onbekende regel", () => assert.strictEqual(H.ruleHtml("spell:Bestaat Niet"), null));
 
 console.log(pass + " geslaagd, " + fail + " mislukt"); process.exit(fail ? 1 : 0);
