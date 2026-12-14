@@ -34,6 +34,7 @@ const Archive = require("../archive.js"); /* stukken: nieuwe markeren, lange tek
 const Tracker = require("../tracker.js"); /* hulpbronnen, concentratie, death saves */
 const Sturing = require("../sturing.js"); /* grenzen en feedback van de spelers */
 const Stock = require("../voorraad.js"); /* aantallen in de inventory */
+const Stats = require("../stats.js"); /* statistieken en ranglijsten (statePatch.stats.log.r<ronde>) */
 const usedOf = chars => (pc, name) => { const c = vals(chars).find(x => x && x.name === pc); return c && Number((c.itemUse || {})[slug(name)]) || 0; };
 const BattleMap = require("../battlemap.js"); /* gevechtskaart: controle en tekstweergave */
 const MapData = require("../map-data.js"), MapLib = require("../map-lib.js");
@@ -387,6 +388,9 @@ function cmdApply(cid, file, flags) {
     if (!v.ok) throw new Error("worldDelta ongeldig:\n- " + v.errors.join("\n- ") + "\nCorrigeer het JSON-bestand en probeer opnieuw (niets is opgeslagen).");
     wplan = v.plan; v.warnings.forEach(w => console.log("let op:", w));
   }
+  { const own = names.length ? Object.values(chars).map(c => c.name).filter(Boolean) : [];
+    Stats.check(out.statePatch.stats, own).forEach(w => console.log("let op (statistieken):", w));
+    if (state.stats && Stats.needsEntry(pend.map(p => p.text)) && !(((out.statePatch.stats || {}).log || {})["r" + round])) console.log("let op (statistieken): er zijn aanvallen, schade of healing in deze ronde, maar statePatch.stats.log.r" + round + " ontbreekt (zie CLAUDE_DM.md, Statistieken)."); }
   const adv = BattleMap.advance(state, pend, out.statePatch, deepMerge), newState = adv.state;
   const qtyErr = Stock.apply(newState, usedOf(chars));
   if (qtyErr.length && !flags.force) throw new Error("aantallen (pcs.<naam>.qty) kloppen niet:\n- " + qtyErr.join("\n- ") + "\nGebruik de naam zoals in de inventory (niets is opgeslagen).");
@@ -396,6 +400,7 @@ function cmdApply(cid, file, flags) {
   guard.warnings.push(...World.questCheck(world && Object.assign({}, world.quests, wplan && wplan.quests), state, newState));
   guard.warnings.forEach(w => console.log("let op (stand):", w));
   Tracker.settle(newState);
+  Stats.updateLow(newState);
   const newDocs = Archive.stamp(state, newState, round + 1);
   if (newDocs.length) nm.docs = newDocs;
   if (adv.errors.length && !flags.force) throw new Error("gevechtskaart ongeldig:\n- " + adv.errors.join("\n- ") + "\nCorrigeer statePatch.battle en probeer opnieuw (niets is opgeslagen).");
@@ -525,11 +530,14 @@ function cmdStatePatch(cid, file, flags) {
   const stateStr = get("/dnd/" + cp(cid, "state")) || "{}";
   const mergedState = deepMerge(JSON.parse(typeof stateStr === "string" ? stateStr : JSON.stringify(stateStr)), patch);
   { const e = Stock.apply(mergedState, usedOf(get("/dnd/characters"))); if (e.length && !flags.force) throw new Error("aantallen kloppen niet:\n- " + e.join("\n- ") + "\nNiets is opgeslagen."); }
+  Stats.updateLow(mergedState);
   const merged = JSON.stringify(mergedState);
   { const g = Tracker.guard(JSON.parse(typeof stateStr === "string" ? stateStr : JSON.stringify(stateStr)), mergedState, vals(get("/dnd/characters")));
     if (g.errors.length && !flags.force) throw new Error("onmogelijke waarden:\n- " + g.errors.map(e => e.replace(/ \([^()]*\)$/, "")).join("\n- ") + "\nNiets is opgeslagen. Klopt het toch, gebruik --force.");
     g.warnings.concat(World.questCheck(get("/dnd/" + cp(cid, "world/quests")), JSON.parse(typeof stateStr === "string" ? stateStr : JSON.stringify(stateStr)), mergedState), World.deadCheck(get("/dnd/" + cp(cid, "world/npcs")), JSON.parse(typeof stateStr === "string" ? stateStr : JSON.stringify(stateStr)), mergedState)).forEach(w => console.log("let op (stand):", w)); }
   const kn = World.knowledgeNote(World.knowledgeCheck(mergedState));
+  /* vlak voor het schrijven opnieuw kijken: is intussen een beurt weggeschreven, dan zou deze patch die overschrijven */
+  if ((get("/dnd/" + cp(cid, "state")) || "{}") !== stateStr) throw new Error("De Stand is intussen veranderd (waarschijnlijk is er net een beurt geschreven); niets is opgeslagen. Voer de opdracht opnieuw uit.");
   const up = { [cp(cid, "state")]: merged, [cp(cid, "dmnotes/kenniscontrole")]: kn };
   if (kn) console.log("let op:", kn);
   const lastS = get("/dnd/" + cp(cid, "stands"), "--order-by-key --limit-to-last 1");

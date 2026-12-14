@@ -433,6 +433,16 @@ header>span{display:flex;align-items:center}
 .shtabs button[aria-selected="true"]{background:radial-gradient(ellipse at 30% 20%,#efd9a4,#d9b878 70%,#c79f5c);color:#2b2012;font-weight:bold}
 @media(max-width:600px){.psh .sh-strip{grid-template-columns:repeat(4,1fr);gap:4px}.psh .sh-strip>div{padding:3px 2px}.psh .sh-strip small{font-size:10px}.psh .sh-strip b{font-size:15px}.psh .card{padding:8px 10px;margin-bottom:7px}}
 @media(max-width:600px){.dtabs{gap:4px;margin-bottom:8px}.dtabs button,.dtabs.sub button{padding:4px 9px;font-size:13px}}
+/* Statistieken */
+.statgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.stattile{display:flex;flex-direction:column;gap:2px;padding:10px 12px;background:rgba(32,27,23,.9);border:1px solid #5a4a36;border-radius:10px;color:var(--text)}
+.stattile .ti{font-size:22px;line-height:1.1}.stattile b{font-size:22px;color:var(--gold);line-height:1.2}.stattile span{font-size:14px}.stattile small{color:var(--mute);font-size:12px;line-height:1.3}
+.statboards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
+.statboard{margin:0}.statboard h3{margin:0 0 2px}.statboard ol{list-style:none;margin:6px 0 0;padding:0}
+.statboard li{display:grid;grid-template-columns:28px 1fr auto;align-items:baseline;gap:0 6px;padding:4px 0}
+.statboard li .nm small{opacity:.7;font-size:12px}.statboard li .vl{font-weight:bold;white-space:nowrap}.statboard li.first .nm{font-weight:bold}
+.statboard li i{grid-column:2/4;display:block;height:4px;border-radius:2px;background:#a9812f}
+.stattab{width:100%;border-collapse:collapse;margin-top:6px;font-size:14px}.stattab th,.stattab td{padding:3px 4px;text-align:right;border-bottom:1px solid rgba(90,60,20,.3)}.stattab tr>th:first-child{text-align:left}
 /* Meer als tegels */
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .tile{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-height:112px;padding:12px;text-align:left;font:inherit;color:var(--text);background:rgba(32,27,23,.9);border:1px solid #5a4a36;border-radius:10px;cursor:pointer}
@@ -533,6 +543,7 @@ header>span{display:flex;align-items:center}
 <script src="hulp-regels.js?v=2"></script>
 <script src="hulp.js?v=12"></script>
 <script src="sturing.js?v=1"></script>
+<script src="stats.js?v=3"></script>
 <script src="icons.js?v=5"></script>
 <script>
 "use strict";
@@ -1045,6 +1056,7 @@ function enterCampaign(id){
   <section class="tab" id="t-set"><div class="scroll" id="setbox"></div></section>
   <section class="tab" id="t-grens"><div class="scroll" id="grensbox"></div></section>
   <section class="tab" id="t-gasten"><div class="scroll" id="gastenbox"></div></section>
+  <section class="tab" id="t-stats"><div class="scroll" id="statsbox"></div></section>
   <nav><button data-t="game">Spel</button><button data-t="diary">Dagboek</button><button data-t="sheet">Karakter</button><button data-t="map">Kaart</button><button data-t="more">Meer</button></nav>`;
   document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>setTab(b.dataset.t));
   ['input','change','click'].forEach(ev=>$('#compose').addEventListener(ev,saveDraft));
@@ -1055,14 +1067,14 @@ function enterCampaign(id){
   $('#oocin').onkeydown=e=>{if(e.key==='Enter')sendOoc()};
   on(db.ref(cp('stands')).limitToLast(1),'value',s=>{undoRound=null; s.forEach(c=>{const v=c.val(); if(v&&v.undo) undoRound=v.round}); renderGame()});
   on(db.ref(cp('turn')),'value',s=>{const old=turn; turn=s.val(); if(turnSeen) maybePing(old,turn); turnSeen=true; renderGame(); if(tab==='more'&&!(document.activeElement&&document.activeElement.id==='dmsel')) renderMore()});
-  on(db.ref(cp('state')),'value',s=>{stateStr=s.val()||"{}";if(tab==='stand')renderStand();if(tab==='diary')renderDiary();renderGame()});
+  on(db.ref(cp('state')),'value',s=>{stateStr=s.val()||"{}";if(tab==='stand')renderStand();if(tab==='diary')renderDiary();if(tab==='stats')renderStats();renderGame()});
   on(db.ref(cp('world/quests')),'value',s=>{wQuests=s.val()||{};if(tab==='diary')renderDiary()});
   on(db.ref(cp('world/backstories')),'value',s=>{wBack=s.val()||{};if(tab==='diary')renderDiary()});
   on(db.ref(cp('setting')),'value',s=>{ try{campSet=s.exists()?JSON.parse(s.val()):null}catch(e){campSet=null} ctxChanged(); if(screen==='camp') renderGame() });
-  on(db.ref(cp('map')),'value',s=>{mapData=s.val()||null;if(tab==='map')renderMap(true)});
+  on(db.ref(cp('map')),'value',s=>{mapData=s.val()||null;if(tab==='map')renderMap(true);if(tab==='stats')renderStats()});
   on(db.ref(cp('world/npcs')),'value',s=>{wNpcs=s.val()||{};if(tab==='map')renderMap(true)});
   on(db.ref(cp('world/locations')),'value',s=>{wLocs=s.val()||{};if(tab==='map')renderMap(true)});
-  on(db.ref(cp('world/calendar')),'value',s=>{wCal=s.val()||null;if(tab==='diary')renderDiary()});
+  on(db.ref(cp('world/calendar')),'value',s=>{wCal=s.val()||null;if(tab==='diary')renderDiary();if(tab==='stats')renderStats()});
   on(db.ref(cp('canon')),'value',s=>{canon=s.val()||{};if(tab==='canon')renderCanon();else if(tab==='game')renderParty()});
   on(db.ref(cp('pending')),'value',s=>{pending=s.val()||{};renderGame()});
   on(db.ref(cp('scene')),'value',s=>{sceneKey=s.val()||'';renderGame()});
@@ -1078,9 +1090,9 @@ function enterCampaign(id){
 function setTab(t){
   tab=t;
   document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.id==='t-'+t));
-  const navT=(t==='stand'||t==='canon'||t==='set'||t==='table'||t==='grens'||t==='gasten')?'more':t;
+  const navT=(t==='stand'||t==='canon'||t==='set'||t==='table'||t==='grens'||t==='gasten'||t==='stats')?'more':t;
   document.querySelectorAll('nav button').forEach(x=>{const on=x.dataset.t===navT; x.classList.toggle('on',on); if(on) x.setAttribute('aria-current','page'); else x.removeAttribute('aria-current')});
-  ({game:renderGame,ooc:renderOoc,diary:renderDiary,map:renderMap,more:renderMore,sheet:renderSheetTab,stand:renderStand,canon:renderCanon,set:renderSet,table:renderTable,grens:renderBounds,gasten:renderGasten})[t]();
+  ({game:renderGame,ooc:renderOoc,diary:renderDiary,map:renderMap,more:renderMore,sheet:renderSheetTab,stand:renderStand,canon:renderCanon,set:renderSet,table:renderTable,grens:renderBounds,gasten:renderGasten,stats:openStats})[t]();
 }
 document.addEventListener('click',e=>{const g=e.target.closest('[data-goto]'); if(g&&screen==='camp') setTab(g.dataset.goto)});
 const BACK='<button class="b alt sm" data-goto="more" style="margin-bottom:8px">‹ Meer</button>';
@@ -1095,6 +1107,7 @@ function renderMore(){
   if(screen!=='camp') return;
   const ptOn=ptData&&ptData.open&&window.PartyTable, ptDot=ptOn&&tableDot()?' ●':'';
   $('#morebox').innerHTML='<div class="tiles">'+(ptOn?tile('data-goto="table"','🧵','Tafel der Draden'+ptDot,'Gesprekken en keuzes over de partij'):'')+
+    tile('data-goto="stats"','🏆','Statistieken','Ranglijsten en cijfers van de campagne')+
     tile('data-goto="gasten"','👥','Spelers en gasten',gastenSub())+
     tile('data-goto="grens"','🛡','Grenzen'+(boundCount()?' ('+boundCount()+')':''),'Wat niet in dit verhaal voorkomt')+
     tile('data-goto="stand"','📜','Stand en versies','Wat de DM bijhoudt, met eerdere versies')+
@@ -4086,6 +4099,25 @@ async function renderStand(){
     await db.ref(cp('state',C)).set(v.json);
     await db.ref(cp('messages',C)).push(sysMsg(me.name+' zette in ronde '+(turn?turn.round:'?')+' de Stand terug naar na ronde '+v.round+'.'));
   });
+}
+
+/* ---------- Statistieken (logica in stats.js) ---------- */
+/* alle berichten (de spelpagina volgt alleen de laatste 300); bij elke keer openen opnieuw ophalen */
+let statMsgs=null, statMsgsCid=null;
+function openStats(){
+  renderStats();
+  const C=cid;
+  db.ref(cp('messages',C)).get().then(s=>{ const l=[]; s.forEach(c=>{l.push(c.val())}); if(cid!==C) return; statMsgs=l; statMsgsCid=C; if(tab==='stats') renderStats(); }).catch(e=>console.warn('berichten laden mislukt',e));
+}
+function renderStats(){
+  if(screen!=='camp'||!window.DNDStats) return;
+  const box=$('#statsbox'), open=[...box.querySelectorAll('details')].map(d=>d.open);
+  let st={}; try{st=JSON.parse(stateStr)||{}}catch(e){}
+  const list=campChars(), players={}, names=[];
+  list.forEach(c=>{ if(c.name){ names.push(DNDStats.short(c.name)); if(c.player) players[c.player]=c.name; } });
+  const x=index[cid]||{};
+  box.innerHTML=BACK+'<h2>Statistieken</h2>'+DNDStats.html({stats:st.stats,pcs:st.pcs,npcs:st.npcs,map:mapData,names:names,players:players,calendar:wCal,inGameDate:st.inGame&&st.inGame.date,quests:st.quests,round:turn?turn.round:x.round,created:x.created,messages:statMsgsCid===cid?statMsgs:null,esc:esc});
+  box.querySelectorAll('details').forEach((d,i)=>{d.open=!!open[i]});
 }
 
 /* ---------- Canon ---------- */

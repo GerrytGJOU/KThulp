@@ -203,6 +203,25 @@ Voor een campagne met een ander spelsysteem dan D&D 2024 (Delta Green, Call of C
 - Bij een quest-beloning of elke nieuwe vondst met een regel lever je de regels altijd mee, in dezelfde statePatch. Het karakterblad toont het voorwerp als aantikbare kaart; de gebruiksteller staat in `dnd/characters/<naam>/itemUse/<slug-van-naam>` (aantal gebruikte keren) en wordt door de speler aangetikt. Zet hem alleen terug naar 0 bij een rust of nieuwe dag als de speler dat vergeet (pad met padsleutels, nooit het hele personage overschrijven).
 - Canon M9 bevat per voorwerp een regelblok; Slijpsteen van Erebor en Raafveer van Haleth staan daar als voorbeeld. Test: `node dnd/tools/test-itemrules.js`.
 
+## Statistieken (sinds 2026-12-14)
+De spelers zien onder Meer → "Statistieken" ranglijsten per personage (`dnd/stats.js`). Jij houdt het logboek bij; alleen wat de spelers in de vertelling hebben gezien.
+- Gebeurt er in een beurt iets telbaars, zet dan in **dezelfde beurt-JSON** `statePatch.stats.log.r<N>`, met N = de ronde van de acties die je verwerkt (de ronde uit `context`, niet N+1):
+```json
+"stats": {"log": {"r231": {"fight": "De holle weg", "pc": {
+  "Wulfgrim": {"dmg": 32, "kills": 2, "hit": 16, "rage": 1},
+  "Tharon": {"dmg": 23, "hit": 23, "arrows": 1, "taken": 6}},
+  "money": {"found": {"gp": 34, "sp": 6}}}}}
+```
+- Velden per personage (alleen wat niet 0 is): `dmg` schade die raak was (inclusief niet-dodelijke en extra schade zoals Hunter's Mark en Dreadful Strike), `hit` de grootste schade van één aanval, `kills` de laatste klap op een vijand, `ko` bewusteloos geslagen of tot overgave gebracht, `heal` HP teruggegeven aan een ander (niet zichzelf), `healn` aantal keren geholpen, `taken` HP die het personage verloor, `arrows` pijlen in een gevecht of op een doel, `practice` oefenpijlen, `rage` keer dat een Rage begint.
+- Trefzekerheid: `att` = aantal aanvalsworpen van het personage in deze ronde, `hits` = hoeveel daarvan raak waren (geen saves, initiative of oefenschoten).
+- Red, bevrijd of help je de spelers iemand helpen: `statePatch.stats.saved.<sleutel>` = `{"who":"Linde","how":"bevrijd uit de schaapskooi","by":["Wulfgrim","Tharon"]}` (eigen sleutel per redding; alleen als het echt gelukt is).
+- Lot van de vijanden: `foes` = `{"killed":2,"captured":1,"freed":1}` naast `pc`, voor alle vijanden (ook wie door een metgezel viel; dieren niet). Tel elke vijand één keer, zodra zijn lot vaststaat. Verandert dat later (een gevangene wordt losgelaten of gedood), pas dan de oude regel aan met `state-patch`.
+- `money`: `found` (buit en beloningen), `lost` (afgepakt of verloren), `given` (weggegeven of uitgegeven), elk met `gp`, `sp`, `cp`. Ook buiten een gevecht. Wisselen is geen van drieën.
+- Gebruik voor `fight` dezelfde naam in alle rondes van één gevecht. Alleen wat met dobbelstenen is bepaald: verzin geen schade. Tel per ronde, nooit totalen; de app telt op. Vergeet niet de schade die uit jouw eigen worpen komt (saves tegen een spreuk van een speler, zoals Hail of Thorns, ook op omstanders). Gooide een speler bij een treffer geen schade, vraag die dan in `nextTurn.checks` of bepaal hem met de voorgegooide dobbelstenen; laat hem niet ongeteld.
+- Krijgt Bauldog (of een ander) schade door een spreuk van een medespeler, dan telt dat bij `taken`, niet bij `dmg` van de schutter.
+- `apply` waarschuwt als er aanvallen in de acties staan maar de regel ontbreekt. Vergeten? Vul aan met `state-patch`. `stats.start` en `stats.departed` (vertrek uit Rivendell) staan al; natural 20's en 1's, woorden, dagen, bekenden, bezochte plekken, geld op zak en het laagste HP (`stats.low`, zet `apply` zelf) komen vanzelf.
+- Na een wijziging aan `dnd/stats.js`: `node dnd/tools/test-stats.js`.
+
 ## Gastspelers en spelers die even niet meedoen (sinds 2026-12-11)
 - Onder Meer → "Spelers en gasten" kunnen de spelers een gast (bv. Jean-Paul) voor een aantal beurten laten meedoen en een vaste speler even uitzetten. Opslag: `campaignIndex/{cid}/presence/{naam}` = `{guest?, off?, until?, since?}` (logica en test: `dnd/gasten.js`, `node dnd/tools/test-gasten.js`). De party zelf (`party/{naam}`) blijft staan: wie niet meespeelt houdt zijn personage.
 - `claude-dm.js context` zet achter zo'n speler in SPELERS een opmerking tussen blokhaken, en `apply` haalt wie niet meespeelt uit `nextTurn.awaiting`. Volg de opmerking: een afwezig personage blijft op de achtergrond bij de groep (of logisch achter), neemt geen beslissingen en loopt geen levensgevaar. Een nieuwe gast ("NIEUW aan tafel") laat je natuurlijk aansluiten: zet het personage in `statePatch.pcs` en geef de speler snel iets te doen.
