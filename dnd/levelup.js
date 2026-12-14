@@ -201,7 +201,8 @@
     if (cl === "Barbarian") {
       if (masteryCount(L) > masteryCount(L - 1)) p.choices.push({ id: "mastery", type: "select", label: "Weapon Mastery: kies een extra wapen", options: MASTERY_WEAPONS.filter(w => !String(c.features || "").includes(w.split(" (")[0] + " (" + w.split(" (")[1]) ) });
       if (rageUses(L) !== rageUses(L - 1)) p.notes.push("Rage: nu " + rageUses(L) + " keer per Long Rest.");
-      if (rageDmg(L) !== rageDmg(L - 1)) p.notes.push("Rage Damage wordt +" + rageDmg(L) + ": pas je aanvallen (Rage-schade) aan op het blad.");
+      if (rageDmg(L) !== rageDmg(L - 1)) p.notes.push("Rage Damage wordt +" + rageDmg(L) + " (de Rage-schade van je aanvallen gaat vanzelf mee).");
+      if (L === 5) p.notes.push("Fast Movement: +10 ft Speed (gaat vanzelf mee).");
     }
     if (cl === "Ranger") {
       const pn = RANGER_PREP[L] || 0, po = RANGER_PREP[L - 1] || 0;
@@ -276,6 +277,11 @@
     out.hitDice = String(c.hitDice || "").replace(/^(\d+)(d\d+)/, (m, n, d) => (Number(n) + 1) + d) || (L + "d" + p.hd);
     if (gotSave) out.saves = (c.saves || []).concat([gotSave]);
     if (gotFeat === "Speedy") out.speed = (Number(c.speed) || 30) + 10;
+    /* vaste snelheid en Rage-schade die met het level meegaan */
+    if ((p.cls === "Barbarian" && L === 5 || p.cls === "Ranger" && L === 6) && c.speed) out.speed = (Number(out.speed) || Number(c.speed)) + 10;
+    if (p.cls === "Ranger" && L === 6) lines.push("Roving: +10 ft Speed (al verwerkt).");
+    if (p.cls === "Barbarian" && rageDmg(L) !== rageDmg(L - 1) && Array.isArray(out.attacks)) { const dd = rageDmg(L) - rageDmg(L - 1);
+      out.attacks = out.attacks.map(a => a.damage && /rage:/i.test(a.damage) ? Object.assign({}, a, { damage: String(a.damage).replace(/(rage:\s*\d+d\d+)\s*([+\-−])\s*(\d+)/i, (m, d, s, n) => { const v = (s === "+" ? 1 : -1) * Number(n) + dd; return d + (v >= 0 ? "+" : "−") + Math.abs(v); }) }) : a); }
     if (gotFeat === "Alert") { const pb = Math.floor((L - 1) / 4) + 2; out.initiativeBonus = (Number(c.initiativeBonus) || 0) + pb; lines.push("Alert: Initiative +" + pb + " (stijgt mee met je Proficiency Bonus)"); }
     if (gotFeat === "Defense" || gotFeat === "Medium Armor Master") lines.push("Controleer je Armor Class na deze feat.");
     p.feats.forEach(f => lines.push(f[0] + " (level " + L + "): " + f[1]));

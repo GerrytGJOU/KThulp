@@ -78,6 +78,12 @@ t("Fighter Battle Master: Extra Attack, Alert mee met PB, manoeuvres op 7", () =
   ok(LU.apply(six, { hpMode: "avg", man1: "Riposte", man2: "Riposte" }).error);
   const r7 = LU.apply(six, { hpMode: "avg", man1: "Riposte", man2: "Trip Attack" }); ok(/Manoeuvre \(level 7\): Riposte/.test(r7.c.features), r7.c.features.slice(-300));
 });
+t("Barbarian 5: Fast Movement; 9: Rage-schade +3 in de Rage-variant; Ranger 6: Roving", () => {
+  const b = { name: "W", class: "Barbarian", level: 4, hitDice: "4d12", hpMax: 53, ac: 15, speed: 30, abilities: { str: 18, dex: 14, con: 16 }, features: "", attacks: [{ name: "Greataxe", ability: "str", damage: "1d12+4 slashing (Rage: 1d12+6)" }] };
+  eq(LU.apply(b, { hpMode: "avg" }).c.speed, 40);
+  const b8 = Object.assign({}, b, { level: 8, speed: 40 }); eq(LU.apply(b8, { hpMode: "avg" }).c.attacks[0].damage, "1d12+4 slashing (Rage: 1d12+7)");
+  const r = { name: "T", class: "Ranger", level: 5, hitDice: "5d10", hpMax: 44, ac: 16, speed: 35, abilities: { dex: 18, wis: 15, con: 14 }, features: "" }; eq(LU.apply(r, { hpMode: "avg" }).c.speed, 45);
+});
 t("pending: alleen aangekondigd en alleen voor de eigen speler", () => { const c = wulf(); c.levelUp = { status: "announced", to: 4 }; eq(LU.pending(c, "Gerben"), true); eq(LU.pending(c, "Maurits"), false); c.levelUp.status = "done"; eq(LU.pending(c, "Gerben"), false); eq(LU.pending(wulf(), "Gerben"), false); });
 t("weergave: verschillende keuzes voor Barbarian en Ranger (nepdocument)", () => {
   const mk = () => ({ innerHTML: "", querySelectorAll: () => [] }), esc = s => String(s);
