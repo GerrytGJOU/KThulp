@@ -13,6 +13,24 @@
   /* "36 Arrows", "10 dagen Rations", "2 Oil Flasks"; niet "50 ft Rope" en niet geld */
   const COUNTED = /^(\d+)(?!\s*(?:ft|feet|foot|m|meter|lb|lbs|kg|gp|sp|cp|pp|ep)\b)(?:\s*[x×])?\s+(?:(?:dagen|porties|days|portions)\s+)?(\D.*)$/i;
   const parts = s => { const m = COUNTED.exec(s); return m && !/\b\d+\s*(gp|sp|cp|pp|ep)\b/i.test(s) ? { qty: Number(m[1]), name: m[2].trim() } : null; };
+  /* geld is een aantal per muntsoort: {name:"GP", qty:47}. Oude tekst ("42 GP, 9 SP") wordt zo gesplitst. */
+  const COIN = /^(pp|gp|ep|sp|cp)$/i;
+  const MONEY = /^\d+\s*(pp|gp|ep|sp|cp)(\s*(,|\+|en|and)\s*\d+\s*(pp|gp|ep|sp|cp))*\s*\.?$/i;
+  const isCoin = x => COIN.test(rawName(x));
+  const moneyText = x => { if (isObj(x) && Object.keys(x).some(k => k !== "name" && k !== "naam")) return null; const s = rawName(x); return MONEY.test(s) ? s : null; };
+  /* losse munten, dubbele soorten opgeteld, op de plek waar het geld stond */
+  function split(inventory) {
+    const out = [], at = {};
+    const add = (unit, qty) => { const u = unit.toUpperCase(); if (at[u] === undefined) { at[u] = out.length; out.push({ name: u, qty }); } else out[at[u]] = { name: u, qty: out[at[u]].qty + qty }; };
+    (inventory || []).forEach(x => {
+      const m = moneyText(x);
+      if (m) (m.match(/\d+\s*(pp|gp|ep|sp|cp)/gi) || []).forEach(p => add(p.replace(/[\d\s]/g, ""), parseInt(p, 10)));
+      else if (isCoin(x) && isObj(x) && num(x.qty) !== null) add(rawName(x), num(x.qty));
+      else out.push(x);
+    });
+    return out;
+  }
+
   /* de naam zonder het aantal ervoor of "(10 porties)" erachter */
   function label(x) { const n = rawName(x), p = parts(n); return (p ? p.name : n).replace(/\s*\(\d+[^)]*\)\s*$/, "").trim() || n; }
   const stockMax = x => isObj(x) && x.uses && x.uses.per === "voorraad" && Number(x.uses.max) > 0 ? Number(x.uses.max) : null;
@@ -32,7 +50,8 @@
   /* nieuw aantal voor één voorwerp; value: getal, of "+2" / "-1". pack = {name, parts:[tekst]} als het voorwerp nog in een pak zit: dat pak wordt dan uitgepakt.
      Geeft {inventory, from, to, name} of null als het voorwerp er niet is. */
   function set(inventory, name, value, opts) {
-    const o = opts || {}; let inv = (inventory || []).slice(), i = find(inv, name);
+    const o = opts || {}, coin = COIN.test(String(name)); let inv = coin ? split(inventory) : (inventory || []).slice(), i = find(inv, name);
+    if (i < 0 && coin) i = inv.push({ name: String(name).toUpperCase(), qty: 0 }) - 1; /* een nieuwe muntsoort */
     if (i < 0 && o.pack) {
       const at = find(inv, o.pack.name);
       if (at >= 0 && o.pack.parts.some(p => same(p, name))) { inv.splice(at, 1, ...o.pack.parts.map(loose)); i = find(inv, label(name)); }
@@ -51,7 +70,9 @@
   function apply(state, usedOf) {
     const errors = [];
     Object.entries((state && state.pcs) || {}).forEach(([pc, p]) => {
-      if (!isObj(p) || p.qty === undefined) return;
+      if (!isObj(p)) return;
+      if (Array.isArray(p.inventory) && p.inventory.some(x => moneyText(x))) p.inventory = split(p.inventory);
+      if (p.qty === undefined) return;
       Object.entries(isObj(p.qty) ? p.qty : {}).forEach(([name, value]) => {
         const i = find(p.inventory || [], name), item = i >= 0 ? p.inventory[i] : null;
         const r = set(p.inventory, name, value, { used: item && usedOf ? usedOf(pc, rawName(item)) : 0 });
@@ -62,5 +83,5 @@
     return errors;
   }
 
-  return { label, count, set, apply, parts, stockMax };
+  return { label, count, set, apply, parts, stockMax, split, isCoin };
 });

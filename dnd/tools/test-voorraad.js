@@ -46,4 +46,21 @@ t("melding onder de vertelling: alleen het aantal, niet weg en weer erbij", () =
   const c = T.changes(a, b).join(" | ");
   assert(/Arrows 36 → 35/.test(c) && /\+ 3 Torches/.test(c) && !/−/.test(c), c);
 });
+t("geld: losse munten uit oude tekst, dubbele opgeteld, andere tekst blijft", () => {
+  eq(V.split(["Spear", "42 GP, 9 SP, 9 CP", { name: "GP", qty: 3 }, "Buidel met 10 GP erin"]), ["Spear", { name: "GP", qty: 45 }, { name: "SP", qty: 9 }, { name: "CP", qty: 9 }, "Buidel met 10 GP erin"]);
+});
+t("geld: aanpassen, nieuwe muntsoort en omzetten bij de DM", () => {
+  const r = V.set(["66 GP"], "GP", "-6"); eq([r.from, r.to, r.inventory], [66, 60, [{ name: "GP", qty: 60 }]]);
+  eq(V.set(["66 GP"], "SP", "+5").inventory, [{ name: "GP", qty: 66 }, { name: "SP", qty: 5 }]);
+  const s = { pcs: { A: { inventory: ["47 GP"], qty: { GP: "-5" } }, B: { inventory: ["66 GP, 8 SP"] } } };
+  eq(V.apply(s), []);
+  eq([s.pcs.A.inventory, s.pcs.B.inventory.map(x => x.qty)], [[{ name: "GP", qty: 42 }], [66, 8]]);
+});
+t("geld: onder de vertelling alleen wat er echt veranderde", () => {
+  const a = { pcs: { B: { inventory: ["66 GP"] } } };
+  eq(T.changes(a, { pcs: { B: { inventory: [{ name: "GP", qty: 66 }] } } }).filter(x => /GP/.test(x)), []);
+  const c = T.changes(a, { pcs: { B: { inventory: ["66 GP, 8 SP"] } } }).join(" | ");
+  assert(/\+ 8 SP/.test(c) && !/66/.test(c), c);
+  assert(/GP 66 → 60/.test(T.changes(a, { pcs: { B: { inventory: [{ name: "GP", qty: 60 }] } } }).join(" | ")));
+});
 console.log(pass + " geslaagd, " + fail + " mislukt"); process.exit(fail ? 1 : 0);

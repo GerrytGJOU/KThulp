@@ -29,7 +29,7 @@ t("isRich herkent objecten met regels, geen gewone strings", () => {
 });
 t("object en tekst: gold uit objecten blijft werken, geen crash", () => {
   const { invHtml } = mk(inv); const h = invHtml(c);
-  ok(/Raafveer van Haleth/.test(h) && /Slijpsteen van Erebor/.test(h) && /25 GP/.test(h), "namen en geld zichtbaar");
+  ok(/Raafveer van Haleth/.test(h) && /Slijpsteen van Erebor/.test(h) && /value="25" data-qty="GP"/.test(h), "namen en geld zichtbaar");
 });
 t("alle voorwerpen zijn klikbaar, ook oude en gewone", () => {
   const h = mk(inv).invHtml(c);
