@@ -73,7 +73,7 @@ Fog Cloud|1|A|120 ft|C 1 uur|Mistbol met straal 20 ft: Heavily Obscured. Per hog
 Goodberry|1|A|jezelf|24 uur|Tien bessen; als Bonus Action eten geneest 1 hit point.
 Grease|1|A|60 ft|1 min|Glad vlak van 10 ft: DEX save of Prone.
 Guiding Bolt|1|A|120 ft|1 ronde|Ranged spell attack: 4d6 radiant; de volgende aanval op het doelwit heeft advantage.
-Hail of Thorns|1|B|jezelf|direct|Na een afstandstreffer: DEX save, piercing-schade rond het doelwit.
+Hail of Thorns|1|B|jezelf|direct|Bonus Action, direct nadat je raakt met een ranged wapen: het doelwit en elk wezen binnen 5 ft ervan doen een Dexterity save; 1d10 piercing, de helft bij een geslaagde save. Per hoger slot 1d10 meer.
 Healing Word|1|B|60 ft|direct|Geneest 2d4 + je spellcasting modifier.
 Hellish Rebuke|1|R|60 ft|direct|Als je geraakt wordt: DEX save, 2d10 fire (helft bij succes).
 Heroism|1|A|aanraking|C 1 min|Immuun voor Frightened en elke beurt temporary hit points.

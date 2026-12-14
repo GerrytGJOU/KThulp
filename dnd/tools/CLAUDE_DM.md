@@ -68,6 +68,7 @@ Een worp van een speler komt binnen als `[worp: ...]` in zijn actie (zie `player
 - "+ Hunter's Mark" en "+ Dreadful Strike": extra schade apart ("samen N"), alleen bij raak; Hunter's Mark alleen op het gemarkeerde doelwit. Dreadful Strike één keer per beurt, kost een gebruik in de Stand.
 - "[Reckless Attack]": voordeel op zijn Strength-aanvallen tot zijn volgende beurt; aanvallen tegen hem hebben ook voordeel.
 - "+ Savage Attacker": de schade is twee keer gegooid, de hoogste zit al in het totaal.
+- "+ Hail of Thorns (Bonus Action, spell slot)": alleen bij raak; de piercing-schade geldt voor het doelwit en ieder binnen 5 ft, elk met een Dexterity save (jij rolt, half bij succes); niet in het totaal. Spell slot aftrekken.
 
 ## Battle Master (Jehan) en Weapon Mastery
 - "+ <manoeuvre>" is één gebruikte superiority die (één per aanval). Precision Attack, Ambush, Commanding Presence en Tactical Assessment: de die zit al in het totaal; Precision mag na een misser.
