@@ -48,6 +48,11 @@ t("extra class-opties en Reactie in Nederlands", () => {
   assert.deepStrictEqual(p.sections.map(s => s.title), ["Action", "Bonus Action", "Bij een treffer", "Reaction"]);
   assert.strictEqual(p.sections[1].items[0].monk, "flurry"); assert(p.sections[3].items.some(i => i.name === "Deflect Attacks"));
 });
+t("spreuk met (vanaf level N) pas vanaf dat level", () => {
+  const sp = "Wood Elf: Druidcraft; Longstrider (vanaf level 3); Pass without Trace (vanaf level 5).";
+  const names = lv => H.actionPlan({ char: { spells: sp, level: lv } }).sections.flatMap(s => s.items.map(i => i.name));
+  assert(names(4).includes("Longstrider")); assert(!names(4).includes("Pass without Trace")); assert(names(5).includes("Pass without Trace"));
+});
 t("onbekende regel", () => assert.strictEqual(H.ruleHtml("spell:Bestaat Niet"), null));
 
 console.log(pass + " geslaagd, " + fail + " mislukt"); process.exit(fail ? 1 : 0);

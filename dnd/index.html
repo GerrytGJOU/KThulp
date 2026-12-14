@@ -531,7 +531,7 @@ header>span{display:flex;align-items:center}
 <script src="tracker-ui.js?v=4"></script>
 <script src="undo.js?v=1"></script>
 <script src="hulp-regels.js?v=1"></script>
-<script src="hulp.js?v=11"></script>
+<script src="hulp.js?v=12"></script>
 <script src="sturing.js?v=1"></script>
 <script src="icons.js?v=5"></script>
 <script>
@@ -1431,7 +1431,7 @@ const draftKey=()=>'dnd_concept_'+cid+'_'+(me&&me.uid);
 function saveDraft(){
   if(!cid||!turn||!me) return;
   try{
-    const d={round:turn.round,draft,rollDraft,rollKey,rollNat,rollNat2,rollAdv,rollExtras,rollFree,rollDmg,rollDmgX,rollTgt,rollCleave,rollHew,rollRage,rollO,rollMonk,rollHarm,rollStun,rollDmgH,rollMan,rollSup};
+    const d={round:turn.round,draft,rollDraft,rollKey,rollNat,rollNat2,rollAdv,rollExtras,rollFree,rollDmg,rollDmgX,rollTgt,rollCleave,rollHew,rollRage,rollO,rollMonk,rollHarm,rollStun,rollDmgH,rollMan,rollSup,rollAddOn,rollAddV,rollReck,rollSav,rollDmg2};
     if(draft||rollNat||rollDraft||rollExtras.length||rollFree||rollDmg) localStorage.setItem(draftKey(),JSON.stringify(d)); else localStorage.removeItem(draftKey());
   }catch(e){}
 }
@@ -1440,7 +1440,7 @@ function loadDraft(){
     const d=JSON.parse(localStorage.getItem(draftKey())||'null'); if(!d||!turn||d.round!==turn.round) return;
     draft=d.draft||''; rollDraft=d.rollDraft||''; rollKey=d.rollKey||null; rollNat=d.rollNat||''; rollNat2=d.rollNat2||''; rollAdv=d.rollAdv||''; rollExtras=Array.isArray(d.rollExtras)?d.rollExtras:[];
     rollFree=d.rollFree||''; rollDmg=d.rollDmg||''; rollDmgX=d.rollDmgX||''; rollTgt=d.rollTgt||''; rollCleave=!!d.rollCleave; rollHew=!!d.rollHew; rollRage=!!d.rollRage; rollO=d.rollO&&typeof d.rollO==='object'?d.rollO:{};
-    rollMonk=d.rollMonk==='ma'||d.rollMonk==='flurry'?d.rollMonk:''; rollHarm=!!d.rollHarm; rollStun=!!d.rollStun; rollDmgH=d.rollDmgH||''; rollMan=d.rollMan||''; rollSup=d.rollSup||'';
+    rollMonk=d.rollMonk==='ma'||d.rollMonk==='flurry'?d.rollMonk:''; rollHarm=!!d.rollHarm; rollStun=!!d.rollStun; rollDmgH=d.rollDmgH||''; rollMan=d.rollMan||''; rollSup=d.rollSup||''; rollAddOn=Array.isArray(d.rollAddOn)?d.rollAddOn:[]; rollAddV=d.rollAddV&&typeof d.rollAddV==='object'?d.rollAddV:{}; rollReck=!!d.rollReck; rollSav=!!d.rollSav; rollDmg2=d.rollDmg2||'';
   }catch(e){}
 }
 const within=(p,ms)=>new Promise((ok,nok)=>{ const t=setTimeout(()=>nok(new Error('geen antwoord van de server')),ms); p.then(v=>{clearTimeout(t);ok(v)},e=>{clearTimeout(t);nok(e)}); });
@@ -1561,7 +1561,7 @@ Regels:
   OM DE BEURT: zolang er een gevecht is, zet je in nextTurn.awaiting alleen de speler(s) van wie het personage nu aan de beurt is in de initiatiefvolgorde: speel eerst alle vijanden en companions tot de volgende PC. Staan beide PC's direct na elkaar (niemand ertussen die nog meedoet), zet dan beide namen erin. Zet bij het einde van het gevecht "initiative":null en "battle":null.
 - STUKKEN: krijgen of vinden de PC's iets om later terug te lezen (een brief, bericht, kaart of schets, aantekening, vers, opschrift, of een vondst met een verhaal), bewaar het dan in dezelfde beurt in de Stand: statePatch.documents.<korte_sleutel> = {"title","kind":"brief|vondst|kaart|notitie|lied","text":"de volledige tekst of een heldere beschrijving, in het Nederlands","from":"","date":"datum in het verhaal","found":"waar en hoe","image":"alleen als dnd/assets/docs/ dat bestand al bevat, bv. schets_brug.webp","for":"personagenaam, alleen als slechts die PC het kent"}. Zet er alleen in wat de PC's werkelijk gelezen of gezien hebben, nooit geheimen. De app toont een nieuw stuk als kaartje onder je bericht en bewaart het onder Dagboek, Stukken. Verander een bestaand stuk alleen door de velden mee te geven die wijzigen; in de ACTUELE STAND is lange tekst ingekort, stuur die nooit ingekort terug.
 - BIJHOUDEN: de spelers houden zelf hulpbronnen, concentratie, condities, death saves en rusten bij in de Stand (pcs.<naam>); jij mag ze ook aanpassen. Staat er pcs.<naam>.selfLog, dan is dat al verwerkt: trek dat gebruik NIET nogmaals af en neem die waarde als uitgangspunt (selfLog zet of wis jij nooit zelf). Wijzig je pcs.<naam>.resources, geef dan alleen de sleutels die door jouw beurt veranderen, in dezelfde vorm ("2/3", "3d12"). CONCENTRATIE: zet pcs.<naam>.concentration (spreuknaam, of null) als een concentratiespreuk begint of eindigt; neemt wie concentreert schade, vraag dan via nextTurn.checks een Constitution save (DC 10, of de helft van de schade als dat hoger is) en verbreek bij mislukken; Incapacitated verbreekt hem direct. DEATH SAVES: een PC op 0 HP krijgt "Unconscious"; de speler voert zijn death save zelf in (pcs.<naam>.deathSaves), vraag er in het gevecht om aan het begin van zijn beurt. Schade op 0 HP is een mislukte save (een critical twee); genezing zet HP boven 0 en haalt Unconscious weg. Een rust sta je in de vertelling toe; de speler voert hem zelf uit met de rustknop.
-- AANVALLEN VAN SPELERS: elk aanvalsblok is een eigen aanval; "→ naam" is het doelwit, "(Cleave)" de Cleave-aanval. Zonder pijl volg je de tekst van de actie, in de volgorde van de blokken; vraag alleen na als het doelwit echt onduidelijk is. Jij bepaalt tegen de verborgen AC of de aanval raak is en telt de schade alleen bij raak; eerbiedig voorwaarden van de speler ("als die raakt, dan Cleave", "als hij al dood is, richt ik op ..."). Controleer de bonus op de schade (Cleave: geen ability modifier, Rage Damage wel; extra dobbels alleen als de feature hier geldt) en reken stilzwijgend met het juiste getal. Noem in de vertelling bij ELKE aanval direct na de handeling het totaal en de uitkomst, bv. "(aanval 17, raak)" of "(aanval 12, mis)"; noem nooit de AC. Werk daarna health in initiative en de exacte HP in dmNotes bij. BATTLE MASTER: "+ <manoeuvre>" in een aanval of check is een gebruikte superiority die (één manoeuvre per aanval). Bij Precision Attack, Ambush, Commanding Presence en Tactical Assessment zit de die al in het totaal; Precision Attack mag na een misser en kan de aanval alsnog laten raken. Bij de andere aanvalsmanoeuvres staat de die als extra schade apart ("samen N") en geldt hij alleen bij raak: mist de aanval, dan gebeurt er niets en kost het geen die. Staat er "(STR save DC N)" of "(WIS save DC N)", dan rol jij de save van het doelwit. "(Riposte, Reaction)" is een tegenaanval nadat een vijand hem in melee miste. "+ Tactical Mind (N)" telt alleen als de check zonder die mislukt was; mislukt hij ook mét, dan kost het geen Second Wind. Trek gebruikte dice af in de Stand (resources "Superiority Dice", bv. "3/4"; ook "Second Wind" en "Action Surge"), als de speler dat niet zelf deed; superiority dice en Action Surge zijn na een korte rust weer vol, Second Wind krijgt er één terug. WEAPON MASTERY: de hint achter de schade (Sap, Slow, Topple, Push, Vex, Graze) geldt vanzelf als de speler die Mastery heeft; verwerk het effect bij raak. MONK: "(Bonus Action)" is de gratis Martial Arts-bijaanval, "(Flurry of Blows n/m, ...)" de Flurry-slagen (samen één Bonus Action, 1 Focus Point). "+ Hand of Harm (1 FP)" en "+ Stunning Strike (1 FP, Constitution save DC N)" gelden alleen bij raak: mist de aanval, dan telt de Hand of Harm-schade niet, gebeurt er geen Stunning Strike en kost het geen Focus Point. Bij Stunning Strike rol jij de Constitution save van het doelwit (mislukt: Stunned tot het begin van de volgende beurt van de monk; gelukt: halve snelheid en voordeel op de volgende aanval tegen hem). Trek gebruikte Focus Points af in de Stand (resources "Focus Points") als de speler dat niet zelf deed. GREAT WEAPON MASTER: staat bij de schade "(incl. Great Weapon Master +N)", dan zit die bonus al in het totaal: tel hem niet nog eens op, maar trek hem eraf als de aanval niet bij de Attack action op de eigen beurt hoort (bv. Opportunity Attack). "(Hew, alleen na crit of kill)" is een voorwaardelijke bijaanval: voer hem alleen uit als die speler deze beurt met een melee-wapen (ook via Cleave) een critical scoorde of een wezen op 0 HP bracht en zijn Bonus Action nog vrij is (Rage activeren kost die ook); hoogstens één keer per beurt. Is het gekozen doel dan al uitgeschakeld, volg de tekst van de actie of neem de dichtstbijzijnde vijand binnen bereik. Anders zeg je kort "(Hew vervalt)" en blijft de Bonus Action ongebruikt. SHARPSHOOTER ("[Sharpshooter]" bij de aanval): geen nadeel op lange afstand of met een vijand binnen 5 ft, en half en three-quarters cover geven het doel geen AC-bonus; vroeg je daardoor eerder nadeel, negeer dat.
+- AANVALLEN VAN SPELERS: elk aanvalsblok is een eigen aanval; "→ naam" is het doelwit, "(Cleave)" de Cleave-aanval. Zonder pijl volg je de tekst van de actie, in de volgorde van de blokken; vraag alleen na als het doelwit echt onduidelijk is. Jij bepaalt tegen de verborgen AC of de aanval raak is en telt de schade alleen bij raak; eerbiedig voorwaarden van de speler ("als die raakt, dan Cleave", "als hij al dood is, richt ik op ..."). Controleer de bonus op de schade (Cleave: geen ability modifier, Rage Damage wel; extra dobbels alleen als de feature hier geldt) en reken stilzwijgend met het juiste getal. Noem in de vertelling bij ELKE aanval direct na de handeling het totaal en de uitkomst, bv. "(aanval 17, raak)" of "(aanval 12, mis)"; noem nooit de AC. Werk daarna health in initiative en de exacte HP in dmNotes bij. RANGER EN BARBARIAN: "+ Hunter's Mark" en "+ Dreadful Strike" in een aanval zijn extra schade die apart staat ("samen N") en alleen bij raak telt; Hunter's Mark alleen op het gemarkeerde doelwit. Dreadful Strike is één keer per beurt en kost een gebruik ("Dreadful Strike" in de Stand). "[Reckless Attack]": voordeel op zijn Strength-aanvallen tot zijn volgende beurt, en aanvallen tegen hem hebben ook voordeel; verwerk dat bij de vijanden. "+ Savage Attacker": hij gooide de schade twee keer, de hoogste staat al in het totaal. BATTLE MASTER: "+ <manoeuvre>" in een aanval of check is een gebruikte superiority die (één manoeuvre per aanval). Bij Precision Attack, Ambush, Commanding Presence en Tactical Assessment zit de die al in het totaal; Precision Attack mag na een misser en kan de aanval alsnog laten raken. Bij de andere aanvalsmanoeuvres staat de die als extra schade apart ("samen N") en geldt hij alleen bij raak: mist de aanval, dan gebeurt er niets en kost het geen die. Staat er "(STR save DC N)" of "(WIS save DC N)", dan rol jij de save van het doelwit. "(Riposte, Reaction)" is een tegenaanval nadat een vijand hem in melee miste. "+ Tactical Mind (N)" telt alleen als de check zonder die mislukt was; mislukt hij ook mét, dan kost het geen Second Wind. Trek gebruikte dice af in de Stand (resources "Superiority Dice", bv. "3/4"; ook "Second Wind" en "Action Surge"), als de speler dat niet zelf deed; superiority dice en Action Surge zijn na een korte rust weer vol, Second Wind krijgt er één terug. WEAPON MASTERY: de hint achter de schade (Sap, Slow, Topple, Push, Vex, Graze) geldt vanzelf als de speler die Mastery heeft; verwerk het effect bij raak. MONK: "(Bonus Action)" is de gratis Martial Arts-bijaanval, "(Flurry of Blows n/m, ...)" de Flurry-slagen (samen één Bonus Action, 1 Focus Point). "+ Hand of Harm (1 FP)" en "+ Stunning Strike (1 FP, Constitution save DC N)" gelden alleen bij raak: mist de aanval, dan telt de Hand of Harm-schade niet, gebeurt er geen Stunning Strike en kost het geen Focus Point. Bij Stunning Strike rol jij de Constitution save van het doelwit (mislukt: Stunned tot het begin van de volgende beurt van de monk; gelukt: halve snelheid en voordeel op de volgende aanval tegen hem). Trek gebruikte Focus Points af in de Stand (resources "Focus Points") als de speler dat niet zelf deed. GREAT WEAPON MASTER: staat bij de schade "(incl. Great Weapon Master +N)", dan zit die bonus al in het totaal: tel hem niet nog eens op, maar trek hem eraf als de aanval niet bij de Attack action op de eigen beurt hoort (bv. Opportunity Attack). "(Hew, alleen na crit of kill)" is een voorwaardelijke bijaanval: voer hem alleen uit als die speler deze beurt met een melee-wapen (ook via Cleave) een critical scoorde of een wezen op 0 HP bracht en zijn Bonus Action nog vrij is (Rage activeren kost die ook); hoogstens één keer per beurt. Is het gekozen doel dan al uitgeschakeld, volg de tekst van de actie of neem de dichtstbijzijnde vijand binnen bereik. Anders zeg je kort "(Hew vervalt)" en blijft de Bonus Action ongebruikt. SHARPSHOOTER ("[Sharpshooter]" bij de aanval): geen nadeel op lange afstand of met een vijand binnen 5 ft, en half en three-quarters cover geven het doel geen AC-bonus; vroeg je daardoor eerder nadeel, negeer dat.
 - Doet een PC iets waarbij een check hoort (waarnemen, sluipen, overtuigen, ...) maar staat er geen [worp: ...] in zijn actie, dan: (a) vraag de check via nextTurn.checks als er spanning of risico is, of (b) gebruik bij een kleine waarneming ${R.passive} en noem die in de tekst, bv. \"(passieve Perception 13)\". Negeer zo'n actie nooit en geef niet stilzwijgend alleen de uitkomst van de speler die wel rolde.
 - INFORMATIE PER UITKOMST: bij een waarnemings-, kennis- of onderzoekscheck hangt de hoeveelheid informatie af van het totaal, in lagen: een lage uitkomst geeft het oppervlakkige (wat iedereen ziet), een gemiddelde uitkomst een bruikbaar detail, een hoge uitkomst het verborgen of veelzeggende detail (een wapen, een insigne, een accent, een verborgen gebaar). Bedenk de lagen vooraf en geef elke speler precies de lagen die zijn totaal verdient; verklap de DC's niet.
 - GEVECHT: zodra een gevecht begint (de eerste aanval of initiatiefworp) zet je VERPLICHT "initiative" in de Stand; de app toont dan een initiatieftracker in plaats van locatie, personen en opdrachten. Velden: "round", "active" (exact de naam van wie nu aan de beurt is) en "order" met ALLE deelnemers die de spelers kennen: beide PC's, elke meevechtende bondgenoot en elke opgemerkte vijand apart ("Orc 1", "Orc 2", "Orc-kapitein"). Per deelnemer: name, init, enemy (true of false). PC's: alleen name en init (HP, hulpbronnen en conditions komen uit pcs). Bondgenoten: ook "hp":{"current","max"} (zichtbaar als getal). Vijanden: NOOIT hp-cijfers, alleen "health" = resterend percentage, afgerond op tientallen (100 = fris, 50 of lager = bloodied, 0 = verslagen; zolang hij leeft minstens 10); de exacte vijandelijke HP houd je bij in dmNotes. Gevluchte of overgegeven deelnemers: "status":"gevlucht" of "overgegeven". "conditions" mag bij iedereen. Verslagen deelnemers blijven in de lijst staan. Verborgen vijanden voeg je pas toe als ze opgemerkt worden. Werk elke beurt "round", "active", health, hp en conditions bij (order is een lijst: altijd volledig meegeven), en zet initiative op null zodra het gevecht voorbij is.
@@ -2511,6 +2511,7 @@ let rollOpen=null; /* telefoon: worpblok open of dicht (null = automatisch) */
 let rollHew=false; /* Great Weapon Master: voorwaardelijke bijaanval */
 let rollTgt='', rollCleave=false; /* doelwit uit de initiatieflijst en of dit de Cleave-aanval is */
 let rollMonk='', rollHarm=false, rollStun=false, rollDmgH='';
+let rollAddOn=[], rollAddV={}, rollReck=false, rollSav=false, rollDmg2=''; /* extra schade-vinkjes (Hunter's Mark, Dreadful Strike), Reckless Attack, Savage Attacker (+ tweede schadeworp) */
 let rollMan='', rollSup=''; /* Fighter: gekozen manoeuvre (of Tactical Mind) en de uitslag van die dobbel */ /* Monk: soort aanval (''|ma|flurry), Hand of Harm, Stunning Strike en de Hand of Harm-dobbel */
 
 function amod(c,k){return Math.floor((((c.abilities||{})[k])||10)/2-5)}
@@ -2604,6 +2605,21 @@ function fighterOpts(c,key){
   if(isChk&&key!=='init'&&(Number(c.level)||1)>=2) out.push({name:'Tactical Mind',k:'chk',die:'1d10',t:'Alleen als de check mislukt: gebruik een Second Wind en tel 1d10 op. Mislukt hij dan nog steeds, dan houd je de Second Wind.'});
   return out;
 }
+/* extra schade die een speler bij een treffer aanvinkt: [{id, name, dice, type, once (één keer per beurt), title}] */
+function addOpts(c,a){
+  if(!c||!a) return [];
+  const L=Number(c.level)||1, out=[], f=String(c.features||'')+'\n'+String(c.spells||''), conc=String((((getState().pcs)||{})[c.name]||{}).concentration||'');
+  if(c.class==='Ranger'&&/hunter'?s mark/i.test(f)){ const on=conc.match(/hunter'?s mark\s*\(([^)]*)\)/i);
+    out.push({id:'hm',name:"Hunter's Mark",dice:'1d6',type:'force',title:"Elke treffer op het doelwit van je Hunter's Mark: +1d6 force."+(on?' Je mark ligt nu op '+on[1]+'.':/hunter/i.test(conc)?' Je concentreert nu op Hunter\'s Mark.':' Je concentreert nu niet op Hunter\'s Mark.')}); }
+  if(c.class==='Ranger'&&/gloom stalker/i.test(c.subclass||'')&&L>=3)
+    out.push({id:'dread',name:'Dreadful Strike',dice:L>=11?'2d8':'2d6',type:'psychic',once:true,title:'Eén keer per beurt bij een treffer met een wapen: +'+(L>=11?'2d8':'2d6')+' psychic. Wisdom-modifier ('+Math.max(1,amod(c,'wis'))+') keer per lange rust.'});
+  return out;
+}
+/* Barbarian: Reckless Attack (Strength-aanvallen in melee) en Savage Attacker (feat: één keer per beurt de schade twee keer gooien) */
+function brutOpts(c,a){
+  const f=String((c&&c.features)||''), w=weaponOf(a), str=(a&&(a.ability||'str'))==='str', ranged=w.ranged||/thrown|geworpen/i.test(String((a&&a.notes)||''))&&!w.melee;
+  return {reck:!!(c&&c.class==='Barbarian'&&/reckless attack/i.test(f)&&str&&!w.ranged),sav:/savage attacker/i.test(f)&&!!(a&&a.damage),ranged};
+}
 /* Weapon Mastery bij de schade (korte uitleg voor speler en DM); Cleave heeft een eigen vinkje */
 const MASTERY_HINT={Graze:'Graze: mis je, dan doet het doelwit toch schade gelijk aan je ability modifier',Nick:'Nick: de extra aanval met je tweede Light-wapen hoort bij je Attack action',Push:'Push: bij raak duw je een Large of kleiner doelwit 10 ft weg',Sap:'Sap: bij raak heeft het doelwit nadeel op zijn volgende aanval vóór je volgende beurt',Slow:'Slow: bij raak met schade −10 ft Speed tot het begin van je volgende beurt',Topple:'Topple: bij raak een Constitution save of Prone',Vex:'Vex: bij raak met schade voordeel op je volgende aanval op dit doelwit'};
 function masteryHint(c,a){ const m=String((a&&a.notes)||'').match(/Mastery:?\s*(Graze|Nick|Push|Sap|Slow|Topple|Vex)/i); if(!m) return ''; const k=m[1].charAt(0).toUpperCase()+m[1].slice(1).toLowerCase();
@@ -2627,7 +2643,12 @@ function dmgInfo(c,key,rage,cleave,hew,harm){
 }
 /* "7", "3+4" of "3 4" is geldig; geeft de som en de losse getallen, anders null */
 function diceSum(v){const p=String(v||'').split(/[+ ,&]+/).filter(Boolean); return p.length&&p.every(x=>Number.isInteger(Number(x))&&Number(x)>0)?{n:p.reduce((a,x)=>a+Number(x),0),parts:p}:null}
-function dmgText(d,v,vx,vh,vs){
+function dmgText(d,v,vx,vh,vs,va,v2){
+  if(d.adds&&d.adds.length){ const r=dmgText(Object.assign({},d,{adds:null}),v,vx,vh,vs,va,v2); if(!r) return null; let t=r.total, txt=r.text;
+    for(const o of d.adds){ const s=diceSum((va||{})[o.id]); if(!s) return null; t+=s.n; txt+=' + '+o.name+': '+(s.parts.length>1?s.parts.join(' + ')+' = ':'')+s.n+' '+o.type; }
+    return {total:t,text:txt+' (samen '+t+')'}; }
+  if(d.savage&&d.dice){ const a1=diceSum(v), a2=diceSum(v2); if(!a1||!a2) return null; const best=a2.n>a1.n?v2:v, r=dmgText(Object.assign({},d,{savage:false}),best,vx,vh,vs,va);
+    return r&&{total:r.total,text:r.text+' (Savage Attacker: '+a1.n+' en '+a2.n+', de hoogste telt)'}; }
   if(d.sup){ const sv=diceSum(vs); if(!sv) return null; const r=dmgText(Object.assign({},d,{sup:null}),v,vx,vh); if(!r) return null;
     if(d.sup.k==='sweep') return {total:r.total,text:r.text+' · '+d.sup.name+': '+sv.n+(d.type?' '+d.type:'')+' aan een tweede wezen'};
     return {total:r.total+sv.n,text:r.text+' + '+d.sup.name+': '+(sv.parts.length>1?sv.parts.join(' + ')+' = ':'')+sv.n+(d.type?' '+d.type:'')+' (samen '+(r.total+sv.n)+')'}; }
@@ -2645,18 +2666,19 @@ function dmgRowHtml(){
     '<label id="rhewwrap" style="font-size:13px" title="Great Weapon Master: telt alleen na een critical of als je iemand op 0 HP brengt; kost je Bonus Action"><input type="checkbox" id="rhew"'+(rollHew?' checked':'')+'> Hew-aanval (na crit of kill)</label>'+
     '<select id="rmonk" aria-label="Soort monk-aanval" style="display:none" title="Martial Arts: na je Attack action een gratis Unarmed Strike als Bonus Action. Flurry of Blows: voor 1 Focus Point twee (vanaf level 10 drie) Unarmed Strikes als Bonus Action. Je hebt maar één Bonus Action per beurt."><option value="">Attack action</option><option value="ma">Bonus-aanval (Martial Arts, gratis)</option><option value="flurry">Flurry of Blows (Bonus Action, 1 FP)</option></select>'+
     '<label id="rharmwrap" style="font-size:13px;display:none" title="Warrior of Mercy: één keer per beurt, als je raakt met een Unarmed Strike. Kost 1 Focus Point; extra schade = Martial Arts-dobbel + Wisdom, necrotic. Pas aanvinken als je raakt."><input type="checkbox" id="rharm"'+(rollHarm?' checked':'')+'> Hand of Harm (1 FP)</label>'+
-    '<label id="rstunwrap" style="font-size:13px;display:none" title="Eén keer per beurt, als je raakt met een monk-wapen of Unarmed Strike. Kost 1 Focus Point; het doelwit doet een Constitution save. Mislukt: Stunned tot het begin van je volgende beurt. Gelukt: halve snelheid en de volgende aanval op hem krijgt voordeel."><input type="checkbox" id="rstun"'+(rollStun?' checked':'')+'> Stunning Strike (1 FP)</label></div>'+
+    '<label id="rstunwrap" style="font-size:13px;display:none" title="Eén keer per beurt, als je raakt met een monk-wapen of Unarmed Strike. Kost 1 Focus Point; het doelwit doet een Constitution save. Mislukt: Stunned tot het begin van je volgende beurt. Gelukt: halve snelheid en de volgende aanval op hem krijgt voordeel."><input type="checkbox" id="rstun"'+(rollStun?' checked':'')+'> Stunning Strike (1 FP)</label><span id="raddwrap" style="display:contents"></span></div>'+
     '<div class="row" id="rdmgrow" style="display:none"><span id="rdmglbl" style="font-size:13px;color:var(--gold)"></span>'+
     '<input type="text" id="rdmg" inputmode="tel" aria-label="Uitkomst van de schadedobbels" value="'+esc(rollDmg)+'" style="width:130px">'+
     '<button class="b alt sm" id="rdmgdig" type="button" title="De app gooit de schadedobbels voor je" aria-label="Gooi de schade voor mij">🎲 Schade</button>'+
     '<input type="text" id="rdmgx" inputmode="tel" aria-label="Extra schadedobbels" placeholder="extra dobbels" title="Extra schade, bv. Dreadful Strike of Hunter\'s Mark" value="'+esc(rollDmgX)+'" style="width:130px">'+
+    '<input type="text" id="rdmg2" inputmode="tel" aria-label="Tweede schadeworp (Savage Attacker)" value="'+esc(rollDmg2)+'" style="width:130px;display:none"><span id="raddin" style="display:contents"></span>'+
     '<input type="text" id="rdmgh" inputmode="tel" aria-label="Uitkomst van de Hand of Harm-dobbel" value="'+esc(rollDmgH)+'" style="width:130px;display:none">'+
     '<span id="rdmgout" class="chip" style="font-size:13px;padding:4px 10px"></span></div>';
 }
 function rollAll(){return rollExtras.concat([rollDraft,rollFree]).map(x=>String(x||'').replace(/[\[\]]/g,'').trim()).filter(Boolean)}
 function rollTags(list){return list.map(x=>'  [worp: '+x+']').join('')}
 function rollSplit(t){const rolls=[]; const text=String(t||'').replace(/\s*\[worp:([^\]]*)\]/gi,(m,x)=>{rolls.push(x.trim()); return ''}); return {text,rolls};}
-function monkReset(){rollMonk='';rollHarm=false;rollStun=false;rollDmgH='';rollMan='';rollSup=''}
+function monkReset(){rollMonk='';rollHarm=false;rollStun=false;rollDmgH='';rollMan='';rollSup='';rollAddOn=[];rollAddV={};rollReck=false;rollSav=false;rollDmg2=''}
 function rollReset(){rollOpen=null;rollTgt='';rollCleave=false;rollHew=false;monkReset();rollDmg='';rollDmgX='';rollAdv='';rollNat2='';rollExtras=[];rollFree=''}
 function rollExtraHtml(){
   if(!myChar()&&!rollExtras.length) return '';
@@ -2674,7 +2696,9 @@ function wireRollExtra(){
   const add=$('#rxadd'); if(add) add.onclick=()=>{ const x=rollDraft.trim(); if(!x){alert('Vul eerst de worp hierboven in (kies de worp en je dobbel). Daarna kun je een volgende toevoegen.');return} rollExtras.push(x);
     const c0=myChar(), a0=c0&&String(rollKey).indexOf('atk:')===0?attacksOf(c0)[Number(String(rollKey).slice(4))]:null, mk0=monkInfo(c0,a0), keep=rollMonk==='flurry'&&mk0&&monkUsed().flurry<mk0.flurryN?{key:rollKey,tgt:rollTgt}:null;
     rollTgt='';rollCleave=false;rollHew=false;monkReset(); rollDmg='';rollDmgX=''; rollDraft='';rollKey='';rollNat='';rollNat2='';rollAdv='';rollO={};
+    const reck=/\[Reckless Attack\]/.test(x);
     if(keep){ rollKey=keep.key; rollTgt=keep.tgt; rollMonk='flurry'; }
+    if(reck){ rollReck=true; rollAdv='adv'; }
     redraw(); };
   document.querySelectorAll('[data-rxdel]').forEach(b=>b.onclick=()=>{rollExtras.splice(Number(b.dataset.rxdel),1); redraw();});
 }
@@ -2743,6 +2767,21 @@ function updateRoll(){
     else if(man.react) r=Object.assign({},r,{label:r.label.replace('(attack)','(Riposte, Reaction)')});
     else r=Object.assign({},r,{label:r.label+' + '+man.name+(man.ba?' (Bonus Action)':'')+(man.save?' ('+man.save.toUpperCase()+' save DC '+man.dc+')':'')}); }
   if(info&&man&&(man.k==='dmg'||man.k==='sweep')) info.sup={name:man.name,k:man.k};
+  /* extra schade-vinkjes, Reckless Attack en Savage Attacker */
+  const atkA=r&&String(rollKey).indexOf('atk:')===0?attacksOf(c)[Number(String(rollKey).slice(4))]:null, done=rollExtras.join(' | ');
+  const ao=atkA?addOpts(c,atkA).filter(o=>!(o.once&&done.includes(o.name))):[], bo=atkA?brutOpts(c,atkA):{reck:false,sav:false}, savOk=bo.sav&&!done.includes('Savage Attacker');
+  rollAddOn=rollAddOn.filter(id=>ao.some(o=>o.id===id)); if(atkA&&!bo.reck) rollReck=false; if(!savOk) rollSav=false; /* zonder gekozen aanval blijft Reckless staan: hij geldt de hele beurt */
+  const aw=$('#raddwrap');
+  if(aw){ const sig=ao.map(o=>o.id).join()+'|'+bo.reck+'|'+savOk;
+    if(aw.dataset.sig!==sig){ aw.dataset.sig=sig; aw.innerHTML=ao.map(o=>'<label style="font-size:13px" title="'+esc(o.title)+'"><input type="checkbox" data-add="'+o.id+'"> '+esc(o.name)+' ('+o.dice+')</label>').join('')+
+      (bo.reck?'<label style="font-size:13px" title="Bij je eerste aanval van de beurt: voordeel op Strength-aanvallen tot je volgende beurt; aanvallen tegen jou hebben dan ook voordeel."><input type="checkbox" data-reck="1"> Reckless Attack</label>':'')+
+      (savOk?'<label style="font-size:13px" title="Savage Attacker: één keer per beurt bij een wapentreffer de schadedobbels twee keer gooien; de hoogste telt."><input type="checkbox" data-sav="1"> Savage Attacker</label>':''); }
+    aw.querySelectorAll('[data-add]').forEach(x=>x.checked=rollAddOn.includes(x.dataset.add)); const rk=aw.querySelector('[data-reck]'); if(rk) rk.checked=rollReck; const sv=aw.querySelector('[data-sav]'); if(sv) sv.checked=rollSav;
+    if(ao.length||bo.reck||savOk) tr.style.display=''; }
+  if(info){ info.adds=ao.filter(o=>rollAddOn.includes(o.id)); info.savage=rollSav; }
+  if(r&&isAtk&&rollReck) r=Object.assign({},r,{label:r.label+' [Reckless Attack]'});
+  if(r&&isAtk&&info&&info.adds.length) r=Object.assign({},r,{label:r.label+info.adds.map(o=>' + '+o.name).join('')});
+  if(r&&isAtk&&rollSav) r=Object.assign({},r,{label:r.label+' + Savage Attacker'});
   const needSup=!!(man&&(man.k==='atk'||man.k==='chk')&&!sup);
   const nat2=Number(rollNat2), ok1=nat>=1&&nat<=20&&!needSup, ok2=!rollAdv||(nat2>=1&&nat2<=20);
   if(r&&ok1&&ok2){ const use=!rollAdv?nat:(rollAdv==='dis'?Math.min(nat,nat2):Math.max(nat,nat2)); rollDraft=rollAdv?rollTextAdv(r,nat,nat2,rollAdv):rollText(r,nat); out.textContent='= '+(use+r.bonus)+(use===20?' ✨':use===1?' 💥':''); }
@@ -2758,12 +2797,16 @@ function updateRoll(){
   if(d.harm) $('#rdmglbl').textContent+=' · Hand of Harm '+hDice+(d.harm.mod?' '+sgn(d.harm.mod):'')+' necrotic';
   if(d.sup) $('#rdmglbl').textContent+=' · '+d.sup.name+(d.sup.k==='sweep'?' (schade aan een tweede wezen)':'')+(diceSum(rollSup)?'':': vul de superiority die hierboven in');
   if(d.mastery) $('#rdmglbl').textContent+=' · '+d.mastery;
+  (d.adds||[]).forEach(o=>{ $('#rdmglbl').textContent+=' · '+o.name+' '+(crit?o.dice.replace(/^\d+/,n=>n*2):o.dice)+' '+o.type; });
+  const ai=$('#raddin'), asig=(d.adds||[]).map(o=>o.id).join()+'|'+crit;
+  if(ai&&ai.dataset.sig!==asig){ ai.dataset.sig=asig; ai.innerHTML=(d.adds||[]).map(o=>'<input type="text" inputmode="tel" data-addv="'+o.id+'" aria-label="Uitkomst '+esc(o.name)+'" placeholder="'+esc(o.name+' '+(crit?o.dice.replace(/^\d+/,n=>n*2):o.dice))+'" value="'+esc(rollAddV[o.id]||'')+'" style="width:150px">').join(''); }
+  const d2=$('#rdmg2'); if(d2){ d2.style.display=d.savage&&d.dice?'':'none'; d2.placeholder='2e worp '+dice; }
   if(mk&&rollStun&&mk.stun&&!used.stun) $('#rdmglbl').textContent+=' · Stunning Strike: het doelwit doet een Constitution save DC '+mk.dc;
   if(mk&&rollMonk==='flurry'&&used.flurry+1<mk.flurryN) $('#rdmglbl').textContent+=' · daarna ➕ Nog een worp voor de volgende Flurry-slag';
   const hin=$('#rdmgh'); hin.style.display=d.harm?'':'none'; hin.placeholder='Hand of Harm '+hDice;
   const inp=$('#rdmg'); inp.style.display=d.dice?'':'none'; inp.placeholder='uitslag '+dice;
   const db1=$('#rdmgdig'); if(db1){ db1.style.display=d.dice?'':'none'; db1.dataset.dice=dice||''; db1.dataset.harm=hDice; }
-  const res=(d.dice?rollDmg.trim():true)?dmgText(d,rollDmg,rollDmgX,rollDmgH,rollSup):null;
+  const res=(d.dice?rollDmg.trim():true)?dmgText(d,rollDmg,rollDmgX,rollDmgH,rollSup,rollAddV,rollDmg2):null;
   $('#rdmgout').textContent=res?'= '+res.total:'vul je schadeworp in';
   if(res&&(d.dice||rollDraft||rollDmgX.trim())) rollDraft=(rollDraft?rollDraft+' · ':d.name+(rollTgt?' → '+rollTgt:'')+' · ')+res.text+(d.dice&&DNDGemak.isDamage(digiKey(rollKey),dice,rollDmg)?' (schade digitaal)':'');
 }
@@ -2792,13 +2835,22 @@ function wireRoll(){
   const mn=$('#rman'), sp=$('#rsup'), spd=$('#rsupdig');
   if(mn) mn.onchange=e=>{rollMan=e.target.value; rollSup=''; if(sp) sp.value=''; updateRoll()};
   if(sp) sp.oninput=e=>{rollSup=e.target.value; updateRoll()};
+  const aw=$('#raddwrap'); if(aw) aw.onchange=e=>{ const t=e.target;
+    if(t.dataset.add){ rollAddOn=rollAddOn.filter(x=>x!==t.dataset.add).concat(t.checked?[t.dataset.add]:[]); if(!t.checked) delete rollAddV[t.dataset.add]; updateRoll(); }
+    else if(t.dataset.reck){ rollReck=t.checked; if(rollReck&&!rollAdv){ rollAdv='adv'; t.blur(); renderGame(); } else updateRoll(); }
+    else if(t.dataset.sav){ rollSav=t.checked; if(!rollSav) rollDmg2=''; updateRoll(); } };
+  const ai=$('#raddin'); if(ai) ai.oninput=e=>{ if(e.target.dataset.addv){ rollAddV[e.target.dataset.addv]=e.target.value; updateRoll(); } };
+  const d2=$('#rdmg2'); if(d2) d2.oninput=e=>{rollDmg2=e.target.value; updateRoll()};
   if(spd) spd.onclick=()=>{ if(!spd.dataset.dice) return; rollSup=DNDGemak.damage(digiKey(rollKey+'|sup|'+rollMan),spd.dataset.dice); sp.value=rollSup; updateRoll(); };
-  sel.onchange=e=>{ if(DNDGemak.isD20(digiKey(rollKey),rollNat,null)){rollNat='';rollNat2=''; $('#rnat').value=''; const x=$('#rnat2'); if(x) x.value=''} /* een digitale uitslag hoort bij die ene worp */ rollKey=e.target.value; rollCleave=false; const cb=$('#rcleave'); if(cb) cb.checked=false; if(hw) hw.checked=false; rollDmg=''; rollDmgX=''; $('#rdmg').value=''; $('#rdmgx').value=''; const keepMan=rollMan; monkReset(); rollMan=keepMan; if(dh) dh.value=''; if(sp) sp.value=''; updateRoll()};
+  sel.onchange=e=>{ if(DNDGemak.isD20(digiKey(rollKey),rollNat,null)){rollNat='';rollNat2=''; $('#rnat').value=''; const x=$('#rnat2'); if(x) x.value=''} /* een digitale uitslag hoort bij die ene worp */ rollKey=e.target.value; rollCleave=false; const cb=$('#rcleave'); if(cb) cb.checked=false; if(hw) hw.checked=false; rollDmg=''; rollDmgX=''; $('#rdmg').value=''; $('#rdmgx').value=''; const keepMan=rollMan, keepReck=rollReck; monkReset(); rollMan=keepMan; rollReck=keepReck; if(dh) dh.value=''; if(sp) sp.value=''; updateRoll()};
   $('#rdmg').oninput=e=>{rollDmg=e.target.value; updateRoll()};
   $('#rdmgx').oninput=e=>{rollDmgX=e.target.value; updateRoll()};
   const dg=$('#rdig'); if(dg) dg.onclick=()=>{ if(!rollKey){ $('#rout').textContent='kies eerst welke worp →'; sel.focus(); return; }
     const v=DNDGemak.d20(digiKey(rollKey)); rollNat=String(v[0]); $('#rnat').value=rollNat; if(rollAdv){ rollNat2=String(v[1]); const x=$('#rnat2'); if(x) x.value=rollNat2; } updateRoll(); };
-  const dd=$('#rdmgdig'); if(dd) dd.onclick=()=>{ if(!dd.dataset.dice) return; rollDmg=DNDGemak.damage(digiKey(rollKey),dd.dataset.dice); $('#rdmg').value=rollDmg; if(rollHarm&&dd.dataset.harm){ rollDmgH=DNDGemak.damage(digiKey(rollKey+'|harm'),dd.dataset.harm); $('#rdmgh').value=rollDmgH; } updateRoll(); };
+  const dd=$('#rdmgdig'); if(dd) dd.onclick=()=>{ if(!dd.dataset.dice) return; rollDmg=DNDGemak.damage(digiKey(rollKey),dd.dataset.dice); $('#rdmg').value=rollDmg; if(rollHarm&&dd.dataset.harm){ rollDmgH=DNDGemak.damage(digiKey(rollKey+'|harm'),dd.dataset.harm); $('#rdmgh').value=rollDmgH; }
+    if(rollSav){ rollDmg2=DNDGemak.damage(digiKey(rollKey+'|sav'),dd.dataset.dice); $('#rdmg2').value=rollDmg2; }
+    document.querySelectorAll('#raddin [data-addv]').forEach(x=>{ const o=x.placeholder.split(' ').pop(); rollAddV[x.dataset.addv]=DNDGemak.damage(digiKey(rollKey+'|'+x.dataset.addv),o); x.value=rollAddV[x.dataset.addv]; });
+    updateRoll(); };
   $('#rnat').oninput=e=>{rollNat=e.target.value; updateRoll()};
   const n2=$('#rnat2'); if(n2) n2.oninput=e=>{rollNat2=e.target.value; updateRoll()};
   const ad=$('#radv'); if(ad) ad.onchange=e=>{rollAdv=e.target.value; if(!rollAdv) rollNat2=''; e.target.blur(); renderGame(); };
@@ -2824,7 +2876,44 @@ function openActions(){
   const list=rollList(c,rollRage), atks=attacksOf(c).map((a,i)=>{const r=list.find(x=>x.key==='atk:'+i); return {label:a.name||'Aanval',bonus:r?sgn(r.bonus):'',damage:a.damage||'',key:'atk:'+i}});
   const cls=CC_CLASSES[c.class], lv=Number(c.level)||1, classFeats=cls?Object.keys(cls.feats||{}).filter(l=>Number(l)<=lv).flatMap(l=>cls.feats[l]):[];
   const pc=(getState().pcs||{})[c.name]||{};
-  DNDHulp.showActions(DNDHulp.actionPlan({char:c,attacks:atks,classFeats,resources:listOf(pc.resources),speed:c.speed,extra:monkActions(c).concat(fighterActions(c))}),$('#act')?useAction:null);
+  DNDHulp.showActions(DNDHulp.actionPlan({char:c,attacks:atks,classFeats,resources:listOf(pc.resources),speed:c.speed,extra:monkActions(c).concat(fighterActions(c),rangerActions(c),barbActions(c),featActions(c))}),$('#act')?useAction:null);
+}
+/* Ranger (en Gloom Stalker): Dreadful Strike, Ambusher's Leap, Umbral Sight; Hunter's Mark staat al bij de spreuken */
+function rangerActions(c){
+  if(!c||c.class!=='Ranger') return [];
+  const L=Number(c.level)||1, out=[], wis=Math.max(1,amod(c,'wis'));
+  if(/gloom stalker/i.test(c.subclass||'')&&L>=3){ const die=L>=11?'2d8':'2d6';
+    out.push({section:'Bij een treffer',name:'Dreadful Strike',covers:['dread ambusher'],sub:'+'+die+' psychic · 1× per beurt · '+wis+'× per lange rust',say:'Als ik raak, gebruik ik Dreadful Strike.',
+      text:'Raak je een wezen met een wapen, dan doe je '+die+' psychic extra schade. Eén keer per beurt, '+wis+' keer per lange rust. In het worpblok vink je bij je aanval "Dreadful Strike" aan.'});
+    out.push({section:'Begin van een gevecht',name:"Ambusher's Leap",sub:'+10 ft Speed in je eerste beurt',say:null,text:'Aan het begin van je eerste beurt in een gevecht is je Speed 10 ft hoger, tot het einde van die beurt.'});
+    out.push({section:'Begin van een gevecht',name:'Initiative (Dread Ambusher)',sub:'Wisdom bij je Initiative (zit al in je bonus)',say:null,text:'Je telt je Wisdom-modifier op bij je Initiative. De app rekent dat al mee.'});
+    out.push({section:'Altijd actief',name:'Umbral Sight',sub:'Darkvision; onzichtbaar in het donker',say:null,text:'Je hebt Darkvision (60 ft, of 60 ft extra als je die al had). Sta je helemaal in het donker, dan ben je Invisible voor wezens die op Darkvision vertrouwen om je te zien.'}); }
+  if(/hunter'?s mark/i.test(String(c.spells||'')+String(c.features||''))) out.push({section:'Bij een treffer',name:"Hunter's Mark-schade",sub:'+1d6 force bij elke treffer op je doelwit',say:null,
+    text:"Ligt je Hunter's Mark op het doelwit, dan doet elke treffer 1d6 force extra. In het worpblok vink je \"Hunter's Mark\" aan. Het uitspreken zelf staat onder Bonus Action; met Favored Enemy kan dat een paar keer zonder spell slot."});
+  return out;
+}
+/* feats die je in een beurt gebruikt (elke class): Great Weapon Master (Hew), Sharpshooter, Lucky */
+function featActions(c){
+  const f=String((c&&c.features)||''), out=[];
+  if(/Great Weapon Master/i.test(f)) out.push({section:'Bonus Action',name:'Hew (Great Weapon Master)',covers:['great weapon master'],sub:'na een critical of een gevelde vijand',say:'Ik gebruik Hew voor een extra aanval.',
+    text:'Na een critical met een melee-wapen of als je een wezen op 0 HP brengt, mag je als Bonus Action één extra aanval doen met hetzelfde wapen. In het worpblok vink je "Hew-aanval" aan. Met een Heavy wapen in je Attack action doe je ook +'+pbOf(c)+' schade (de app telt dat al mee).'});
+  if(/Sharpshooter/i.test(f)) out.push({section:'Altijd actief',name:'Sharpshooter',covers:['sharpshooter'],sub:'cover en afstand',say:null,text:'Met ranged wapens negeer je half en ¾ cover, heb je geen nadeel op lange afstand en geen nadeel als er een vijand naast je staat.'});
+  if(/\bLucky\b/.test(f)) out.push({section:'Altijd actief',name:'Lucky',covers:['lucky'],sub:pbOf(c)+' Luck Points per lange rust',say:'Ik gebruik een Luck Point.',text:'Besteed een Luck Point voor voordeel op een eigen d20-worp, of om een aanval tegen jou nadeel te geven. Kies in het worpblok "Voordeel" en meld het in je actie.'});
+  return out;
+}
+/* Barbarian: Rage (met Rage of the Wilds), Reckless Attack, Savage Attacker en Danger Sense */
+function barbActions(c){
+  if(!c||c.class!=='Barbarian') return [];
+  const L=Number(c.level)||1, out=[], f=String(c.features||''), uses=L>=17?6:L>=12?5:L>=6?4:L>=3?3:2, dmg=L>=16?4:L>=9?3:2, wild=/wild heart/i.test(c.subclass||'')&&L>=3;
+  out.push({section:'Bonus Action',name:'Rage',covers:['rage'],sub:uses+'× per lange rust (één terug na een korte rust) · +'+dmg+' schade',say:'Ik ga in Rage'+(wild?' (kies: Bear, Eagle of Wolf).':'.'),
+    text:'Bonus Action, zonder zware armor: tot 10 minuten resistance tegen bludgeoning, piercing en slashing, +'+dmg+' schade op Strength-aanvallen, voordeel op Strength-checks en -saves; geen spreuken en geen concentratie. Hij houdt aan zolang je elke beurt aanvalt, een save afdwingt of een Bonus Action gebruikt om hem te verlengen. In het worpblok vink je "Rage" aan.'+
+      (wild?' Rage of the Wilds, kies bij het begin: Bear (resistance tegen alle schade behalve force, necrotic, psychic en radiant), Eagle (bij het begin Dash én Disengage; tijdens de Rage als Bonus Action Dash én Disengage) of Wolf (bondgenoten hebben voordeel op aanvallen tegen vijanden binnen 5 ft van jou).':'')});
+  if(wild) out.push({section:'Bonus Action',name:'Eagle: Dash en Disengage',sub:'alleen in Rage (Eagle)',say:'Ik gebruik Dash en Disengage (Eagle).',text:'Tijdens een Rage met Eagle mag je als Bonus Action Dash én Disengage doen.'});
+  if(/reckless attack/i.test(f)) out.push({section:'Bij een aanval',name:'Reckless Attack',covers:['reckless attack'],sub:'voordeel op Strength-aanvallen, vijanden voordeel tegen jou',say:'Ik val roekeloos aan (Reckless Attack).',
+    text:'Bij je eerste aanval van de beurt: voordeel op aanvallen met Strength tot het begin van je volgende beurt, maar aanvallen tegen jou hebben dan ook voordeel. In het worpblok vink je "Reckless Attack" aan; dat zet voordeel aan en geldt voor de rest van je beurt.'});
+  if(/savage attacker/i.test(f)) out.push({section:'Bij een treffer',name:'Savage Attacker',covers:['savage attacker'],sub:'1× per beurt: schade twee keer gooien',say:null,text:'Eén keer per beurt bij een treffer met een wapen gooi je de schadedobbels twee keer; de hoogste uitslag telt. In het worpblok vink je "Savage Attacker" aan en vul je beide worpen in.'});
+  if(/danger sense/i.test(f)) out.push({section:'Altijd actief',name:'Danger Sense',covers:['danger sense'],sub:'voordeel op Dexterity saves',say:null,text:'Voordeel op Dexterity saving throws, tenzij je Incapacitated bent. Kies in het worpblok "Voordeel" bij een Dexterity save.'});
+  return out;
 }
 /* Fighter (en Battle Master): Second Wind, Action Surge, Tactical Mind en de manoeuvres van het blad; Kies zet een manoeuvre klaar in het worpblok */
 function fighterActions(c){

@@ -64,6 +64,11 @@ Een worp van een speler komt binnen als `[worp: ...]` in zijn actie (zie `player
 - "(Hew, alleen na crit of kill)" is voorwaardelijk en kost de Bonus Action; anders "(Hew vervalt)". Zie de regel AANVALLEN VAN SPELERS in de systeemprompt.
 - "[Sharpshooter]": geen nadeel van dichtbij of op lange afstand, half en ¾ cover tellen niet.
 
+## Ranger (Tharon) en Barbarian (Wulfgrim)
+- "+ Hunter's Mark" en "+ Dreadful Strike": extra schade apart ("samen N"), alleen bij raak; Hunter's Mark alleen op het gemarkeerde doelwit. Dreadful Strike één keer per beurt, kost een gebruik in de Stand.
+- "[Reckless Attack]": voordeel op zijn Strength-aanvallen tot zijn volgende beurt; aanvallen tegen hem hebben ook voordeel.
+- "+ Savage Attacker": de schade is twee keer gegooid, de hoogste zit al in het totaal.
+
 ## Battle Master (Jehan) en Weapon Mastery
 - "+ <manoeuvre>" is één gebruikte superiority die (één per aanval). Precision Attack, Ambush, Commanding Presence en Tactical Assessment: de die zit al in het totaal; Precision mag na een misser.
 - Andere aanvalsmanoeuvres: de die staat apart als extra schade ("samen N") en geldt alleen bij raak; bij mis kost het niets. Bij "(STR/WIS save DC N)" rol jij de save van het doelwit. "(Riposte, Reaction)" is een tegenaanval na een melee-misser op hem.

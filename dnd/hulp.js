@@ -84,15 +84,17 @@
   /* o: {char, attacks:[{label,bonus,damage,key}], classFeats:[[naam,uitleg]], resources:[tekst], speed, extra:[{section,name,sub,text,say,key,monk,man,covers}]}
      extra = class-opties die niet uit de features te halen zijn (bv. de Focus-opties van een Monk); een onbekende section komt na Bonus Action */
   function actionPlan(o) {
-    const c = o.char || {}, spells = spellsIn(c.spells);
+    const c = o.char || {}, lv = Number(c.level) || 0;
+    /* "Pass without Trace (vanaf level 5)" telt pas vanaf dat level */
+    const spells = spellsIn(c.spells).filter(s => { const m = new RegExp(s.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*\\(vanaf level (\\d+)\\)", "i").exec(String(c.spells || "")); return !m || !lv || Number(m[1]) <= lv; });
     const feats = new Map();
     (o.classFeats || []).forEach(f => feats.set(low(f[0]), { name: f[0], text: f[1] }));
     /* wat op het blad staat is specifieker dan de algemene klassetekst (bv. "Fighting Style: Protection ..." tegenover "Kies een Fighting Style") */
-    featureBlocks(c.features).forEach(b => { if (!/\d$/.test(b.name)) { const o = feats.get(low(b.name)); feats.set(low(b.name), { name: o ? o.name : title(b.name), text: b.text }); } });
+    featureBlocks(c.features).forEach(b => { if (!/\d$/.test(b.name) && !/^level \d+\b/i.test(b.name)) { /* "LEVEL 4 (...)": een level-up-samenvatting, geen eigen mogelijkheid */ const o = feats.get(low(b.name)); feats.set(low(b.name), { name: o ? o.name : title(b.name), text: b.text }); } });
     const withTime = t => spells.filter(s => s.time === t).map(s => ({ name: s.name, sub: (s.level ? "level " + s.level : "cantrip") + " · " + s.range + (s.conc ? " · concentratie" : ""), rule: "spell:" + s.name, say: "Ik cast " + s.name + "." }));
     const basic = names => names.map(n => ({ name: n[0], sub: "", rule: "term:" + n[0], say: n[1] }));
     const extra = (o.extra || []).filter(x => x && x.section && x.name);
-    const extraIn = t => extra.filter(x => x.section === t).map(x => ({ name: x.name, sub: x.sub || "", text: x.text, say: x.say || "Ik gebruik " + x.name + ".", key: x.key, monk: x.monk, man: x.man }));
+    const extraIn = t => extra.filter(x => x.section === t).map(x => ({ name: x.name, sub: x.sub || "", text: x.text, say: x.say === null ? null : x.say || "Ik gebruik " + x.name + ".", key: x.key, monk: x.monk, man: x.man })); /* say null = iets passiefs, zonder Kies-knop */
     const own = new Set(extra.flatMap(x => [low(x.name)].concat((x.covers || []).map(low)))); /* covers: features die door deze opties al uitgelegd zijn */
     const feat = re => [...feats.values()].filter(f => re.test(f.text) && !own.has(low(f.name))).map(f => ({ name: f.name, sub: "", text: f.text, say: "Ik gebruik " + f.name + "." }));
     const sections = [
@@ -167,7 +169,7 @@
     const list = [];
     const row = it => { const i = list.push(it) - 1;
       return '<div class="hkact"><button type="button" class="hkname" data-hkinfo="' + i + '"><b>' + esc(it.name) + "</b>" + (it.sub ? "<small>" + esc(it.sub) + "</small>" : "") + "</button>" +
-        (use ? '<button type="button" class="b sm" data-hkuse="' + i + '" aria-label="Zet in mijn actie: ' + esc(it.name) + '">Kies</button>' : "") + "</div>"; };
+        (use && it.say !== null ? '<button type="button" class="b sm" data-hkuse="' + i + '" aria-label="Zet in mijn actie: ' + esc(it.name) + '">Kies</button>' : "") + "</div>"; };
     const html = "<h3>Wat kan ik doen?</h3><small class=\"hknote\">Op je beurt: bewegen (tot " + esc(plan.speed) + " ft), één Action, soms een Bonus Action. Tik op een naam voor uitleg" + (use ? "; <b>Kies</b> zet hem in je actie." : ".") + "</small>" +
       (plan.resources.length ? '<div class="hkres">' + plan.resources.map(r => '<span class="chip">' + esc(r) + "</span>").join("") + "</div>" : "") +
       plan.sections.map(s => "<h2>" + esc(s.title) + "</h2>" + s.items.map(row).join("") + (s.basic ? "<details><summary>Altijd mogelijk</summary>" + s.basic.map(row).join("") + "</details>" : "")).join("") +
