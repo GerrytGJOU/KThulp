@@ -114,7 +114,7 @@
       }
       Object.keys(res).forEach(k => {
         const r = parseRes(k, res[k], c); if (!r || r.max == null || r.cur >= r.max) return;
-        const nv = /^(rage|second wind|channel divinity|wild shape)/i.test(k) ? r.cur + 1 : /pact|focus/i.test(k) ? r.max : r.cur; /* Pact slots en Focus Points (Monk) zijn na een korte rust vol */
+        const nv = /^(rage|second wind|channel divinity|wild shape)/i.test(k) ? r.cur + 1 : /pact|focus|action surge|superiority/i.test(k) ? r.max : r.cur; /* Pact slots, Focus Points (Monk), Action Surge en superiority dice (Fighter) zijn na een korte rust vol */
         if (nv !== r.cur) { res[k] = formatRes(k, res[k], Object.assign({}, r, { cur: nv })); done.push(k + " " + r.cur + " → " + nv); }
       });
       p.resources = res;

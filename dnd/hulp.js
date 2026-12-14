@@ -81,18 +81,19 @@
     return out.filter(b => b.text);
   }
   const title = s => /[a-z]/.test(s) ? s : low(s).replace(/(^|[\s-])\p{L}/gu, m => m.toUpperCase());
-  /* o: {char, attacks:[{label,bonus,damage,key}], classFeats:[[naam,uitleg]], resources:[tekst], speed, extra:[{section,name,sub,text,say,key,monk}]}
+  /* o: {char, attacks:[{label,bonus,damage,key}], classFeats:[[naam,uitleg]], resources:[tekst], speed, extra:[{section,name,sub,text,say,key,monk,man,covers}]}
      extra = class-opties die niet uit de features te halen zijn (bv. de Focus-opties van een Monk); een onbekende section komt na Bonus Action */
   function actionPlan(o) {
     const c = o.char || {}, spells = spellsIn(c.spells);
     const feats = new Map();
     (o.classFeats || []).forEach(f => feats.set(low(f[0]), { name: f[0], text: f[1] }));
-    featureBlocks(c.features).forEach(b => { if (!/\d$/.test(b.name) && !feats.has(low(b.name))) feats.set(low(b.name), { name: title(b.name), text: b.text }); });
+    /* wat op het blad staat is specifieker dan de algemene klassetekst (bv. "Fighting Style: Protection ..." tegenover "Kies een Fighting Style") */
+    featureBlocks(c.features).forEach(b => { if (!/\d$/.test(b.name)) { const o = feats.get(low(b.name)); feats.set(low(b.name), { name: o ? o.name : title(b.name), text: b.text }); } });
     const withTime = t => spells.filter(s => s.time === t).map(s => ({ name: s.name, sub: (s.level ? "level " + s.level : "cantrip") + " · " + s.range + (s.conc ? " · concentratie" : ""), rule: "spell:" + s.name, say: "Ik cast " + s.name + "." }));
     const basic = names => names.map(n => ({ name: n[0], sub: "", rule: "term:" + n[0], say: n[1] }));
     const extra = (o.extra || []).filter(x => x && x.section && x.name);
-    const extraIn = t => extra.filter(x => x.section === t).map(x => ({ name: x.name, sub: x.sub || "", text: x.text, say: x.say || "Ik gebruik " + x.name + ".", key: x.key, monk: x.monk }));
-    const own = new Set(extra.map(x => low(x.name)));
+    const extraIn = t => extra.filter(x => x.section === t).map(x => ({ name: x.name, sub: x.sub || "", text: x.text, say: x.say || "Ik gebruik " + x.name + ".", key: x.key, monk: x.monk, man: x.man }));
+    const own = new Set(extra.flatMap(x => [low(x.name)].concat((x.covers || []).map(low)))); /* covers: features die door deze opties al uitgelegd zijn */
     const feat = re => [...feats.values()].filter(f => re.test(f.text) && !own.has(low(f.name))).map(f => ({ name: f.name, sub: "", text: f.text, say: "Ik gebruik " + f.name + "." }));
     const sections = [
       { title: "Action", items: (o.attacks || []).map(a => ({ name: a.label, sub: a.bonus + (a.damage ? " · " + a.damage : ""), key: a.key, say: "Ik val aan met " + a.label + "." })).concat(withTime("A"), extraIn("Action")),

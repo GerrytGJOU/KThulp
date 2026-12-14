@@ -64,6 +64,13 @@ Een worp van een speler komt binnen als `[worp: ...]` in zijn actie (zie `player
 - "(Hew, alleen na crit of kill)" is voorwaardelijk en kost de Bonus Action; anders "(Hew vervalt)". Zie de regel AANVALLEN VAN SPELERS in de systeemprompt.
 - "[Sharpshooter]": geen nadeel van dichtbij of op lange afstand, half en ¾ cover tellen niet.
 
+## Battle Master (Jehan) en Weapon Mastery
+- "+ <manoeuvre>" is één gebruikte superiority die (één per aanval). Precision Attack, Ambush, Commanding Presence en Tactical Assessment: de die zit al in het totaal; Precision mag na een misser.
+- Andere aanvalsmanoeuvres: de die staat apart als extra schade ("samen N") en geldt alleen bij raak; bij mis kost het niets. Bij "(STR/WIS save DC N)" rol jij de save van het doelwit. "(Riposte, Reaction)" is een tegenaanval na een melee-misser op hem.
+- "+ Tactical Mind (N)" telt alleen als de check zonder die mislukt was; mislukt hij ook mét, dan blijft de Second Wind.
+- Stand: resources "Superiority Dice" ("4/4"), "Second Wind" ("3/3"), "Action Surge" ("1/1"). Na een korte rust zijn superiority dice en Action Surge vol, Second Wind +1.
+- Mastery-hint achter de schade (Sap, Slow, Topple, Push, Vex, Graze): effect verwerken bij raak.
+
 ## Monk (Bauldog)
 - "(Bonus Action)" is de gratis Martial Arts-bijaanval; "(Flurry of Blows n/m, ...)" zijn de Flurry-slagen: samen één Bonus Action en 1 Focus Point. Bonus-aanval en Flurry sluiten elkaar uit.
 - "+ Hand of Harm (1 FP)" en "+ Stunning Strike (1 FP, Constitution save DC N)" gelden alleen bij raak; bij mis telt de extra necrotic schade niet en kost het geen Focus Point. De app telt de Hand of Harm-schade apart op ("samen N").

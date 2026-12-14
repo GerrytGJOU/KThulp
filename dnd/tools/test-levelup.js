@@ -70,6 +70,14 @@ t("Monk 4 → 5: Extra Attack, Stunning Strike, Martial Arts d8 op Unarmed Strik
   const r = LU.apply(m, { hpMode: "avg" }); eq(r.c.attacks[0].damage, "1d8+4 piercing"); eq(r.c.attacks[1].damage, "1d8+4 bludgeoning"); eq(r.c.attacks[2].damage, "1d6+4 piercing"); eq(r.c.speed, 40);
   const r6 = LU.apply(Object.assign({}, r.c), { hpMode: "avg" }); eq(r6.c.speed, 45); ok(/Physician/.test(r6.c.features));
 });
+t("Fighter Battle Master: Extra Attack, Alert mee met PB, manoeuvres op 7", () => {
+  const jp = { name: "J", class: "Fighter", subclass: "Battle Master", level: 4, hitDice: "4d10", hpMax: 44, ac: 18, initiativeBonus: 2, abilities: { str: 19, dex: 13, con: 14, wis: 13 },
+    features: "Origin Feat Alert (Initiative +PB).\nManoeuvres: Precision Attack (die bij de aanval), Parry (reactie), Menacing Attack (bij treffer).", attacks: [{ name: "Longsword", ability: "str", damage: "1d8+4 slashing", notes: "Mastery Sap" }] };
+  const r = LU.apply(jp, { hpMode: "avg" }); ok(!r.error, r.error); ok(/Extra Attack/.test(r.c.features)); eq(r.c.initiativeBonus, 3);
+  const six = Object.assign({}, r.c, { level: 6 }), p = LU.plan(six); eq(p.choices.filter(c => /^man/.test(c.id)).length, 2); ok(!p.choices[0].options.includes("Parry"));
+  ok(LU.apply(six, { hpMode: "avg", man1: "Riposte", man2: "Riposte" }).error);
+  const r7 = LU.apply(six, { hpMode: "avg", man1: "Riposte", man2: "Trip Attack" }); ok(/Manoeuvre \(level 7\): Riposte/.test(r7.c.features), r7.c.features.slice(-300));
+});
 t("pending: alleen aangekondigd en alleen voor de eigen speler", () => { const c = wulf(); c.levelUp = { status: "announced", to: 4 }; eq(LU.pending(c, "Gerben"), true); eq(LU.pending(c, "Maurits"), false); c.levelUp.status = "done"; eq(LU.pending(c, "Gerben"), false); eq(LU.pending(wulf(), "Gerben"), false); });
 t("weergave: verschillende keuzes voor Barbarian en Ranger (nepdocument)", () => {
   const mk = () => ({ innerHTML: "", querySelectorAll: () => [] }), esc = s => String(s);

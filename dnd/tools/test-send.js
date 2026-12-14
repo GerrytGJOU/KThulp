@@ -13,7 +13,7 @@ function tab(store, opts) {
   opts = opts || {};
   const writes = [], timers = [], el = { netbar: { textContent: "" }, send: {}, pass: {}, compose: { innerHTML: "" }, act: { value: "" } };
   const ctx = {
-    cid: "T1", me: { uid: "u1", name: "Anna" }, turn: { round: 4 }, draft: "", rollDraft: "", rollKey: null, rollNat: "", rollNat2: "", rollAdv: "", rollExtras: [], rollFree: "", rollDmg: "", rollDmgX: "", rollTgt: "", rollMonk: "", rollHarm: false, rollStun: false, rollDmgH: "", rollCleave: false, rollHew: false, rollRage: false, rollO: {},
+    cid: "T1", me: { uid: "u1", name: "Anna" }, turn: { round: 4 }, draft: "", rollDraft: "", rollKey: null, rollNat: "", rollNat2: "", rollAdv: "", rollExtras: [], rollFree: "", rollDmg: "", rollDmgX: "", rollTgt: "", rollMonk: "", rollHarm: false, rollStun: false, rollDmgH: "", rollMan: "", rollSup: "", rollCleave: false, rollHew: false, rollRage: false, rollO: {},
     localStorage: { getItem: k => k in store ? store[k] : null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
     $: s => el[s.slice(1)] || null, BMUI: { tags: () => "", sent: () => {} }, rollTags: l => l.map(x => " [worp: " + x + "]").join(""), rollAll: () => ctx.rollDraft ? [ctx.rollDraft] : [], rollReset: () => { ctx.rollKey = null; ctx.rollNat = ""; ctx.rollExtras = []; ctx.rollFree = ""; ctx.rollDraft = ""; },
     cp: p => p, db: { ref: p => ({ set: v => { writes.push([p, v]); return opts.set ? opts.set() : Promise.resolve(); } }) },

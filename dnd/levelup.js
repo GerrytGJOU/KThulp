@@ -26,6 +26,34 @@
   const HALF_SLOTS = { 1: [2], 2: [2], 3: [3], 4: [3], 5: [4, 2], 6: [4, 2], 7: [4, 3], 8: [4, 3], 9: [4, 3, 2], 10: [4, 3, 2], 11: [4, 3, 3], 12: [4, 3, 3] };
   const ORD = ["level 1", "level 2", "level 3", "level 4", "level 5"];
 
+  /* Battle Master-manoeuvres (D&D 2024, eigen korte samenvattingen; bij twijfel geldt het boek). Eén manoeuvre per aanval.
+     k = waar hij in de worp-balk komt: atk (die bij de aanvalsworp), dmg (die als extra schade bij raak), sweep (schade aan een tweede wezen),
+     chk (die bij een check; sk = welke worpen), react / other (alleen in "Wat kan ik doen?", sec = kopje). save = ability van de save (DC 8 + PB + STR of DEX). */
+  const MANEUVERS = {
+    "Ambush": { k: "chk", sk: ["skill:stealth", "init"], t: "Tel de superiority die op bij een Stealth-check of je Initiative (niet als je Incapacitated bent)." },
+    "Bait and Switch": { k: "other", sec: "Op je beurt", t: "Op je beurt, naast een bereidwillig wezen binnen 5 ft: besteed 5 ft beweging en ruil van plek, zonder Opportunity Attacks. Jij of hij telt de die bij de AC op tot het begin van je volgende beurt." },
+    "Commander's Strike": { k: "other", sec: "Action", t: "Geef één aanval van je Attack action op; een bondgenoot die je ziet of hoort, doet met zijn Reaction één wapenaanval en telt de die bij de schade op." },
+    "Commanding Presence": { k: "chk", sk: ["skill:intimidation", "skill:performance", "skill:persuasion"], t: "Tel de die op bij een Intimidation-, Performance- of Persuasion-check." },
+    "Disarming Attack": { k: "dmg", save: "str", t: "Bij raak: de die als extra schade; het doelwit doet een Strength save of laat een voorwerp naar jouw keuze vallen (dat landt in zijn vak)." },
+    "Distracting Strike": { k: "dmg", t: "Bij raak: de die als extra schade; de volgende aanval van een ander op dit doelwit vóór het begin van je volgende beurt heeft voordeel." },
+    "Evasive Footwork": { k: "other", sec: "Bonus Action", t: "Bonus Action: Disengage, en tel de die op bij je AC tot het begin van je volgende beurt." },
+    "Feinting Attack": { k: "dmg", ba: true, t: "Bonus Action: kies een wezen binnen 5 ft; je volgende aanval op hem deze beurt heeft voordeel, en bij raak komt de die bij de schade." },
+    "Goading Attack": { k: "dmg", save: "wis", t: "Bij raak: de die als extra schade; het doelwit doet een Wisdom save of heeft tot het einde van je volgende beurt nadeel op aanvallen tegen anderen dan jou." },
+    "Lunging Attack": { k: "dmg", ba: true, t: "Bonus Action: Dash. Beweeg je vlak voor een treffer in melee (Attack action) minstens 5 ft in een rechte lijn, dan komt de die bij de schade." },
+    "Maneuvering Attack": { k: "dmg", t: "Bij raak: de die als extra schade; een bondgenoot die je ziet of hoort, mag met zijn Reaction tot half zijn Speed bewegen zonder Opportunity Attacks van het doelwit." },
+    "Menacing Attack": { k: "dmg", save: "wis", t: "Bij raak: de die als extra schade; het doelwit doet een Wisdom save of is Frightened tot het einde van je volgende beurt." },
+    "Parry": { k: "react", t: "Reaction, als een melee-aanval je schade doet: de schade gaat omlaag met de die + je Strength- of Dexterity-modifier." },
+    "Precision Attack": { k: "atk", t: "Mis je met een aanvalsworp, dan mag je de die bij die worp optellen; misschien raak je dan alsnog." },
+    "Pushing Attack": { k: "dmg", save: "str", t: "Bij raak: de die als extra schade; is het doelwit Large of kleiner, dan doet het een Strength save of wordt het tot 15 ft van je weggeduwd." },
+    "Rally": { k: "other", sec: "Bonus Action", t: "Bonus Action: een bondgenoot binnen 30 ft die je ziet of hoort, krijgt tijdelijke HP: de die + de helft van je Fighter-level." },
+    "Riposte": { k: "dmg", react: true, t: "Reaction, als een wezen je mist met een melee-aanval: doe een melee-aanval op hem; bij raak komt de die bij de schade." },
+    "Sweeping Attack": { k: "sweep", t: "Bij raak in melee: een tweede wezen binnen 5 ft van het doelwit (en binnen je bereik) krijgt de die als schade, als je aanvalsworp ook hem zou raken. Zelfde schadesoort." },
+    "Tactical Assessment": { k: "chk", sk: ["skill:history", "skill:investigation", "skill:insight"], t: "Tel de die op bij een History-, Investigation- of Insight-check." },
+    "Trip Attack": { k: "dmg", save: "str", t: "Bij raak: de die als extra schade; is het doelwit Large of kleiner, dan doet het een Strength save of valt het Prone." }
+  };
+  /* Battle Master op dit level: superiority die, aantal dice en manoeuvres */
+  const bmDie = L => L >= 18 ? "1d12" : L >= 10 ? "1d10" : "1d8", bmDice = L => L >= 15 ? 6 : L >= 7 ? 5 : 4, bmKnown = L => L >= 15 ? 9 : L >= 10 ? 7 : L >= 7 ? 5 : 3;
+
   /* per klasse en subclass: wat er per level bijkomt ([naam, uitleg]) */
   const FEATS = {
     Barbarian: {
@@ -33,6 +61,11 @@
       7: [["Feral Instinct", "Advantage op Initiative-worpen; als je verrast bent en Rage start, kun je normaal handelen."], ["Instinctive Pounce", "Als je Rage activeert, beweeg je tot half je Speed."]],
       9: [["Brutal Strike", "Laat bij Reckless Attack de Advantage vallen voor +1d10 schade en een extra effect (Forceful Blow of Hamstring Blow). Rage Damage +3."]],
       11: [["Relentless Rage", "Val je op 0 HP tijdens Rage, dan kun je een DC 10 CON-save doen om op 2x je level HP te blijven (DC +5 per gebruik)."]]
+    },
+    Fighter: {
+      5: [["Extra Attack", "Twee aanvallen per Attack-actie."], ["Tactical Shift", "Als je Second Wind gebruikt, mag je tot de helft van je Speed bewegen zonder Opportunity Attacks uit te lokken."]],
+      9: [["Indomitable", "Mislukt een saving throw, dan gooi je hem opnieuw met je Fighter-level erbij; je moet de nieuwe uitslag gebruiken. Eén keer per Long Rest."], ["Tactical Master", "Val je aan met een wapen waarvan je de Mastery kent, dan mag je die vervangen door Push, Sap of Slow."]],
+      11: [["Two Extra Attacks", "Drie aanvallen per Attack-actie."]]
     },
     Monk: {
       5: [["Extra Attack", "Twee aanvallen per Attack-actie."], ["Stunning Strike", "Eén keer per beurt, als je raakt met een monk-wapen of Unarmed Strike: besteed 1 Focus Point; het doelwit doet een Constitution save (DC 8 + PB + Wisdom). Mislukt: Stunned tot het begin van je volgende beurt. Gelukt: halve snelheid en voordeel op de volgende aanval tegen hem."]],
@@ -49,6 +82,7 @@
     }
   };
   const SUBFEATS = {
+    "Battle Master": { 7: [["Know Your Enemy", "Bonus Action: je weet van een wezen binnen 30 ft dat je ziet of het Immunities, Resistances of Vulnerabilities heeft, en welke. Eén keer per Long Rest gratis, daarna voor een superiority die."]], 10: [["Improved Combat Superiority", "Je superiority dice worden d10."]] },
     "Warrior of Mercy": { 6: [["Physician's Touch", "Hand of Harm maakt het doelwit ook Poisoned tot het einde van je volgende beurt; Hand of Healing beëindigt ook Blinded, Deafened, Paralyzed, Poisoned of Stunned."]], 11: [["Flurry of Healing and Harm", "Bij Flurry of Blows mag je elke slag vervangen door Hand of Healing zonder Focus Point voor de genezing, en Hand of Harm bij een Flurry-slag kost geen Focus Point (nog steeds één keer per beurt). Wisdom-modifier keer per Long Rest (minstens 1)."]] },
     "Path of the Wild Heart": { 6: [["Aspect of the Wilds", "Kies Owl (Darkvision 60 ft), Panther (Climb Speed) of Salmon (Swim Speed); de keuze mag je na een Long Rest wijzigen."]], 10: [["Nature Speaker", "Je kunt Commune with Nature als ritueel casten (Wisdom)."]] },
     "Gloom Stalker": { 7: [["Iron Mind", "Proficiency in Wisdom saves (heb je die al, dan in Intelligence of Charisma saves)."]], 11: [["Stalker's Flurry", "Eén keer per beurt: mist een aanval met je wapen, dan doe je meteen een extra wapenaanval."]] }
@@ -174,6 +208,18 @@
       if (pn > po) p.choices.push({ id: "spell", type: "text", label: "Nieuwe voorbereide spell (" + (HALF_SLOTS[L].length > 1 ? "level 1 of 2" : "level 1") + "; de DM keurt magie goed)", list: RANGER_SPELLS_1.concat(HALF_SLOTS[L].length > 1 ? RANGER_SPELLS_2 : []) });
       if (JSON.stringify(HALF_SLOTS[L]) !== JSON.stringify(HALF_SLOTS[L - 1])) p.notes.push("Spell slots: " + slotText(HALF_SLOTS[L]) + ".");
     }
+    if (cl === "Fighter") {
+      const mc = n => n >= 16 ? 6 : n >= 10 ? 5 : n >= 4 ? 4 : 3, sw = n => n >= 10 ? 4 : n >= 4 ? 3 : 2;
+      if (mc(L) > mc(L - 1)) p.choices.push({ id: "mastery", type: "select", label: "Weapon Mastery: kies een extra wapen", options: MASTERY_WEAPONS.filter(w => !String(c.features || "").includes(w.split(" (")[0] + " (" + w.split(" (")[1])) });
+      if (sw(L) !== sw(L - 1)) p.notes.push("Second Wind: nu " + sw(L) + " keer (één terug na een korte rust).");
+      if (sb === "Battle Master") {
+        const have = Object.keys(MANEUVERS).filter(n => new RegExp("(^|[^A-Za-z])" + n.replace(/'/g, "['’]") + "($|[^A-Za-z])").test(String(c.features || "")));
+        const add = bmKnown(L) - bmKnown(L - 1), opts = Object.keys(MANEUVERS).filter(n => !have.includes(n));
+        for (let i = 1; i <= add; i++) p.choices.push({ id: "man" + i, type: "select", label: "Nieuwe manoeuvre " + i + " van " + add, options: opts });
+        if (bmDice(L) !== bmDice(L - 1)) p.notes.push("Superiority dice: nu " + bmDice(L) + " (zet ze ook zo in de Stand).");
+        if (bmDie(L) !== bmDie(L - 1)) p.notes.push("Superiority die wordt " + bmDie(L).slice(1) + ".");
+      }
+    }
     if (cl === "Monk") {
       const die = n => n >= 17 ? "d12" : n >= 11 ? "d10" : n >= 5 ? "d8" : "d6", mv = n => n >= 18 ? 30 : n >= 14 ? 25 : n >= 10 ? 20 : n >= 6 ? 15 : n >= 2 ? 10 : 0;
       p.monk = { dieOld: die(L - 1), die: die(L), speed: mv(L) - mv(L - 1) };
@@ -235,8 +281,13 @@
     p.feats.forEach(f => lines.push(f[0] + " (level " + L + "): " + f[1]));
     p.choices.forEach(ch => { const v = String(picks[ch.id] || "").trim(); if (!v) return;
       if (ch.id === "mastery") { lines.push("Weapon Mastery (level " + L + "): " + v); sum.push("mastery " + v); }
+      if (/^man\d$/.test(ch.id)) { lines.push("Manoeuvre (level " + L + "): " + v + " – " + MANEUVERS[v].t.replace(/\.$/, "")); sum.push("manoeuvre " + v); }
       if (ch.id === "spell") { out.spells = String(c.spells || "") + (c.spells ? "\n" : "") + "Level " + L + " (Ranger): " + v; sum.push("spell " + v); } });
     p.choices.forEach(ch => { if (ch.type === "select" && !String(picks[ch.id] || "").trim()) lines.push("(nog te kiezen: " + ch.label + ")"); });
+    const mans = p.choices.filter(ch => /^man\d$/.test(ch.id)).map(ch => picks[ch.id]).filter(Boolean);
+    if (new Set(mans).size !== mans.length) return { error: "Kies twee verschillende manoeuvres." };
+    /* Alert: Initiative + Proficiency Bonus, dus mee omhoog als die stijgt */
+    if (gotFeat !== "Alert" && /\bAlert\b/.test(String(c.features || ""))) { const pbOld = Math.floor((p.from - 1) / 4) + 2, pbNew = Math.floor((L - 1) / 4) + 2; if (pbNew > pbOld) { out.initiativeBonus = (Number(c.initiativeBonus) || 0) + pbNew - pbOld; lines.push("Alert: Initiative +" + pbNew + " (Proficiency Bonus omhoog)"); } }
     p.notes.forEach(n => lines.push(n));
     const dexOld = mod((c.abilities || {}).dex || 10);
     const wisOld = mod((c.abilities || {}).wis || 10);
@@ -322,5 +373,5 @@
     });
   }
 
-  return { FEAT_DATA: FEAT_DATA, featBlock: featBlock, featInfo: featInfo, HD: HD, FEATS: FEATS, SUBFEATS: SUBFEATS, MASTERY_WEAPONS: MASTERY_WEAPONS, RANGER_PREP: RANGER_PREP, HALF_SLOTS: HALF_SLOTS, MAX_LEVEL: MAX_LEVEL, plan: plan, apply: apply, pending: pending, render: render, mod: mod, isAsi: isAsi, rageUses: rageUses, rageDmg: rageDmg, masteryCount: masteryCount };
+  return { MANEUVERS: MANEUVERS, bmDie: bmDie, bmDice: bmDice, bmKnown: bmKnown, FEAT_DATA: FEAT_DATA, featBlock: featBlock, featInfo: featInfo, HD: HD, FEATS: FEATS, SUBFEATS: SUBFEATS, MASTERY_WEAPONS: MASTERY_WEAPONS, RANGER_PREP: RANGER_PREP, HALF_SLOTS: HALF_SLOTS, MAX_LEVEL: MAX_LEVEL, plan: plan, apply: apply, pending: pending, render: render, mod: mod, isAsi: isAsi, rageUses: rageUses, rageDmg: rageDmg, masteryCount: masteryCount };
 });
