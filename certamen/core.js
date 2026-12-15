@@ -133,7 +133,7 @@ function recentKeyOf(w){
 // vaker terug, onafhankelijk van hoe groot de pool is — maar nooit meteen
 // opnieuw, want de recent-uitsluiting geldt ook voor hen.
 const HW_LOCAL_KEY = "certamen_hard_words";
-const HW_MAX_SCORE = 6, HW_MAX_WORDS = 150, HW_SHARE = 0.3;
+const HW_MAX_SCORE = 6, HW_MAX_WORDS = 150, HW_SHARE = 0.15, HW_SHARE_PER_WORD = 0.0075;
 function hwIdent(){
   const id = (typeof profileIdentity==="function") ? profileIdentity() : null;
   return (id && id.klascode && id.leerlingcode) ? id : null;
@@ -191,13 +191,46 @@ function pickFresh(pool, chanOrOpts, weightFn){
     if(win>0){ const f = pool.filter(w=>!excl.has(recentKeyOf(w))); if(f.length) avail = f; }
   }
   let w = null;
-  if(hard && Math.random()<HW_SHARE){
+  if(hard){
     const hs = avail.filter(x=>hard[recentKeyOf(x)]>0);
-    if(hs.length) w = pickWeighted(hs, x=>hard[recentKeyOf(x)]-1);
+    // Adaptief aandeel (2026-12-15): elk moeilijk woord claimt ~0,75% kans, met
+    // een plafond van HW_SHARE. Een volle lijst (150 woorden) nam eerst 30% van
+    // alle vragen in beslag, waardoor de rest van de pool nauwelijks aan bod kwam.
+    const share = Math.min(HW_SHARE, hs.length*HW_SHARE_PER_WORD);
+    if(hs.length && Math.random()<share) w = pickWeighted(hs, x=>hard[recentKeyOf(x)]-1);
   }
-  if(!w) w = pickWeighted(avail, weightFn);
+  // Nieuwe woorden voorrang: alleen voor de speler op dit toestel (geen eigen
+  // `hard`-kaart meegegeven), want de teller staat lokaal.
+  const seen = o.hard===undefined ? seenMap() : null;
+  if(!w){
+    const wf = seen
+      ? x=>(weightFn?(weightFn(x)||0):0) + (({0:SEEN_BONUS,1:SEEN_BONUS/2})[seen[recentKeyOf(x)]||0]||0)
+      : weightFn;
+    w = pickWeighted(avail, wf);
+  }
+  if(seen) seenNote(seen, recentKeyOf(w));
   if(recent){ recent.push(recentKeyOf(w)); if(recent.length>RECENT_MAX) recent.shift(); }
   return w;
+}
+// Hoe vaak is een woord deze speler (op dit toestel) al gevraagd? Alleen 0/1/2+
+// is van belang, dus de teller stopt bij 2. Per leerlingcode gescheiden.
+const SEEN_BONUS = 5, SEEN_MAX_KEYS = 4000;
+let _seenCache = null, _seenCacheKey = null;
+function seenStorageKey(){ const id = hwIdent(); return "certamen_seen_"+(id?id.klascode+"_"+id.leerlingcode:"anon"); }
+function seenMap(){
+  const k = seenStorageKey();
+  if(_seenCacheKey!==k){
+    try{ _seenCache = JSON.parse(localStorage.getItem(k)||"{}")||{}; }catch(e){ _seenCache = {}; }
+    _seenCacheKey = k;
+  }
+  return _seenCache;
+}
+function seenNote(map, key){
+  const n = map[key]||0;
+  if(n>=2) return;
+  map[key] = n+1;
+  if(Object.keys(map).length>SEEN_MAX_KEYS) return; // niet onbeperkt laten groeien
+  try{ localStorage.setItem(seenStorageKey(), JSON.stringify(map)); }catch(e){}
 }
 function makeQuestion(pool, weightFn, distractorPool, chan){
   const w = pickFresh(pool, chan, weightFn);
