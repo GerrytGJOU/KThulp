@@ -49,6 +49,12 @@ t("laagste HP: alleen een dieper punt telt, zonder statistieken gebeurt er niets
   eq(S.updateLow(st).stats.low, { Tharon: { hp: 16, max: 36 }, Bauldog: { hp: 25, max: 31 } });
   eq(S.updateLow({ pcs: st.pcs }).stats, undefined);
 });
+t("scherm: Friendly Fire en woorden per beurt, geen Rage meer", () => {
+  const h = S.html({ stats: { log: { r1: { pc: { Tharon: { ff: 7, rage: 3 } } } } }, names: ["Tharon"], messages: [{ type: "action", author: "Tharon", text: "een twee drie vier" }, { type: "action", author: "Tharon", text: "vijf zes" }] });
+  ["Friendly Fire", "Woorden per beurt", "7"].forEach(x => { if (h.indexOf(x) < 0) throw new Error("mist " + x); });
+  if (h.indexOf("Rage") >= 0) throw new Error("Rage hoort weg");
+  if (h.indexOf('<span class="vl">3</span>') < 0) throw new Error("gemiddelde 3 woorden verwacht");
+});
 t("scherm: trefzekerheid, redders, reizen en bekenden", () => {
   const h = S.html({ stats: { departed: { y: 3018, m: 10, d: 30 }, saved: { linde: { who: "Linde", by: ["Tharon"] } }, log: { r1: { pc: { Tharon: { att: 4, hits: 3 } } } } }, names: ["Tharon"], calendar: { y: 3018, m: 11, d: 5 }, npcs: { A: {}, B: { group: "Gevangenen" } }, map: { visited: { x: { name: "Bree", locs: { a: true, b: true }, first: { d: 1, m: 11, y: 3018 } } } }, messages: [] });
   ["75%", "3 van 4", "Linde", "Bree", "bekenden", "dagen op reis", "plekken bezocht"].forEach(x => { if (h.indexOf(x) < 0) throw new Error("mist " + x); });

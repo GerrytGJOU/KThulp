@@ -3,7 +3,7 @@
 
    Twee bronnen:
    1. De Stand, sleutel `stats` (bijgehouden door de DM, gaat dus mee met Terug en de Stand-versies):
-      stats = { start:{y,m,d}, departed:{y,m,d}, low:{ Wulfgrim:{hp,max} }, saved:{ sleutel:{who,how,by:[...]} }, log:{ r231:{ fight:"De holle weg", pc:{ Wulfgrim:{dmg,hit,att,hits,kills,ko,heal,healn,taken,arrows,practice,rage} },
+      stats = { start:{y,m,d}, departed:{y,m,d}, low:{ Wulfgrim:{hp,max} }, saved:{ sleutel:{who,how,by:[...]} }, log:{ r231:{ fight:"De holle weg", pc:{ Wulfgrim:{dmg,hit,att,hits,kills,ko,heal,healn,taken,arrows,practice,ff} },
                 money:{ found:{gp,sp,cp}, lost:{...}, given:{...} }, foes:{ killed, captured, freed } } } }
       Eén regel per ronde van de acties (sleutel r<ronde>); de app telt alles op, dus niemand hoeft totalen bij te houden.
       `low` (laagste HP ooit) zet claude-dm.js zelf bij elke apply en state-patch (updateLow).
@@ -16,7 +16,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const FIELDS = ["dmg", "hit", "att", "hits", "kills", "ko", "heal", "healn", "taken", "arrows", "practice", "rage"];
+  const FIELDS = ["dmg", "hit", "att", "hits", "kills", "ko", "heal", "healn", "taken", "arrows", "practice", "ff"];
   const COINS = ["gp", "sp", "cp"];
   const FOES = ["killed", "captured", "freed"]; /* lot van de vijanden: gedood, gevangen genomen, laten gaan of gevlucht */
   const obj = x => (x && typeof x === "object" && !Array.isArray(x)) ? x : {};
@@ -72,7 +72,7 @@
       if (!m || m.type !== "action") return;
       const who = short(obj(names)[m.author] || m.author); if (!who) return;
       const r = pc[who] || (pc[who] = { actions: 0, words: 0, nat20: 0, nat1: 0, best: 0, bestLabel: "" });
-      r.actions++; r.words += wordCount(m.text);
+      r.actions++; r.words += wordCount(m.text); r.avg = Math.round(r.words / r.actions);
       d20Rolls(m.text).forEach(x => {
         if (x.nat === 20) r.nat20++;
         if (x.nat === 1) r.nat1++;
@@ -211,14 +211,15 @@
       board("💥", "Grootste klap", t.pc, "hit", "", "Meeste schade met één aanval") +
       board("🕊️", "Gespaard", t.pc, "ko", "", "Bewusteloos geslagen of tot overgave gebracht") +
       board("✚", "Genezen", t.pc, "heal", "HP", "HP teruggegeven aan anderen", n => val(t.pc, "healn")(n) ? "(" + val(t.pc, "healn")(n) + "× geholpen)" : "") +
+      board("🤦", "Friendly Fire", t.pc, "ff", "", "Schade aan eigen partyleden") +
       board("🛡️", "Klappen geïncasseerd", t.pc, "taken", "HP", "Zelf opgelopen schade") +
       edge() +
       (saved.length ? card("🛟", "Redders", "Mensen bevrijd, gered of geholpen", rank(names, savedBy).map((r, i, all) => ({ name: r.name, place: r.v ? r.place : 0, text: r.v + " ×", width: all[0].v ? r.v / all[0].v * 100 : 0 }))) : "") +
-      board("🔥", "Keer in Rage", t.pc, "rage", "×", "") +
       (m ? board("✨", "Natural 20's", m, "nat20", "×", "") +
         board("🫠", "Natural 1's", m, "nat1", "×", "") +
         board("🎲", "Hoogste worp", m, "best", "", "d20 met bonus", n => (m[n] && m[n].bestLabel) || "") +
-        board("💬", "Meest aan het woord", m, "words", "", "Aantal woorden in de acties", n => m[n] ? m[n].actions + " beurten" : "")
+        board("💬", "Meest aan het woord", m, "words", "", "Aantal woorden in de acties", n => m[n] ? m[n].actions + " beurten" : "") +
+        board("📝", "Woorden per beurt", m, "avg", "", "Gemiddeld aantal woorden per actie")
         : '<div class="card"><p>Worpen en beurten tellen…</p></div>') +
       '</div>';
 

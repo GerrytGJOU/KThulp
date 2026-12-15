@@ -208,17 +208,17 @@ De spelers zien onder Meer → "Statistieken" ranglijsten per personage (`dnd/st
 - Gebeurt er in een beurt iets telbaars, zet dan in **dezelfde beurt-JSON** `statePatch.stats.log.r<N>`, met N = de ronde van de acties die je verwerkt (de ronde uit `context`, niet N+1):
 ```json
 "stats": {"log": {"r231": {"fight": "De holle weg", "pc": {
-  "Wulfgrim": {"dmg": 32, "kills": 2, "hit": 16, "rage": 1},
+  "Wulfgrim": {"dmg": 32, "kills": 2, "hit": 16},
   "Tharon": {"dmg": 23, "hit": 23, "arrows": 1, "taken": 6}},
   "money": {"found": {"gp": 34, "sp": 6}}}}}
 ```
-- Velden per personage (alleen wat niet 0 is): `dmg` schade die raak was (inclusief niet-dodelijke en extra schade zoals Hunter's Mark en Dreadful Strike), `hit` de grootste schade van één aanval, `kills` de laatste klap op een vijand, `ko` bewusteloos geslagen of tot overgave gebracht, `heal` HP teruggegeven aan een ander (niet zichzelf), `healn` aantal keren geholpen, `taken` HP die het personage verloor, `arrows` pijlen in een gevecht of op een doel, `practice` oefenpijlen, `rage` keer dat een Rage begint.
+- Velden per personage (alleen wat niet 0 is): `dmg` schade die raak was (inclusief niet-dodelijke en extra schade zoals Hunter's Mark en Dreadful Strike), `hit` de grootste schade van één aanval, `kills` de laatste klap op een vijand, `ko` bewusteloos geslagen of tot overgave gebracht, `heal` HP teruggegeven aan een ander (niet zichzelf), `healn` aantal keren geholpen, `taken` HP die het personage verloor, `arrows` pijlen in een gevecht of op een doel, `practice` oefenpijlen, `ff` Friendly Fire: schade die dit personage aan een partylid of metgezel deed (bv. een eigen spreuk of schot dat een medespeler raakt).
 - Trefzekerheid: `att` = aantal aanvalsworpen van het personage in deze ronde, `hits` = hoeveel daarvan raak waren (geen saves, initiative of oefenschoten).
 - Red, bevrijd of help je de spelers iemand helpen: `statePatch.stats.saved.<sleutel>` = `{"who":"Linde","how":"bevrijd uit de schaapskooi","by":["Wulfgrim","Tharon"]}` (eigen sleutel per redding; alleen als het echt gelukt is).
 - Lot van de vijanden: `foes` = `{"killed":2,"captured":1,"freed":1}` naast `pc`, voor alle vijanden (ook wie door een metgezel viel; dieren niet). Tel elke vijand één keer, zodra zijn lot vaststaat. Verandert dat later (een gevangene wordt losgelaten of gedood), pas dan de oude regel aan met `state-patch`.
 - `money`: `found` (buit en beloningen), `lost` (afgepakt of verloren), `given` (weggegeven of uitgegeven), elk met `gp`, `sp`, `cp`. Ook buiten een gevecht. Wisselen is geen van drieën.
 - Gebruik voor `fight` dezelfde naam in alle rondes van één gevecht. Alleen wat met dobbelstenen is bepaald: verzin geen schade. Tel per ronde, nooit totalen; de app telt op. Vergeet niet de schade die uit jouw eigen worpen komt (saves tegen een spreuk van een speler, zoals Hail of Thorns, ook op omstanders). Gooide een speler bij een treffer geen schade, vraag die dan in `nextTurn.checks` of bepaal hem met de voorgegooide dobbelstenen; laat hem niet ongeteld.
-- Krijgt Bauldog (of een ander) schade door een spreuk van een medespeler, dan telt dat bij `taken`, niet bij `dmg` van de schutter.
+- Krijgt Bauldog (of een ander) schade door een spreuk van een medespeler, dan telt dat bij `taken` van de getroffene en bij `ff` van de schutter, niet bij `dmg`.
 - `apply` waarschuwt als er aanvallen in de acties staan maar de regel ontbreekt. Vergeten? Vul aan met `state-patch`. `stats.start` en `stats.departed` (vertrek uit Rivendell) staan al; natural 20's en 1's, woorden, dagen, bekenden, bezochte plekken, geld op zak en het laagste HP (`stats.low`, zet `apply` zelf) komen vanzelf.
 - Na een wijziging aan `dnd/stats.js`: `node dnd/tools/test-stats.js`.
 
