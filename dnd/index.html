@@ -609,15 +609,46 @@ function notifyOn(){try{return localStorage.getItem('dnd_notify')!=='0'}catch(e)
 function beep(){
   try{const A=window.AudioContext||window.webkitAudioContext; if(!A) return; const c=new A(), o=c.createOscillator(), g=c.createGain(); o.type='sine'; o.frequency.value=880; g.gain.setValueAtTime(0.0001,c.currentTime); g.gain.exponentialRampToValueAtTime(0.25,c.currentTime+0.02); g.gain.exponentialRampToValueAtTime(0.0001,c.currentTime+0.5); o.connect(g); g.connect(c.destination); o.start(); o.frequency.setValueAtTime(1175,c.currentTime+0.18); o.stop(c.currentTime+0.55); setTimeout(()=>c.close(),900)}catch(e){}
 }
-function stopPing(){ if(pingTimer){clearInterval(pingTimer);pingTimer=null} document.title=titleBase }
+/* tabbladicoon: emoji als favicon tijdens het knipperen, daarna terug naar het gewone icoon */
+function setFavEmoji(e){
+  try{
+    const old=document.getElementById('favping'); if(old) old.remove();
+    const orig=document.querySelectorAll('link[rel="icon"]:not(#favping)');
+    if(!e){ document.querySelectorAll('link[data-fp]').forEach(l=>{l.setAttribute('rel','icon'); delete l.dataset.fp}); return; }
+    orig.forEach(l=>{l.dataset.fp='1'; l.setAttribute('rel','x-off-icon')}); /* gewone iconen even uit, zodat alleen de emoji telt */
+    const x=document.createElement('link'); x.id='favping'; x.rel='icon'; x.type='image/svg+xml';
+    x.href='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><text x="32" y="52" font-size="52" text-anchor="middle">'+e+'</text></svg>'); document.head.appendChild(x);
+  }catch(err){}
+}
+/* ander geluid voor Gerben: drie dalende tonen, 'iedereen is klaar' */
+function beepAllIn(){
+  try{const A=window.AudioContext||window.webkitAudioContext; if(!A) return; const c=new A(), g=c.createGain(); g.connect(c.destination); const t0=c.currentTime;
+    [[523,0],[392,0.2],[262,0.4]].forEach(([f,d])=>{const o=c.createOscillator(); o.type='triangle'; o.frequency.value=f; o.connect(g); o.start(t0+d); o.stop(t0+d+0.18)});
+    g.gain.setValueAtTime(0.0001,t0); g.gain.exponentialRampToValueAtTime(0.3,t0+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t0+0.8); setTimeout(()=>c.close(),1200)}catch(e){}
+}
+function stopPing(){ if(pingTimer){clearInterval(pingTimer);pingTimer=null} document.title=titleBase; setFavEmoji(null) }
+function pingAllIn(){
+  if(!notifyOn()) return; beepAllIn(); try{navigator.vibrate&&navigator.vibrate([200,80,200,80,200])}catch(e){}
+  if(document.hidden){
+    let on=false; stopPing(); setFavEmoji('🎲'); pingTimer=setInterval(()=>{on=!on; document.title=on?'🎲 Iedereen is klaar · '+uiName():titleBase},1000);
+    if('Notification' in window&&Notification.permission==='granted'){try{new Notification(uiName()+': alle spelers zijn klaar',{body:'De DM mag de volgende beurt spelen.',tag:'dnd-allin'})}catch(e){}}
+  }
+}
 function ping(t){
   if(!notifyOn()) return; beep(); try{navigator.vibrate&&navigator.vibrate([120,60,120])}catch(e){}
   if(document.hidden){
-    let on=false; stopPing(); pingTimer=setInterval(()=>{on=!on; document.title=on?'🔔 Jouw beurt · '+uiName():titleBase},1000);
+    let on=false; stopPing(); setFavEmoji('🔔'); pingTimer=setInterval(()=>{on=!on; document.title=on?'🔔 Jouw beurt · '+uiName():titleBase},1000);
     if('Notification' in window&&Notification.permission==='granted'){try{new Notification(uiName()+': jouw beurt',{body:String((t&&t.prompt)||'Je bent aan de beurt'),tag:'dnd-turn'})}catch(e){}}
   }
 }
+/* alleen Gerben: de laatste speler heeft ingevuld en de beurt staat bij Claude (hij moet de DM laten spelen) */
+function maybePingAllIn(oldT,newT){
+  if(!me||me.name!=='Gerben'||!newT||newT.status!=='claude'||!oldT||oldT.status!=='waiting') return;
+  const aw=oldT.awaiting?Object.keys(oldT.awaiting):[]; if(aw.length===1&&aw[0]===me.name&&!document.hidden) return; /* ik was zelf de laatste, en kijk al mee */
+  pingAllIn();
+}
 function maybePing(oldT,newT){
+  maybePingAllIn(oldT,newT);
   if(!me||!newT||newT.status!=='waiting'||!newT.awaiting||!newT.awaiting[me.name]||newT.reopened===me.name) return;
   const was=oldT&&oldT.round===newT.round&&oldT.status==='waiting'&&oldT.awaiting&&oldT.awaiting[me.name]; if(was) return;
   const mine=pending[me.uid]; if(mine&&mine.round===newT.round) return;
