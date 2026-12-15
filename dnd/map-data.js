@@ -11,15 +11,18 @@
   /* id, naam, [x, y], regio, aliassen (kleine letters, deelstring-match), optioneel: fictional (campagne-eigen plaats) */
   const P = (id, name, x, y, region, alias, extra) => Object.assign({ id: id, name: name, x: x, y: y, region: region, alias: alias || [] }, extra || {});
   const PLACES = [
-    P("rivendell", "Rivendell (Imladris)", 985, 295, "REG-RIVENDELL", ["rivendell", "imladris", "last homely house", "gastvrije huis", "laatste gastvrije"]),
-    P("bree", "Bree", 757, 313, "REG-ERIADOR", ["bree", "prancing pony", "dansende pony"]),
+    P("rivendell", "Rivendell (Imladris)", 974, 293, "REG-RIVENDELL", ["rivendell", "imladris", "last homely house", "gastvrije huis", "laatste gastvrije"]),
+    P("bree", "Bree", 736, 312, "REG-ERIADOR", ["bree", "prancing pony", "dansende pony"]),
     P("hobbiton", "De Shire (Hobbiton)", 655, 330, "REG-SHIRE", ["shire", "hobbiton", "bag end", "hobbitstee", "bij de waterkant"]),
     P("grey_havens", "Grey Havens (Mithlond)", 530, 293, "REG-ERIADOR", ["grey havens", "mithlond", "grijze havens"]),
-    P("weathertop", "Weathertop (Amon Sûl)", 845, 285, "REG-ERIADOR", ["weathertop", "amon sul", "amon sûl", "windbergen"]),
+    P("weathertop", "Weathertop (Amon Sûl)", 858, 286, "REG-ERIADOR", ["weathertop", "amon sul", "amon sûl", "windbergen"]),
+    P("weather_hills", "De Weather Hills", 800, 285, "REG-ERIADOR", ["weather hills", "weerheuvels"]),
+    P("last_bridge", "De Last Bridge (Hoarwell)", 892, 292, "REG-ERIADOR", ["last bridge", "laatste brug", "hoarwell", "mitheithel"]),
+    P("ford_bruinen", "De Ford van Bruinen", 960, 302, "REG-RIVENDELL", ["ford of bruinen", "ford van bruinen", "bruinen", "loudwater", "doorwaadbare plaats"]),
     P("fornost", "Fornost", 735, 232, "REG-ERIADOR", ["fornost", "norbury"]),
     P("tharbad", "Tharbad", 770, 445, "REG-ERIADOR", ["tharbad"]),
     P("midgewater", "Midgewater-moeras", 778, 293, "REG-ERIADOR", ["midgewater", "muggenmoeras"]),
-    P("trollshaws", "De Trollshaws", 940, 290, "REG-ERIADOR", ["trollshaws", "trollenbossen", "east bridge", "last bridge", "laatste brug"]),
+    P("trollshaws", "De Trollshaws", 940, 290, "REG-ERIADOR", ["trollshaws", "trollenbossen", "east bridge"]),
     P("drie_elzen", "Huis van de Drie Elzen", 895, 309, "REG-ERIADOR", ["drie elzen", "three elms", "huis van de drie"], { fictional: true }),
     P("oude_brug", "De oude brug en de holle wilg", 913, 317, "REG-ERIADOR", ["de oude brug", "oude brug", "holle wilg"], { fictional: true }),
     P("schaapskooi", "De oude schaapskooi", 929, 309, "REG-ERIADOR", ["schaapskooi"], { fictional: true }),
@@ -53,7 +56,7 @@
   ];
   /* middelpunten van de regio's in het wereldregister (terugval als een plaats niet bekend is) */
   const REGIONS = {
-    "REG-RIVENDELL": { name: "Rivendell", x: 985, y: 295, primary: "rivendell" }, "REG-ERIADOR": { name: "Eriador", x: 780, y: 340, primary: "bree" }, "REG-SHIRE": { name: "De Shire", x: 655, y: 330, primary: "hobbiton" },
+    "REG-RIVENDELL": { name: "Rivendell", x: 974, y: 293, primary: "rivendell" }, "REG-ERIADOR": { name: "Eriador", x: 780, y: 340, primary: "bree" }, "REG-SHIRE": { name: "De Shire", x: 655, y: 330, primary: "hobbiton" },
     "REG-MISTY": { name: "De Misty Mountains", x: 1010, y: 380, primary: "hoge_pas" }, "REG-ANDUIN": { name: "De Vales van Anduin", x: 1068, y: 340, primary: "anduin_vales" }, "REG-MIRKWOOD": { name: "Mirkwood", x: 1180, y: 262, primary: "mirkwood" },
     "REG-EREBOR": { name: "Erebor en Dale", x: 1257, y: 190, primary: "erebor" }, "REG-ROHAN": { name: "Rohan", x: 1000, y: 650, primary: "edoras" }, "REG-GONDOR": { name: "Gondor", x: 1200, y: 790, primary: "minas_tirith" }
   };
