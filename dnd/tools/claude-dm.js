@@ -42,6 +42,7 @@ let MAPL = null; /* kaartlaag van de setting van deze campagne (null = geen kaar
 function buildMapLib(S) { const m = S.map; if (!m || m.enabled === false) return null; if (m.maps) return MapLib.make(m); return MapLib.make(MapLib.fromLegacy(MapData)); }
 const PT = require("../partytable.js");
 const Gasten = require("../gasten.js");
+const Sprekers = require("../sprekers.js"); /* {{Naam}}-markeringen aan het begin van een alinea */
 
 /* ---------- Firebase CLI ---------- */
 function fb(args) {
@@ -296,7 +297,7 @@ function cmdContext(cid, flags) {
   out.push("# KARAKTERBLADEN\n" + vals(chars).filter(c => c.player).map(c => isGen(c) ? genText(c) : sheetText(c)).join("\n") || "(geen)");
   out.push("# SAMENVATTINGEN\n" + (sortedVals(sums).map(s => "(ronde " + s.fromRound + "-" + s.toRound + ") " + s.text).join("\n") || "(geen)"));
   Sturing.dmBlocks(mem).forEach(b => out.push(b)); /* herinneringen, grenzen en feedback van de spelers */
-  out.push("# BEKENDE NPC'S (exacte namen voor speakers)\n" + (vals(npcs).filter(n => !n.forPlayer).map(n => n.name).join(", ") || "(geen)"));
+  out.push("# BEKENDE NPC'S (exacte namen voor speakers en voor de {{Naam}}-markering aan het begin van elke alinea met directe rede; {{-}} = bewust geen portret)\n" + (vals(npcs).filter(n => !n.forPlayer).map(n => n.name).join(", ") || "(geen)"));
   const hayV = (JSON.stringify(state) + " " + sortedVals(msgs).slice(-10).map(m => m.text).join(" ") + " " + pend.map(p => p.text).join(" ") + " " + Object.values(notes).join(" ")).toLowerCase();
   const visN = vals(npcs).filter(n => !n.forPlayer && n.visual && n.name && hayV.includes(String(n.name).toLowerCase()));
   out.push("# UITERLIJK VAN NPC'S IN BEELD (veld visual; beschrijf uiterlijk altijd hiernaar, verzin geen kleur, leeftijd of kleding die ermee botst; bij twijfel niets noemen)\n" + (visN.map(n => "- " + n.name + ": " + String(n.visual).replace(/\n+/g, " ").slice(0, 320)).join("\n") || "(geen)"));
@@ -326,7 +327,7 @@ function parseDM(o, names, chars, presence, round) {
   o.logEntries = Array.isArray(o.logEntries) ? o.logEntries : [];
   o.place = (typeof o.place === "string" && MAPL && MAPL.byId[o.place]) ? o.place : null;
   o.worldDelta = (o.worldDelta && typeof o.worldDelta === "object" && !Array.isArray(o.worldDelta)) ? o.worldDelta : null;
-  o.speakers = Array.isArray(o.speakers) ? o.speakers.filter(s => typeof s === "string").slice(0, 4) : [];
+  o.speakers = Array.isArray(o.speakers) ? o.speakers.filter(s => typeof s === "string").slice(0, 12) : [];
   o.newNpcs = Array.isArray(o.newNpcs) ? o.newNpcs.filter(n => n && typeof n.name === "string" && n.name.trim()) : [];
   o.rolls = Array.isArray(o.rolls) ? o.rolls.filter(r => r && typeof r.who === "string" && typeof r.what === "string" && r.total != null && isFinite(Number(r.total))).slice(0, 12).map(r => ({ who: r.who.slice(0, 40), what: r.what.slice(0, 40), natural: (r.natural != null && isFinite(Number(r.natural))) ? Number(r.natural) : null, mod: isFinite(Number(r.mod)) ? Number(r.mod) : 0, total: Number(r.total), dice: r.dice ? String(r.dice).slice(0, 20) : "", result: r.result ? String(r.result).slice(0, 30) : "", target: (r.target != null && isFinite(Number(r.target))) ? Number(r.target) : null })) : [];
   o.extraLocations = (Array.isArray(o.extraLocations) ? o.extraLocations : []).filter(x => x && typeof x.name === "string" && x.name.trim()).slice(0, 3).map(x => ({ name: x.name.trim().slice(0, 80), description: String(x.description || "").slice(0, 400), visual: String(x.visual || "").slice(0, 1500) }));
@@ -346,6 +347,20 @@ function parseDM(o, names, chars, presence, round) {
 }
 /* alleen de personages van deze campagne (campaignIndex/{id}/party = {speler: sleutel}); zonder party (oud verhaal): alles */
 function partyFilter(chars, party) { if (!party) return chars; const keys = Object.values(party); return Object.fromEntries(Object.entries(chars).filter(([k]) => keys.includes(k))); }
+/* Controle van de {{Naam}}-markeringen in een vertelling. Kapotte markering: fout (niets wordt opgeslagen). Onbekende naam: duidelijke waarschuwing.
+   Geeft de namen uit de markeringen terug (voor de controle of de spreker in de scène is). */
+function checkMarkers(cid, text, chars, extra, flags) {
+  if (!Sprekers.has(text) && !/\{\{|\}\}/.test(text)) { Sprekers.check(text, {}).warnings.forEach(w => console.log("let op (sprekers):", w)); return []; }
+  const known = {}, add = (n, v) => { if (n) known[slug(n)] = { name: String(n) }; };
+  Object.entries(get("/dnd/" + T(cid, "npcs")) || {}).forEach(([k, v]) => { if (v && v.name) known[k] = { name: v.name }; });
+  vals(chars).forEach(c => c && add(c.name)); (extra || []).forEach(add);
+  const world = get("/dnd/" + cp(cid, "world")); if (world) Object.values(world.npcs || {}).forEach(n => n && add(n.name));
+  const r = Sprekers.check(text, known);
+  if (r.errors.length) throw new Error("kapotte {{Naam}}-markering in de vertelling:\n- " + r.errors.join("\n- ") + "\nSchrijf {{Naam}} met twee accolades aan elke kant (of {{-}} voor geen portret) en probeer opnieuw (niets is opgeslagen).");
+  r.unknown.forEach(u => console.log("let op (sprekers): onbekende naam {{" + u.name + "}} in de alinea \"" + u.para + "\": geen portret (typfout? gebruik de naam uit de NPC-lijst, of {{-}}). Verbeter dit met retell."));
+  r.warnings.forEach(w => console.log("let op (sprekers):", w));
+  return [...new Set(String(text).split(/\n\s*\n/).map(Sprekers.markerOf).filter(n => n && n !== "-"))];
+}
 function cmdApply(cid, file, flags) {
   useSetting(cid);
   const turn = get("/dnd/" + cp(cid, "turn"));
@@ -357,6 +372,7 @@ function cmdApply(cid, file, flags) {
   const chars = partyFilter(get("/dnd/characters") || {}, party);
   const names = party ? Object.keys(party) : [...new Set([...vals(get("/dnd/" + cp(cid, "players"))), ...vals(chars).map(c => c.player).filter(Boolean)])];
   const out = parseDM(JSON.parse(fs.readFileSync(file, "utf8")), names, chars, (get("/dnd/campaignIndex/" + cid + "/presence")) || null, round);
+  const markNames = checkMarkers(cid, out.narration, chars, out.newNpcs.map(n => n.name), flags);
   const pendE = Object.entries(get("/dnd/" + cp(cid, "pending")) || {}).filter(([k, p]) => p.round === round);
   const pend = pendE.map(e => e[1]).sort((a, b) => a.t - b.t);
   { const ec = World.echoCheck(out.narration, pend.map(p => p.text)); if (ec && !flags.force) throw new Error("De vertelling herhaalt letterlijk wat een speler zei of deed (\"" + ec + "\"). Laat de wereld reageren met nieuwe informatie; niets is opgeslagen."); }
@@ -382,7 +398,7 @@ function cmdApply(cid, file, flags) {
   up[cp(cid, "messages/" + nk)] = nm;
   const world = get("/dnd/" + cp(cid, "world"));
   let wplan = null;
-  if (world) { const sp = World.checkSpeakers(world, out.speakers, out.worldDelta && out.worldDelta.region); if (sp.errors.length) throw new Error("sprekers ongeldig:\n- " + sp.errors.join("\n- ") + "\nCorrigeer het JSON-bestand en probeer opnieuw (niets is opgeslagen)."); }
+  if (world) { const sp = World.checkSpeakers(world, [...new Set(out.speakers.concat(markNames))], out.worldDelta && out.worldDelta.region); if (sp.errors.length) throw new Error("sprekers ongeldig:\n- " + sp.errors.join("\n- ") + "\nCorrigeer het JSON-bestand en probeer opnieuw (niets is opgeslagen)."); }
   if (world && out.worldDelta) {
     const v = World.validateDelta(world, out.worldDelta, { round: round + 1, partyLevel: World.partyLevel(chars), hasPortrait: n => { try { return !!get("/dnd/" + T(cid, "npcs") + "/" + slug(n.name) + "/img"); } catch (e) { return false; } } });
     if (!v.ok) throw new Error("worldDelta ongeldig:\n- " + v.errors.join("\n- ") + "\nCorrigeer het JSON-bestand en probeer opnieuw (niets is opgeslagen).");
@@ -448,6 +464,7 @@ function cmdRetell(cid, file, flags) {
   const text = fs.readFileSync(file, "utf8").trim(); if (!text) throw new Error("de nieuwe tekst is leeg");
   const turn = get("/dnd/" + cp(cid, "turn"));
   if ((!turn || turn.status !== "waiting") && !flags.force) throw new Error("De beurt wacht niet op de spelers (status " + (turn && turn.status) + "); niets is gewijzigd.");
+  { const idx = get("/dnd/campaignIndex/" + cid) || {}, allChars = get("/dnd/characters") || {}; checkMarkers(cid, text, partyFilter(allChars, idx.party || null), [], flags); }
   const msgs = get("/dnd/" + cp(cid, "messages"), "--order-by-key --limit-to-last 20") || {};
   const k = Object.keys(msgs).sort().reverse().find(x => msgs[x].type === "narration"); if (!k) throw new Error("geen vertelling gevonden");
   const nums = t => String(t).match(/[0-9]+/g) || [], missing = [...new Set(nums(msgs[k].text).filter(n => nums(text).indexOf(n) < 0))];

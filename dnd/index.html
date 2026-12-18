@@ -496,6 +496,7 @@ header>span{display:flex;align-items:center}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script>
 <script src="world.js?v=19"></script>
+<script src="sprekers.js?v=1"></script>
 <script src="items.js?v=8"></script>
 <script src="voorraad.js?v=2"></script>
 <script src="map-data.js?v=3"></script>
@@ -1162,7 +1163,7 @@ function feedbackButtons(k){
 function saveFailed(e){alert('Opslaan mislukt: '+e.message)}
 function writeFeedback(k,dir,note){
   const m=msgs.find(x=>x._k===k); if(!m) return Promise.resolve();
-  return db.ref(cp('memories/'+DNDSturing.feedbackKey(k,me.uid))).set(DNDSturing.feedback({dir,msg:k,round:m.round,by:me.name,narration:m.text,note},Date.now())).catch(saveFailed);
+  return db.ref(cp('memories/'+DNDSturing.feedbackKey(k,me.uid))).set(DNDSturing.feedback({dir,msg:k,round:m.round,by:me.name,narration:DNDSprekers.strip(m.text),note},Date.now())).catch(saveFailed);
 }
 /* nog een keer dezelfde knop haalt de feedback weer weg */
 function setFeedback(k,dir){
@@ -1311,7 +1312,7 @@ function renderGame(){
     const pts=portraitsFor(m);
     let who=m.type==='narration'?'De DM':m.type==='system'?'':esc(m.author||'');
     if(m.type==='action'||m.type==='pass'){const pc=Object.values(chars||{}).find(c=>c&&c.name&&c.player===m.author); if(pc) who=esc(pc.name)+' ('+esc(m.author)+')';}
-    let txt=m.text||''; const wm=[];
+    const rawTxt=m.text||'', mk=m.type==='narration'&&DNDSprekers.has(rawTxt); let txt=DNDSprekers.strip(rawTxt); const wm=[];
     if(m.type==='action') BattleMapChips(txt).forEach(x=>wm.push(x));
     if(m.type==='action') txt=BMUI.strip(txt).replace(/\s*\[worp:\s*([^\]]*)\]/gi,(x,y)=>{wm.push(y.trim());return ''});
     const chips=(m.rolls||[]).map(rollChip).concat(wm.map(w=>'<span class="rc">'+(w.indexOf('👣')===0||w.indexOf('✨')===0?'':'🎲 ')+esc(w)+'</span>')).join('');
@@ -1320,7 +1321,10 @@ function renderGame(){
     const ptHtml=p=>'<div class="pts"><img class="pt" src="'+npcs[p[0]].img+'" data-zoom="'+p[0]+'" alt="'+esc(p[1])+'" title="'+esc(p[1])+'"><div class="ptn">'+esc(ptName(p[1]))+'</div></div>';
     let inner;
     const seen=new Set(), story=t=>m.type==='narration'?link(md(t),seen):md(t);
-    if(m.type==='narration'&&pts.length){
+    if(mk){
+      /* nieuwe methode: elke alinea heeft een {{Naam}} of {{-}}; alleen die krijgt een portret */
+      inner=DNDSprekers.blocks(rawTxt,npcs).map(x=>{const bd=story(x.b); return x.pt?'<div class="mrow">'+ptHtml(x.pt)+'<div class="mtxt">'+bd+'</div></div>':'<div class="mpar">'+bd+'</div>'}).join('')+(chips?'<div class="rolls">'+chips+'</div>':'')+chg;
+    } else if(m.type==='narration'&&pts.length){
       inner=narrBlocks(txt,pts).map(x=>{const bd=story(x.b); return x.pt&&npcs[x.pt[0]]&&npcs[x.pt[0]].img?'<div class="mrow">'+ptHtml(x.pt)+'<div class="mtxt">'+bd+'</div></div>':'<div class="mpar">'+bd+'</div>'}).join('')+(chips?'<div class="rolls">'+chips+'</div>':'')+chg;
     } else if(m.type==='narration') inner=story(txt)+(chips?'<div class="rolls">'+chips+'</div>':'')+chg;
     else if(pts.length) inner='<div class="mrow"><div class="pts"><img class="pt" src="'+npcs[pts[0][0]].img+'" data-zoom="'+pts[0][0]+'" alt="'+esc(pts[0][1])+'"></div><div class="mtxt">'+body+'</div></div>';
@@ -1591,7 +1595,7 @@ Regels:
   OPDRACHTEN ZIJN DE RUGGENGRAAT VAN HET VERHAAL, maar dwing niets af: niet elke beurt hoeft een opdracht vooruit te brengen. Een gesprek, een rustig moment of een kleine tussenscène mag gewoon zijn eigen ding doen, en je mag af en toe zelf een nieuwe opdracht pitchen (via een NPC, een gebeurtenis of een vondst). Alleen een echt NIEUWE SCÈNE (een andere plek, een groot nieuw gevecht of een nieuwe hoofdontwikkeling, dus niet zomaar een volgende beurt) sluit aan op minstens één open opdracht, een NPC-agenda of een backstory (aanhaken, verdiepen, verstoren of omkeren); verzin geen losstaande hoofdlijnen. Raakt een open opdracht heel lang niets, dan mag je op een natuurlijk moment een aanleiding, gevolg of tijdsdruk geven, maar forceer geen vervolg. Zet voltooide of vervallen opdrachten om naar completed of consequences. Wat een PC weet (knowledge) mag je terugspelen en belonen met logische vervolgstappen. 
 - Documenten in CANON die als DM-geheim of "NIET LEZEN ALS SPELER" gemarkeerd zijn, gebruik je voor planning, maar je onthult of citeert ze nooit letterlijk; laat geheimen alleen via het spel zelf blijken.
 - Is de ACTUELE STAND nog leeg ({}), begin dan met een statePatch die de beginsituatie uit D1 Wereldstatus / STAND #1 in canon overneemt. Een PC zonder uitgewerkt personage (zoals PC2 zolang B2 ontbreekt) speel je niet; vraag die speler eerst zijn personage te beschrijven.
-- Portretten: "speakers" = de namen van maximaal 2 NPC's die in deze beurt spreken of centraal staan. Gebruik EXACT de naam uit de lijst BEKENDE NPC'S als de NPC daar al in staat. "newNpcs" = elke NPC die in deze beurt voor het eerst optreedt en NIET in die lijst staat, met "visual": een concrete Engelse beschrijving voor een portret (soort/leeftijd, postuur, gezicht, huid, haar en baard, ogen, littekens, elk kledingstuk met kleur en materiaal, zichtbare uitrusting, uitdrukking). ${S.bookFigures} Geen geheimen in "visual".
+- Sprekers en portretten: elke alinea met directe rede (aanhalingstekens) begint met een markering {{Naam}} van degene die spreekt, bv. {{Rúna}} "Op de boerderij ziet niemand ze," zegt ze. Gebruik EXACT de naam uit de lijst BEKENDE NPC'S (of de naam van een speler-personage, of van een nieuwe NPC uit "newNpcs"). Is de spreker onbekend of naamloos (een boer, een stem in het donker), zet dan {{-}}: dan komt er bewust geen portret. Een alinea zonder markering krijgt GEEN portret. De markering staat alleen aan het begin van de alinea, één spreker per alinea, en wordt in de app verborgen; schrijf nooit een {{ zonder }}. Je mag alle sprekers in directe rede laten spreken, ook meer dan vier; de app toont het portret van precies de genoemde NPC. "speakers" = lijst van de namen van de NPC's die in deze beurt spreken of centraal staan (alleen voor de wereldcontrole). "newNpcs" = elke NPC die in deze beurt voor het eerst optreedt en NIET in die lijst staat, met "visual": een concrete Engelse beschrijving voor een portret (soort/leeftijd, postuur, gezicht, huid, haar en baard, ogen, littekens, elk kledingstuk met kleur en materiaal, zichtbare uitrusting, uitdrukking). ${S.bookFigures} Geen geheimen in "visual".
 - Passages en documenten met [V] zijn voorstellen: gebruik ze als ontwerp, maar presenteer ze niet als bestaande feiten of vaststaande personen zolang ze niet in het spel zijn geïntroduceerd; [B] is bestaand, [O] is open (niet invullen).
 - Wereldstatus: de app houdt een register met stabiele IDs (${S.idLegend}, NPC-, CMP- companions, MAIN-, SQ-, MQ-, PQ-, DQ- quests, CLK- klokken, FAC- facties, LOC- plaatsen, REG- regio's). Gebruik exact die IDs uit WERELDSTATUS. Wijzigingen in de wereld geef je in "worldDelta" (weglaten als er niets verandert): {"region":null (alleen een REG-id als de party echt naar een andere regio reist, en dan met time; de huidige regio staat in WERELDSTATUS),"time":{"to":{"y":${S.exYear},"m":10,"d":26},"reason":"...","worldTick":false},"npcs":[{"id":"NPC-E05","op":"create|update","set":{"name":"","status":"named","location":"LOC-...","canon":"N"},"reason":""}],"quests":[{"id":"DQ-0001","op":"create|update","set":{"status":"active"},"reason":""}],"clocks":[{"id":"CLK-A","delta":1,"reason":""}],"agendas":[{"id":"AG-NET-1","op":"create|thwart|pause|resume|delay","reason":"","days":5,"set":{"owner":"FAC-LOCAL","title":"","canon":"N","steps":[{"text":"","afterDays":7,"clock":[{"id":"CLK-B","delta":1}],"moves":[{"id":"NPC-E02","to":"${S.exRegA}"}],"quest":{"id":"SQ-02","to":"available"},"requires":{"id":"SQ-01","status":"completed"}}],"thwartedBy":[],"holdIfActive":[],"ifUnopposed":""}}],"reveals":[{"npc":"CMP-R01","layer":1,"reason":"wat er in het verhaal gebeurde"}],"companions":[{"id":"CMP-R03","op":"recruit|decline|depart|return|update|rest|level","level":0 (alleen bij op level),"mode":"permanent|etappe|temporary|contact|remote","reason":"","hp":{"delta":-5},"resources":{"Second Wind":{"delta":-1}},"conditions":{"add":[],"remove":[]},"evidence":"concrete ervaring","nextAction":"","obligation":{"text":"","due":{"y":${S.exYear},"m":11,"d":5}},"destination":"${S.exRegB}","returnIf":"","expectedReturn":{"y":${S.exYear},"m":12,"d":1},"kind":"short|long"}],"events":[{"type":"","summary":"","refs":{"npcs":[],"quests":[]},"divergence":false,"cause":""}]}. Regels: de tijd gaat nooit terug en sprongen van meer dan 21 dagen vereisen worldTick:true; NPC's reizen niet sneller dan de afstand tussen regio's toelaat; overleden NPC's keren niet terug; quests gaan dormant→available→active→completed|failed|expired|changed en een beëindigde quest start nooit opnieuw; klokken veranderen alleen met een reden en hoogstens ±2; een nieuwe quest (DQ-0001, DQ-0002, ...) heeft title, hook, region, ifIgnored, canon:"N" en expires {y,m,d} of open:true; ${S.noCreateFig}; companions zijn altijd van het level van de PC's: stijgen de PC's, geef dan per actieve companion {"id":"...","op":"level","level":N} (de app past HP, AC, hulpbronnen en features toe; bij recruit en return gaat dat vanzelf); promoveer NPC's gefaseerd (ambient → named → recurring → companion_candidate → recruited) en geef elke terugkerende NPC een ID; ${S.canonName} als event met divergence:true en een cause. Companions (CMP-): promoveer eerst tot companion_candidate en stel ze voor met npcs-update {introduced:true}; daarna gaat alles via "companions", nooit via npcs-status. recruit (alleen als de kandidaat bij de party is, met mode en reden: een geloofwaardig verzoek en gedeeld belang, geen verplichte quest), decline (weigering, eventueel retryAfter), depart (reden, bestemming, returnIf, expectedReturn), return (na reistijd; reden), update (hp/resources/conditions na gevechten en rust, evidence = een concrete ervaring zoals 'PCs redden een gewonde': géén vertrouwensgetal, nextAction, obligation met due), rest (short|long). Je rolt NPC-dobbelstenen zelf; 0 HP is bewusteloos, overlijden alleen via npcs status:'deceased' met reden. Boven 5 reizigers (incl. beide PC's) vraag je een logistiek plan. Regels onder 'Aan de orde (companions)' in WERELDSTATUS verwerk je in het verhaal: een companion handelt autonoom, ook buiten beeld. Factie-agenda's en NPC-acties buiten beeld (AG-): onder "Agenda's" in WERELDSTATUS staan de plannen van facties en NPC's; de app voert stappen zelf uit bij elke tijdsprong (klokken, verplaatsingen met reistijd, quests die beschikbaar worden) en toont het resultaat onder "Recent buiten beeld". Laat de wereld daarop reageren, maar nooit alwetend: de PC's weten het pas als nieuws, een bode of eigen onderzoek hen bereikt. Dwarsbomen de spelers een plan, gebruik dan agendas op:"thwart" (of "pause"/"delay") met een reden; start een nieuwe agenda met op:"create" (1-6 stappen, ID AG-...) alleen als een factie of NPC daar een geloofwaardig motief en middelen voor heeft. Voer stappen nooit zelf uit en wijzig klokken niet dubbel. Zodra de spelers een NPC echt ontmoeten zet je npcs-update {introduced:true} (zonder dat opent geen enkele laag). Verhaallagen (Baldur's Gate-stijl): elke NPC met een regel onder "Verhaallagen" in WERELDSTATUS heeft een eigen rol, een eigen quest (CQ-/NQ-/PQ-) en een gelaagde achtergrond die langzaam aan het licht komt. Laat een NPC door gedrag, bijzaken en dialoog voelbaar meer hebben dan hij zegt; onthul een laag pas als de WERELDSTATUS aangeeft KAN NU ONTHULD WORDEN en de scène erom vraagt (vertrouwen, een stille moment, het juiste gesprek), en dan met reveals [{npc,layer,reason}] (lagen gaan op volgorde, nooit vooruit lopen of dumpen). Activeer de eigen quest van een NPC (dormant naar active) zodra de spelers erop ingaan en ga stap voor stap vooruit met quests set:{stage:n}. Een onvoorbereide NPC zonder verhaallaag krijgt geen verzonnen diepe geheimen. Een ongeldige worldDelta wordt geweigerd en je moet hem corrigeren.
 - DM-notities: gebruik "dmNotes" (sleutel naar korte tekst; null verwijdert) voor alles wat de spelers niet mogen zien: de klokken A-D uit C1 (bv. "klok_a":"2/6: koerier onderschept"), geheime plannen, wat NPC's echt weten, nog niet onthulde aanwijzingen. Zet zulke geheimen NOOIT in de Stand, het logboek of vooruitlopend in de vertelling. Houd het compact en ruim afgehandelde notities op.
@@ -1691,7 +1695,7 @@ function parseDM(txt,names,presence,round){
   { const lc=o.location; o.location=(lc&&typeof lc.name==='string'&&lc.name.trim())?{name:lc.name.trim().slice(0,80),description:String(lc.description||'').slice(0,400),visual:String(lc.visual||'').slice(0,1500)}:null; }
   o.worldDelta=(o.worldDelta&&typeof o.worldDelta==='object'&&!Array.isArray(o.worldDelta))?o.worldDelta:null;
   o.place=(typeof o.place==='string'&&mapOn()&&MapL().byId[o.place])?o.place:null;
-  o.speakers=Array.isArray(o.speakers)?o.speakers.filter(s=>typeof s==='string').slice(0,4):[];
+  o.speakers=Array.isArray(o.speakers)?o.speakers.filter(s=>typeof s==='string').slice(0,12):[];
   o.newNpcs=Array.isArray(o.newNpcs)?o.newNpcs.filter(n=>n&&typeof n.name==='string'&&n.name.trim()):[];
   const nt=o.nextTurn||{};
   const fa=window.DNDWorld?DNDWorld.fixAwaiting(nt,names,pcMap()):null;
@@ -1737,12 +1741,12 @@ async function resolve(retry,forceGemini){
     const party=partyOf(C); const allNames=party?Object.keys(party):[...new Set(Object.values(pl))];
     const state=JSON.parse(sS.val()||'{}');
     const first=!Object.keys(state).length;
-    const hayArr=[]; mS.forEach(c=>{hayArr.push(c.val().text||'')});
+    const hayArr=[]; mS.forEach(c=>{hayArr.push(DNDSprekers.strip(c.val().text||''))});
     const hay=(hayArr.slice(-6).join(' ')+' '+pend.map(p=>p.text).join(' ')+' '+JSON.stringify(state.inGame||{})+(state.initiative?' initiative combat':'')).toLowerCase();
     const wanted=d=>{ if(d.off) return false; if(d.opening&&!first) return false; const kw=String(d.keywords||'').split(',').map(s=>s.trim().toLowerCase()).filter(Boolean); return !kw.length||kw.some(k=>hay.includes(k)); };
     const canonTxt=Object.values(cS.val()||{}).filter(wanted).map(d=>'### '+d.title+'\n'+d.text).join('\n\n');
     const recent=[];mS.forEach(c=>{recent.push(c.val())});
-    const hist=recent.slice(-10).filter(m=>m.type!=='system').map(m=>(m.type==='narration'?'DM':m.author)+': '+m.text).join('\n\n');
+    const hist=recent.slice(-10).filter(m=>m.type!=='system').map(m=>(m.type==='narration'?'DM':m.author)+': '+DNDSprekers.strip(m.text)).join('\n\n');
     const logs=[];lS.forEach(c=>{logs.push(c.val())});
     const sums=[]; smS.forEach(c=>{sums.push(c.val().text)});
     const memBlocks=DNDSturing.dmBlocks(meS.val()).join('\n\n');
@@ -2044,7 +2048,7 @@ function threadClick(e){
   if(a==='more'){ moreOpen=moreOpen===k?null:k; renderGame(); const x=document.querySelector('#thread [data-act="more"][data-k="'+k+'"]'); if(x){ x.focus(); const m=x.closest('.msg'); if(moreOpen&&m) m.scrollIntoView({block:'nearest'}); } return; }
   if(a==='fb'){ setFeedback(k,b.dataset.fb); return; }
   if(a==='fbnote'){ askFeedbackNote(k); return; }
-  if(a==='speak'){ if(DNDGemak.speaking()===k) DNDGemak.stop(); else{ const m=msgs.find(x=>x._k===k); if(m) DNDGemak.speak(k,m.text||''); } return; }
+  if(a==='speak'){ if(DNDGemak.speaking()===k) DNDGemak.stop(); else{ const m=msgs.find(x=>x._k===k); if(m) DNDGemak.speak(k,DNDSprekers.strip(m.text||'')); } return; }
   if(a==='doc'){ openDocs.add(k); closedSecs.delete('stukken'); diaryTab='stuk'; setTab('diary'); const d=[...document.querySelectorAll('details[data-doc]')].find(x=>x.dataset.doc===k); if(d) d.scrollIntoView({block:'start'}); }
   else if(a==='older'){const th=$('#thread'), h0=th.scrollHeight, t0=th.scrollTop; threadShow+=20; renderGame(); th.scrollTop=t0+(th.scrollHeight-h0);}
   else if(a==='retell') retell(k);
@@ -2091,7 +2095,7 @@ async function undoLast(mode,big){
 }
 /* "Anders vertellen": alleen nieuwe woorden voor de laatste vertelling. Niets wordt opgeslagen tot de speler het goedkeurt; worpen en Stand blijven. */
 function retellProvider(){ if(cfg.dmMode==='anthropic'&&cfg.anthropicKey) return 'anthropic'; if(cfg.geminiKey) return 'gemini'; return cfg.anthropicKey?'anthropic':null; }
-const RETELLSYS='Je herschrijft één vertelling van een spelleider in helder, levendig Nederlands, ongeveer even lang. Alles wat gebeurt blijft gelijk: dezelfde gebeurtenissen, uitkomsten, getallen, namen, wie wat zegt en weet, en dezelfde vraag aan het eind. Voeg niets toe dat de spelsituatie verandert en laat niets weg. Beslis niets voor de personages van de spelers en herhaal hun woorden niet. Antwoord met alleen de nieuwe tekst, zonder inleiding.';
+const RETELLSYS='Je herschrijft één vertelling van een spelleider in helder, levendig Nederlands, ongeveer even lang. Alles wat gebeurt blijft gelijk: dezelfde gebeurtenissen, uitkomsten, getallen, namen, wie wat zegt en weet, en dezelfde vraag aan het eind. Voeg niets toe dat de spelsituatie verandert en laat niets weg. Beslis niets voor de personages van de spelers en herhaal hun woorden niet. Aan het begin van een alinea kan een markering {{Naam}} of {{-}} staan (wie spreekt): laat die markeringen ongewijzigd staan, op dezelfde alinea, en houd de volgorde van de alinea’s aan. Antwoord met alleen de nieuwe tekst, zonder inleiding.';
 async function retell(k){
   const m=msgs.find(x=>x._k===k), p=retellProvider(); if(!m||!p||retelling) return;
   const C=cid, oud=curDM, nl=String.fromCharCode(10); retelling=true; curDM=p; renderGame();
@@ -2536,7 +2540,7 @@ async function summarize(C,upTo,force){
   const ms=await db.ref(cp('messages',C)).limitToLast(500).get(); const list=[];
   ms.forEach(c=>{const m=c.val(); if(m.type!=='system'&&m.round>covered&&m.round<=upTo) list.push(m)});
   if(list.length<4) return false;
-  const text=list.map(m=>(m.type==='narration'?'DM':m.author)+': '+m.text).join('\n\n');
+  const text=list.map(m=>(m.type==='narration'?'DM':m.author)+': '+DNDSprekers.strip(m.text)).join('\n\n');
   const r=await callLLM(SUMSYS.replace("D&D-campagne",curSetting().ruleset&&curSetting().ruleset!=='dnd2024'?DNDRulesets.get(curSetting().ruleset).name+'-campagne':'D&D-campagne').replace("Midden-aarde",curSetting().prompt.world),'# EERDERE SAMENVATTING\n'+(prev.join('\n')||'(geen)')+'\n\n# NIEUWE BERICHTEN\n'+text,null,false,{model:provider()==='anthropic'?(cfg.anthropicModel||'claude-haiku-5-5'):(cfg.summaryModel||'gemini-2.5-flash-lite')});
   await db.ref(cp('summaries/'+String(upTo).padStart(5,'0'),C)).set({fromRound:covered+1,toRound:upTo,text:r.txt.trim(),t:Date.now()});
   return true;

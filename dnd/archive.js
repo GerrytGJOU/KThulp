@@ -60,7 +60,7 @@
     const add = (type, title, text, round) => { const t = String(text || "").replace(/\s*\[(worp|kaart|gebied):[^\]]*\]/gi, "").trim(); if (t) out.push({ type, title: String(title || ""), text: t, round: Number(round) || 0 }); };
     documents(st, data.pc).forEach(d => add("Stuk", d.title, [d.text, d.from && "Van: " + d.from, d.found && "Gevonden: " + d.found].filter(Boolean).join("\n"), d.round));
     items(st).forEach(x => add("Voorwerp", x.name + " (" + x.owner + ")", [x.name, x.origin, x.rules].filter(Boolean).join("\n"), 0));
-    (data.messages || []).forEach(m => { if (m && m.type !== "system") add("Verhaal", m.type === "narration" ? "De DM" : m.author, m.text, m.round); });
+    (data.messages || []).forEach(m => { if (m && m.type !== "system") add("Verhaal", m.type === "narration" ? "De DM" : m.author, String(m.text == null ? "" : m.text).replace(/\{\{[^{}]*\}\}[ \t]*/g, ""), m.round); });
     (data.log || []).forEach(l => l && add("Logboek", l.inGameDate, l.fact, l.round));
     (data.summaries || []).forEach(s => s && add("Samenvatting", "ronde " + s.fromRound + " t/m " + s.toRound, s.text, s.toRound));
     Object.entries(st.npcs || {}).forEach(([n, v]) => add("Persoon", n, [n].concat(typeof v === "string" ? [v] : ["location", "status", "attitude", "group"].map(k => (v || {})[k]).filter(x => typeof x === "string" && x)).join(" · "), 0));
