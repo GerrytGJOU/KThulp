@@ -97,7 +97,8 @@ castraBDrawUnits = function(){
     }
     u.d.classList.toggle("atk", !!e.atFort);
     u.px = px; u.py = py;
-    u.d.style.transform = `translate(${px-S/2}px,${py-S+14}px)`;
+    const sp = e.atFort ? [((e.id%3)-1)*8, ((e.id>>2)%3-1)*7] : [0,0];          // aanvallers bij het fort staan een beetje verspreid, niet precies op elkaar
+    u.d.style.transform = `translate(${px-S/2+sp[0]}px,${py-S+14+sp[1]}px)`;
     const hp = u.d.querySelector(".hp"); if(hp) hp.style.width = Math.max(0, Math.round(100*e.hp/e.maxHp))+"%";
   });
   Object.keys(B.units).forEach(id=>{ if(!live[id]){ B.units[id].d.remove(); delete B.units[id]; } });

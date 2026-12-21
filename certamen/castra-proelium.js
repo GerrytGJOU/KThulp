@@ -32,6 +32,7 @@ const CASTRA_P_FORT = {
   perLife:100,            // levenspunten per leven: 10 levens = 1000
   hitEvery:20,            // een vijand bij het fort slaat elke seconde
   hit:8, mythMul:2, roleHit:8,   // schade per slag: 8 (mythisch 16, plus 8 per extra "lek" van een vijandrol)
+  stop:1700,              // vijanden blijven 1,7 tegel voor het eindpunt staan: vlak voor het fort (dat aan de rand van de kaart staat), niet erop
   range:2300,             // het fort schiet tot 2,3 tegels van het eindpunt
   cd:15,                  // elke 0,75 s
   pm:60,                  // schade per schot: 60 promille van de levenspunten van het doelwit (+6 per Praetorium-level, zie castraBStart)
@@ -460,10 +461,10 @@ function castraPStep(sim){
   const alive = [];
   sim.enemies.forEach(e=>{
     if(e.hp<=0){ sim.kills++; sim.events.push({ k:"kill", e:e.id }); if(sim.cmdOn && sim.kills % CASTRA_P_CMD.perKills === 0) sim.energy = Math.min(CASTRA_P_CMD.energyMax, sim.energy+1); }
-    else if(sim.fortOn && e.prog >= sim.paths[e.lane||0].len-1){
+    else if(sim.fortOn && e.prog >= sim.paths[e.lane||0].len-1-CASTRA_P_FORT.stop){
       // bij het fort: blijven staan en inhakken tot hij verslagen is
       const F = CASTRA_P_FORT;
-      if(!e.atFort){ e.atFort = true; e.prog = sim.paths[e.lane||0].len-1; e.fh = F.hitEvery>>1; sim.leaked++; sim.stat.leaks.push({ role:e.role||null, type:e.type, wave:sim.wave }); sim.events.push({ k:"atFort", e:e.id }); }
+      if(!e.atFort){ e.atFort = true; e.prog = sim.paths[e.lane||0].len-1-F.stop; { const p = castraPPos(sim.paths[e.lane||0], e.prog); e.x = p[0]; e.y = p[1]; } e.fh = F.hitEvery>>1; sim.leaked++; sim.stat.leaks.push({ role:e.role||null, type:e.type, wave:sim.wave }); sim.events.push({ k:"atFort", e:e.id }); }
       if(--e.fh <= 0){ e.fh = F.hitEvery; const d = F.hit*(e.type==="myth"?F.mythMul:1) + (e.role ? CASTRA_P_ROLES[e.role].leak*F.roleHit : 0); sim.fortHp -= d; sim.events.push({ k:"fortHit", e:e.id, dmg:d }); }
       alive.push(e);
     }
