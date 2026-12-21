@@ -49,6 +49,85 @@ const CASTRA_P_CMD = {
   stateTicks:80, stateSpd:40,                    // State!: 4 s lang lopen alle vijanden op 40% snelheid
 };
 
+/* De held op het veld (zoals in Raid Rush): één aanvoerder die je over het veld laat lopen door op een plek te tikken. Hij vecht met
+   wat er in de buurt is (de dichtstbijzijnde vijand binnen bereik) en heeft twee vaardigheden met een wachttijd: Ictus voor iedereen,
+   en een tweede die bij zijn soort past. Alleen in solo-missies en de wekelijkse uitdaging (castraBStart zet sim.hero); de
+   simulatie blijft deterministisch: bevelen voor de held gaan via sim.hero.q en worden in de volgende tik uitgevoerd. */
+const CASTRA_P_HERO = {
+  spd:90,                         // duizendste tegels per tik (1,8 tegel per seconde); ruiters 30% sneller
+  start:2800,                     // beginplek: 2,8 tegel voor het eindpunt, op het pad
+  second:{ inf:"testudo", rec:"testudo", rng:"imber", cav:"rush", sup:"sanatio", myth:"fulmen" },
+  sk:{
+    ictus:   { icon:"⚔️", la:"Ictus",            nl:"zware slag rondom de held (5× schade, 1,6 tegel)",       cd:400 },
+    testudo: { icon:"🛡️", la:"Testudo",          nl:"vijanden rondom de held lopen 5 s op 40% snelheid",      cd:500 },
+    imber:   { icon:"🏹", la:"Imber sagittarum", nl:"pijlenregen: 3× schade op alle vijanden binnen 3 tegels", cd:500 },
+    rush:    { icon:"🐎", la:"Impetus equitum",  nl:"6 s lang driemaal zo snel aanvallen en dubbel zo snel lopen", cd:500 },
+    sanatio: { icon:"✨", la:"Sanatio",          nl:"het fort herstelt 8% van zijn levenspunten",              cd:600 },
+    fulmen:  { icon:"⚡", la:"Fulmen",           nl:"bliksem op de sterkste vijand: 35% van zijn levenspunten", cd:400 },
+  },
+};
+function castraPMakeHero(sim, def){
+  const st = def.st, sk = castraSkillAgg(def.skIds||[]), H = CASTRA_P_HERO;
+  const range = Math.round((CASTRA_P.rangeBase + st.ambitus*CASTRA_P.rangePerAmb)*(100+sk.rng)/100);
+  const cooldown = Math.max(CASTRA_P.cdMin, Math.round((CASTRA_P.cdBase - st.celeritas*CASTRA_P.cdPerCel)*(100-sk.cd)/100));
+  const P = sim.paths[0], p = castraPPos(P, Math.max(0, P.len-1-H.start));
+  return { id:sim.nextId++, hero:true, sid:def.sid, line:def.line||null, spr:def.spr||null, look:def.look||null, type:def.type||"inf", st, sk, skIds:def.skIds||[],
+           range, cooldown, cd:0, x:p[0], y:p[1], cx:p[0], cy:p[1], tx:null, ty:null, spd:Math.round(H.spd*(def.type==="cav"?13:10)/10),
+           skills:["ictus", H.second[def.type]||"testudo"], ready:{}, q:[], rush:0, buffed:false, aura:0, hits:0, charge:0 };
+}
+// Bevelen aan de held (weergave roept deze aan; uitgevoerd in de volgende tik).
+function castraPHeroMove(sim, x, y){
+  const h = sim.hero; if(!h || sim.over) return false;
+  h.q.push({ k:"move", x:Math.max(300, Math.min(CASTRA_P.cols*1000-300, Math.round(x))), y:Math.max(300, Math.min(CASTRA_P.rows*1000-300, Math.round(y))) });
+  return true;
+}
+function castraPHeroReady(sim, id){ const h = sim.hero; return !!h && h.skills.includes(id) && sim.tick >= (h.ready[id]||0); }
+function castraPHeroCast(sim, id){
+  const h = sim.hero; if(!h || sim.over || !sim.waveActive || !castraPHeroReady(sim, id)) return false;
+  h.q.push({ k:"skill", id }); return true;
+}
+function castraPHeroStep(sim, hitOne){
+  const h = sim.hero, H = CASTRA_P_HERO, near = (r)=>{ const r2 = r*r; return sim.enemies.filter(e=>{ if(e.hp<=0) return false; const dx=e.x-h.x, dy=e.y-h.y; return dx*dx+dy*dy <= r2; }); };
+  while(h.q.length){
+    const c = h.q.shift();
+    if(c.k==="move"){ h.tx = c.x; h.ty = c.y; continue; }
+    if(c.k!=="skill" || !sim.waveActive || !castraPHeroReady(sim, c.id)) continue;
+    const id = c.id; h.ready[id] = sim.tick + H.sk[id].cd; sim.events.push({ k:"hskill", id });
+    sim.stat.hsk = (sim.stat.hsk||0) + 1;
+    if(id==="ictus") near(1600).forEach(e=>{ const d = castraPApply(sim, h, e, hitOne(h, e, 5)); sim.events.push({ k:"hhit", e:e.id, dmg:d, big:true }); });
+    else if(id==="imber") near(3000).forEach(e=>{ const d = castraPApply(sim, h, e, hitOne(h, e, 3)); sim.events.push({ k:"hhit", e:e.id, dmg:d, big:true }); });
+    else if(id==="testudo") near(2500).forEach(e=>{ e.slowPct = Math.max(e.slowPct||0, 60); e.slowUntil = Math.max(e.slowUntil||0, sim.tick+100); });
+    else if(id==="rush") h.rush = sim.tick + 120;
+    else if(id==="sanatio"){
+      if(sim.fortOn && sim.fortHp!=null){ sim.fortHp = Math.min(sim.fortMax, sim.fortHp + Math.floor(sim.fortMax*8/100)); sim.baseHp = Math.ceil(sim.fortHp/CASTRA_P_FORT.perLife); sim._bh = sim.baseHp; }
+      else if(sim.baseHp < CASTRA_P.baseHp) sim.baseHp++;
+    }
+    else if(id==="fulmen"){
+      let best = null; sim.enemies.forEach(e=>{ if(e.hp>0 && (!best || e.hp > best.hp || (e.hp===best.hp && e.id<best.id))) best = e; });
+      if(best){ const d = castraPApply(sim, h, best, Math.max(1, Math.floor(best.maxHp*35/100))); sim.events.push({ k:"hhit", e:best.id, dmg:d, big:true, bolt:true }); }
+    }
+  }
+  // lopen
+  if(h.tx!=null){
+    const dx = h.tx-h.x, dy = h.ty-h.y, d = Math.round(Math.sqrt(dx*dx+dy*dy)), sp = h.rush>sim.tick ? h.spd*2 : h.spd;
+    if(d <= sp){ h.x = h.tx; h.y = h.ty; h.tx = h.ty = null; }
+    else { h.x += Math.round(dx*sp/d); h.y += Math.round(dy*sp/d); }
+    h.cx = h.x; h.cy = h.y;
+  }
+  // vechten: de dichtstbijzijnde vijand binnen bereik
+  if(h.cd>0){ h.cd--; return; }
+  const r2 = h.range*h.range; let best = null, bd = 0;
+  sim.enemies.forEach(e=>{ if(e.hp<=0) return; const dx=e.x-h.x, dy=e.y-h.y, q = dx*dx+dy*dy; if(q<=r2 && (!best || q<bd)){ best = e; bd = q; } });
+  if(!best) return;
+  h.hits++;
+  const dmg = castraPApply(sim, h, best, hitOne(h, best, 1));
+  const mods = sim.mods; let cd = mods && mods.cd ? Math.round(h.cooldown*mods.cd) : h.cooldown;
+  if(h.rush>sim.tick) cd = Math.round(cd/3);
+  if(sim.cmd.impete>sim.tick) cd = Math.round(cd*CASTRA_P_CMD.impeteCd/100);
+  h.cd = Math.max(CASTRA_P.cdMin>>1, cd);
+  sim.events.push({ k:"hhit", e:best.id, dmg });
+}
+
 /* Het pad (waypoints in tegels) en hindernissen; twee lay-outs. */
 const CASTRA_P_MAPS = {
   a: { path:[[0,1],[13,1],[13,5],[2,5],[2,9],[15,9]],
@@ -271,7 +350,7 @@ function castraPSim(mission, towerSoldiers){
   const paths = castraPPaths(mission.map), path = paths[0];
   const sim = {
     mission, path, paths, spawnN:0, tick:0, rng: castraRng(mission.seed), baseHp: CASTRA_P.baseHp, wave:-1, waveActive:false,
-    queue:[], enemies:[], towers:[], nextId:1, kills:0, leaked:0, over:null, events:[],
+    queue:[], enemies:[], towers:[], hero:null, nextId:1, kills:0, leaked:0, over:null, events:[],
     stat:{ dmg:{}, prev:0, heal:0, pers:0, imp:0, muri:0, leaks:[] },      // gevechtsstatistiek voor het rapport (geen invloed op de uitkomst)
     cmdOn:false, energy:0, cmd:{ impete:0, state:0 }, cmdQ:[], cmdLog:[],      // bevelen (alleen aan in solo-gevechten, zie castraBStart)
     fortOn: !mission.endless && mission.id!=="legio" && mission.fort!==false, fortHp:null, fortMax:0, fortPm:CASTRA_P_FORT.pm, fortCd:0,
@@ -449,6 +528,7 @@ function castraPStep(sim){
       sim.enemies.forEach(o=>{ if(o!==best && o.hp>0){ const dx=o.x-best.x, dy=o.y-best.y; if(dx*dx+dy*dy <= r2){ const sd = Math.max(1, Math.floor(dmg*sk.splash.pct/100)); castraPApply(sim, t, o, sd); } } });
     }
   });
+  if(sim.hero) castraPHeroStep(sim, hitOne);
   // het fort schiet: op de vijand die het dichtst bij het fort is (of erop inhakt), binnen zijn bereik
   if(sim.fortOn){
     if(sim.fortCd>0) sim.fortCd--;
