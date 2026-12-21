@@ -92,7 +92,7 @@ function castraPHeroStep(sim, hitOne){
     const c = h.q.shift();
     if(c.k==="move"){ h.tx = c.x; h.ty = c.y; continue; }
     if(c.k!=="skill" || !sim.waveActive || !castraPHeroReady(sim, c.id)) continue;
-    const id = c.id; h.ready[id] = sim.tick + H.sk[id].cd; sim.events.push({ k:"hskill", id });
+    const id = c.id; h.ready[id] = sim.tick + Math.round(H.sk[id].cd*(h.skPct||100)/100); sim.events.push({ k:"hskill", id });
     sim.stat.hsk = (sim.stat.hsk||0) + 1;
     if(id==="ictus") near(1600).forEach(e=>{ const d = castraPApply(sim, h, e, hitOne(h, e, 5)); sim.events.push({ k:"hhit", e:e.id, dmg:d, big:true }); });
     else if(id==="imber") near(3000).forEach(e=>{ const d = castraPApply(sim, h, e, hitOne(h, e, 3)); sim.events.push({ k:"hhit", e:e.id, dmg:d, big:true }); });
@@ -126,6 +126,27 @@ function castraPHeroStep(sim, hitOne){
   if(sim.cmd.impete>sim.tick) cd = Math.round(cd*CASTRA_P_CMD.impeteCd/100);
   h.cd = Math.max(CASTRA_P.cdMin>>1, cd);
   sim.events.push({ k:"hhit", e:best.id, dmg });
+}
+
+/* Vallen op het pad (kaarten tussen de golven, castra-dona.js): Tribuli (kraaienpoten: elke vijand verliest één keer een deel van
+   zijn levenspunten) en Fossa (kuil met modder: vijanden lopen daar op halve snelheid). Eén val per tegel; alleen op het pad. */
+const CASTRA_P_TRAP = { tribuli:{ pm:120 }, fossa:{ slow:50 } };
+function castraPAddTrap(sim, kind, x, y){
+  if(!CASTRA_P_TRAP[kind] || sim.over) return false;
+  const cells = castraPPathCells(sim.mission.map);
+  if(!cells[x+","+y] || sim.traps.some(t=>t.x===x && t.y===y)) return false;
+  sim.traps.push({ id:sim.nextId++, kind, x, y }); return true;
+}
+function castraPTrapStep(sim){
+  const at = {}; sim.traps.forEach(t=>{ at[t.x+","+t.y] = t; });
+  sim.enemies.forEach(e=>{
+    if(e.hp<=0 || e.atFort) return;
+    const t = at[Math.floor(e.x/1000)+","+Math.floor(e.y/1000)]; if(!t) return;
+    if(t.kind==="tribuli"){
+      const hit = e.trapHit || (e.trapHit = {}); if(hit[t.id]) return; hit[t.id] = 1;
+      const d = Math.max(1, Math.floor(e.maxHp*CASTRA_P_TRAP.tribuli.pm/1000)); e.hp -= d; sim.stat.trap = (sim.stat.trap||0) + d; sim.events.push({ k:"trap", e:e.id, dmg:d });
+    } else if(t.kind==="fossa"){ e.slowPct = Math.max(e.slowUntil>sim.tick ? (e.slowPct||0) : 0, CASTRA_P_TRAP.fossa.slow); e.slowUntil = Math.max(e.slowUntil||0, sim.tick+2); }
+  });
 }
 
 /* Het pad (waypoints in tegels) en hindernissen; twee lay-outs. */
@@ -350,7 +371,7 @@ function castraPSim(mission, towerSoldiers){
   const paths = castraPPaths(mission.map), path = paths[0];
   const sim = {
     mission, path, paths, spawnN:0, tick:0, rng: castraRng(mission.seed), baseHp: CASTRA_P.baseHp, wave:-1, waveActive:false,
-    queue:[], enemies:[], towers:[], hero:null, nextId:1, kills:0, leaked:0, over:null, events:[],
+    queue:[], enemies:[], towers:[], hero:null, traps:[], nextId:1, kills:0, leaked:0, over:null, events:[],
     stat:{ dmg:{}, prev:0, heal:0, pers:0, imp:0, muri:0, leaks:[] },      // gevechtsstatistiek voor het rapport (geen invloed op de uitkomst)
     cmdOn:false, energy:0, cmd:{ impete:0, state:0 }, cmdQ:[], cmdLog:[],      // bevelen (alleen aan in solo-gevechten, zie castraBStart)
     fortOn: !mission.endless && mission.id!=="legio" && mission.fort!==false, fortHp:null, fortMax:0, fortPm:CASTRA_P_FORT.pm, fortCd:0,
@@ -467,6 +488,7 @@ function castraPStep(sim){
   }
   // bewegen
   sim.enemies.forEach(e=>{ if(e.atFort) return; let sp = (e.slowUntil>sim.tick ? Math.round(e.speed*(100-e.slowPct)/100) : e.speed); if(sim.cmd.state>sim.tick) sp = Math.round(sp*CASTRA_P_CMD.stateSpd/100); e.prog += sp; const p = castraPPos(sim.paths[e.lane||0], e.prog); e.x = p[0]; e.y = p[1]; });
+  if(sim.traps.length) castraPTrapStep(sim);
   if(sim.hasRoles) castraPRoles(sim);
   // support-buff (sup-type verhoogt de schade van torens in de buurt)
   sim.towers.forEach(t=>{ t.buffed = false; });

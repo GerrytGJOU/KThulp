@@ -42,7 +42,7 @@ function castraBHealthy(){
   const list = (CASTRA.heroes||[]).map(castraHeroAsUnit).concat(CASTRA.soldiers.filter(s=>!castraIsHurt(s) && !s.job));
   return list.length ? list : [ { id:"dux", dux:true, line:"rom_hastatus", lvl:1, name:"Dux" } ];
 }
-function castraBCap(){ if(CASTRA_B && CASTRA_B.endless) return CASTRA_COLO.cap[CASTRA_B.div] || 8; return Math.min(14, 4 + 2*castraLvl("praetorium"), (CASTRA_B && CASTRA_B.ed) ? CASTRA_B.ed.cap : 99); }
+function castraBCap(){ if(CASTRA_B && CASTRA_B.endless) return CASTRA_COLO.cap[CASTRA_B.div] || 8; return Math.min(14, 4 + 2*castraLvl("praetorium"), (CASTRA_B && CASTRA_B.ed) ? CASTRA_B.ed.cap : 99) + ((CASTRA_B && CASTRA_B.capPlus) || 0); }   // capPlus: kaart Miles additus (castra-dona.js)
 function castraBStart(missionId){
   const m = (missionId==="weekly" && typeof castraWeeklyMission==="function") ? castraWeeklyMission() : CASTRA_P_MISSIONS.find(x=>x.id===missionId);
   if(!m || (!m.weekly && !castraPMissionOpen(m))) return;
@@ -187,11 +187,13 @@ function castraBOfer(){
   const B = CASTRA_B, s = B.sim;
   if(B.legio || B.endless || (B.ed && B.ed.noDona) || (typeof castraUnlocked==="function" && !castraUnlocked("dona")) || s.over || s.waveActive || s.wave<0 || s.wave>=B.mission.waves.length-1 || B.offeredFor===s.wave) return;
   B.offeredFor = s.wave;
+  if(typeof castraDonaDraw==="function"){ B.pick = castraDonaDraw(B); B.autoT = 0; castraBRenderCtl(); return; }   // kaartkeuze (castra-dona.js)
   const pool = CASTRA_DONA.slice(); const a = pool.splice(Math.floor(Math.random()*pool.length),1)[0], b = pool.splice(Math.floor(Math.random()*pool.length),1)[0];
   B.pick = [a,b]; B.autoT = 0; castraBRenderCtl();
 }
 function castraBPick(k){
   const B = CASTRA_B; if(!B || !B.pick) return; const d = B.pick[k]; if(!d) return;
+  if(typeof castraDonaApply==="function"){ castraDonaApply(B, d); B.boons.push(d.id); B.pick = null; B.autoT = 0; B.ctlSig = null; castraBRenderCtl(); castraBRenderHud(); return; }
   const m = B.sim.mods; if(d.mods) Object.keys(d.mods).forEach(x=>{ m[x] = Math.round(m[x]*d.mods[x]*1000)/1000; });
   if(d.hp) B.sim.baseHp += d.hp; if(d.reward) B.rewardMult *= d.reward;
   B.boons.push(d.id); B.pick = null; B.autoT = 0; castraBRenderCtl(); castraBRenderHud();
@@ -201,15 +203,15 @@ function castraBRenderCtl(){
   const B = CASTRA_B, c = el("cbCtl"); if(!c) return; const s = B.sim;
   if(B.legio){ c.innerHTML = ""; return; }
   // alleen opnieuw tekenen als er iets veranderd is (anders verdwijnen knoppen midden in een tik)
-  const sig = [s.waveActive, s.wave, s.over, B.speed, B.auto, B.pick?B.pick[0].id+B.pick[1].id:"", B.boons.length].join("|");
+  const sig = [s.waveActive, s.wave, s.over, B.speed, B.auto, B.pick?B.pick.map(d=>d.id).join("+"):"", B.boons.length, B.trapPlace||"", B.rerolls||0].join("|");
   if(sig===B.ctlSig) return; B.ctlSig = sig;
   const nextWave = s.waveActive ? s.wave : s.wave+1;
-  const pickHtml = B.pick ? `<div style="margin:8px 0;padding:8px;border:2px solid #d4af37;border-radius:10px;background:rgba(212,175,55,.12)">
+  const pickHtml = (typeof castraDonaHTML==="function") ? castraDonaHTML(B) : B.pick ? `<div style="margin:8px 0;padding:8px;border:2px solid #d4af37;border-radius:10px;background:rgba(212,175,55,.12)">
       <div style="font-size:16px;margin-bottom:6px">${castraLaHTML("Elige donum!", "Kies een gunst voor de rest van de missie!", "donum_elige")}</div>
       ${B.pick.map((d,k)=>`<button class="btn btn-gold" style="margin:3px 6px 3px 0;min-height:44px" onclick="castraBPick(${k})"><b>${esc(d.la)}</b> <small>${esc(d.nl)}</small></button>`).join("")}</div>` : "";
   const cardTxt = (B.cardInfo && typeof castraCardSummary==="function") ? castraCardSummary(B.cardInfo) : "";
-  const have = (B.boons.length || cardTxt) ? `<div style="font-size:12px;opacity:.8;margin-top:4px">${B.boons.map(id=>{ const d = CASTRA_DONA.find(x=>x.id===id); return esc(d.la); }).join(" · ")}${cardTxt?`<div>🃏 ${esc(cardTxt)}</div>`:""}</div>` : "";
-  c.innerHTML = pickHtml + `<button class="btn btn-gold" ${s.waveActive||s.over||B.pick?"disabled":""} onclick="castraBStartWave()">${castraLaText("incipe")} ${!s.waveActive&&nextWave<B.mission.waves.length?"("+(nextWave+1)+"/"+B.mission.waves.length+")":""}</button>
+  const have = (B.boons.length || cardTxt) ? `<div style="font-size:12px;opacity:.8;margin-top:4px">${B.boons.map(id=>{ const d = (typeof CASTRA_DONA2!=="undefined" ? CASTRA_DONA2 : CASTRA_DONA).find(x=>x.id===id) || CASTRA_DONA.find(x=>x.id===id); return d ? (d.icon?d.icon+" ":"")+esc(d.la) : ""; }).join(" · ")}${cardTxt?`<div>🃏 ${esc(cardTxt)}</div>`:""}</div>` : "";
+  c.innerHTML = pickHtml + `<button class="btn btn-gold" ${s.waveActive||s.over||B.pick||B.trapPlace?"disabled":""} onclick="castraBStartWave()">${castraLaText("incipe")} ${!s.waveActive&&nextWave<B.mission.waves.length?"("+(nextWave+1)+"/"+B.mission.waves.length+")":""}</button>
     <button class="btn" style="min-height:44px" onclick="castraBSpeed()">${B.speed===1?"▶":"⏩"} ${B.speed}× ${castraLaText("celerius")}</button>
     <button class="btn ${B.auto?"btn-gold":""}" style="min-height:44px" onclick="castraBAutoToggle()" title="Start de volgende golf automatisch">⟳ Auto ${B.auto?"aan":"uit"}</button>
     <button class="btn" style="min-height:44px" onclick="castraBInfo()" title="Vijanden en regels in deze missie">ⓘ</button>
@@ -258,7 +260,7 @@ function castraBTick(){
   else if(!B.sim.waveActive){
     castraBOfer(); castraBRenderCtl();
     // automatisch de volgende golf starten (3 s na de vorige; niet zolang je nog een gunst moet kiezen; eerste golf altijd handmatig)
-    if(B.auto && !B.pick && B.sim.wave>=0 && B.sim.wave < B.mission.waves.length-1 && ++B.autoT >= 60) castraBStartWave();
+    if(B.auto && !B.pick && !B.trapPlace && B.sim.wave>=0 && B.sim.wave < B.mission.waves.length-1 && ++B.autoT >= 60) castraBStartWave();
   }
 }
 // Aanvalsframe van een toren kort tonen (alleen als de vorm zes frames heeft); kijkrichting naar het doelwit.
