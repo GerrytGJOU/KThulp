@@ -55,7 +55,12 @@ Avoid: text, letters, numbers, logos, watermark; frames, borders, grid lines or 
 2. Daarna de andere 19 basishelden, één nieuw gesprek per held: achilles, atalanta, camilla, cassandra, circe, cloelia, daedalus, hector, hercules, horatius, iason, medea, mucius, penthesilea, perseus, prometheus, romulus, theseus, ulixes.
 3. Na akkoord eventueel de evolutievormen (`hero_<naam>_<spec>_L.png` en `_pr_L.png`), met hun eigen blad A als eerste bijlage.
 
-## Na het genereren (bouwgesprek)
+## Stand (2026-12-21)
 
-- Zet de bladen in `_sprites-bron/` en meld het. Het snijden (blad L → `hero_<vorm>_td_walk_<down|side|up>_<0|1|2>.webp`, 96 x 96, voeten op één lijn, zelfde schaal als blad A) en het inpassen in het spel gebeuren daarna in het bouwgesprek. Daar wordt `castra-sprites-slice.py` uitgebreid met een stand `l`.
-- Bekende valkuilen van ChatGPT: soms zijn de negen figuren niet even groot of staan ze niet netjes in het raster. Het snijscript lijnt de voeten uit, maar een blad waarop een figuur een ander wapen of een andere kleur heeft, moet opnieuw.
+Alle 20 basishelden zijn gemaakt (ChatGPT, elk in één poging, bladen in `_sprites-bron/hero_<naam>_L.png`), gesneden en ingebouwd. De evolutievormen (`hero_<naam>_<spec>_L.png`, `_pr_L.png`) zijn nog niet gemaakt; die gebruiken tot dan het oude huppelende beeldje.
+
+## Snijden en in het spel
+
+- Snijden: `python certamen/tools/castra-sprites-slice.py _sprites-bron/hero_<vorm>_L.png hero_<vorm> l certamen/assets/sprites-forms` → `hero_<vorm>_td_walk_<down|side|up>_<0|1|2>.webp` (96 x 96, zelfde schaal als blad A: de staande figuur naar de camera is even hoog als het rustbeeldje; voeten op één lijn; binnen een rij blijft de figuur op dezelfde plek staan zoals getekend).
+- Spel: `castraFsprProbeTD` (castra-sprites.js) controleert voor heldvormen `td_walk_down_1` en daarna de andere acht; `castraHasTdWalk(id)` en `castraTdWalkHTML(id, dir, step, size, flip)`. De held op het veld (castra-tdhero.js) gebruikt ze tijdens het lopen (stap 0,1,2,1; links = gespiegelde zijrij); stilstaan en aanvallen blijven de bestaande beeldjes uit blad A.
+- Bekende valkuilen van ChatGPT: soms zijn de negen figuren niet even groot of staan ze niet netjes in het raster. Een blad waarop een figuur een ander wapen of een andere kleur heeft, moet opnieuw.

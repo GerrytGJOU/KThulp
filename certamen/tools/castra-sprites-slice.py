@@ -5,6 +5,7 @@ Gebruik:
   python certamen/tools/castra-sprites-slice.py blad_a.png rom_hastatus a          [uitmap]
   python certamen/tools/castra-sprites-slice.py blad_b.png rom_hastatus b          [uitmap]
   python certamen/tools/castra-sprites-slice.py portret.png hero_aeneas portrait   [uitmap]
+  python certamen/tools/castra-sprites-slice.py blad_l.png hero_aeneas l           [uitmap]   (loopblad, 3x3)
   Voeg --boost toe (bv. voor Gemini-bladen) om kleur en contrast op te voeren voor kleine sprites.
 
 Blad A  (tower defence): 3 kolommen x 2 rijen, in volgorde
@@ -131,6 +132,30 @@ def slice_sheet_b(im, fid, out):
     return res
 
 
+WALK_ROWS = ["down", "side", "up"]
+def slice_sheet_l(im, fid, out):
+    """Blad L (loop): 3 kolommen x 3 rijen; rijen omlaag / opzij (naar RECHTS) / omhoog, kolommen linkervoet / staand / rechtervoet.
+    -> [id]_td_walk_<rij>_<0|1|2>.webp (96x96). Zelfde schaal als blad A (de staande figuur naar de camera = de rusthoogte),
+    voeten op één lijn, en binnen een rij dezelfde horizontale plek zoals getekend (geen verspringend bovenlijf)."""
+    size = SIZES["td"]; res = []
+    cells = [[key(cell(im, c, r, 3, 3)) for c in range(3)] for r in range(3)]
+    bb = lambda f: f.getchannel("A").point(lambda v: 255 if v > 40 else 0).getbbox()
+    stand = bb(cells[0][1]); scale = (size - 5*size/48) / (stand[3] - stand[1])
+    for r, row in enumerate(WALK_ROWS):
+        boxes = [bb(cells[r][c]) for c in range(3)]
+        ul, ur = min(b[0] for b in boxes), max(b[2] for b in boxes)
+        for c in range(3):
+            b = boxes[c]; fr = cells[r][c].crop(b)
+            w, h = max(1, round(fr.width * scale)), max(1, round(fr.height * scale))
+            if h > size: s2 = size / h; w, h = max(1, round(w * s2)), size
+            spr = finish(premult_resize(fr, w, h), size)
+            canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+            x = round((size - (ur - ul) * scale) / 2 + (b[0] - ul) * scale); x = max(0, min(size - w, x))
+            canvas.alpha_composite(spr, (x, max(0, size - max(2, 2*size//48) - h)))
+            canvas.save(os.path.join(out, f"{fid}_td_walk_{row}_{c}.webp"), lossless=True); res.append(canvas)
+    return res
+
+
 def slice_portrait(im, fid, out):
     fr = trim(key(im)); size = SIZES["portrait"]
     scale = min(size / fr.width, size / fr.height) * 0.96
@@ -154,7 +179,7 @@ def main():
     out = args[3] if len(args) > 3 else "."
     os.makedirs(out, exist_ok=True)
     im = Image.open(src).convert("RGB")
-    f = {"a": slice_sheet_a, "b": slice_sheet_b, "portrait": slice_portrait}.get(kind)
+    f = {"a": slice_sheet_a, "b": slice_sheet_b, "l": slice_sheet_l, "portrait": slice_portrait}.get(kind)
     if not f: print("onbekend type:", kind); sys.exit(1)
     sprites = f(im, fid, out)
     preview(sprites, os.path.join(out, f"{fid}_preview_{kind}.png"))

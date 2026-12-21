@@ -52,8 +52,9 @@ function castraBackFlip(id){ return CASTRA_BACK_FACES_LEFT.has(id); }
 const CASTRA_TD_FRAMES = ["attack","hurt","down","side","up"];
 function castraFsprProbeTD(ids, cb){
   castraFsprProbe(ids.map(i=>[i,"td"]).concat(ids.map(i=>[i,"td_idle"])), ()=>{
-    const more = []; ids.forEach(i=>{ if(castraFsprHas(i,"td_idle")===true) CASTRA_TD_FRAMES.forEach(f=>more.push([i,"td_"+f])); });
-    castraFsprProbe(more, cb);
+    const more = []; ids.forEach(i=>{ if(castraFsprHas(i,"td_idle")===true){ CASTRA_TD_FRAMES.forEach(f=>more.push([i,"td_"+f])); if(i.indexOf("hero_")===0) more.push([i,"td_walk_down_1"]); } });
+    // loopbladen (blad L, alleen helden): eerst één beeldje controleren, bestaat dat, dan de andere acht
+    castraFsprProbe(more, ()=>{ const walk = []; ids.forEach(i=>{ if(castraFsprHas(i,"td_walk_down_1")===true) CASTRA_TD_WALK.forEach(k=>walk.push([i,k])); }); castraFsprProbe(walk, cb); });
   });
 }
 // Frame van een vorm, of de oude losse td-sprite, of fallbackHtml. Het zijaanzicht kijkt naar RECHTS (flip = naar links).
@@ -62,4 +63,9 @@ function castraTdFrameHTML(id, frame, size, fallbackHtml, flip){
   return castraFsprHTML(id, "td", size, fallbackHtml, flip);
 }
 function castraHasTdFrames(id){ return castraFsprHas(id, "td_down")===true; }
+/* Echte loopbeweging (blad L, castra-sprites-slice.py stand l): per richting drie beeldjes, linkervoet / staand / rechtervoet.
+   dir: "down" | "side" (kijkt naar RECHTS; flip = links) | "up"; step 0..3 loopt 0,1,2,1. */
+const CASTRA_TD_WALK = []; ["down","side","up"].forEach(r=>[0,1,2].forEach(c=>CASTRA_TD_WALK.push("td_walk_"+r+"_"+c)));
+function castraHasTdWalk(id){ return !!id && castraFsprHas(id, "td_walk_side_2")===true; }
+function castraTdWalkHTML(id, dir, step, size, flip){ return castraFsprHTML(id, "td_walk_"+dir+"_"+[0,1,2,1][step&3], size, "", flip); }
 

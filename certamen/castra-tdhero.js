@@ -167,12 +167,15 @@ castraBDrawUnits = function(){
   if(moving && (Math.abs(dx)+Math.abs(dy))>0.2) u.dir = Math.abs(dx) > Math.abs(dy) ? (dx>0?"right":"left") : (dy>0?"down":"up");
   u.px = px; u.py = py;
   const atk = B.tdhAtk && performance.now()-B.tdhAtk < 200;
-  const frame = moving ? [0,1,2,1][(B.sim.tick>>2)&3] : 1;
-  const spr = h.spr && castraHasTdFrames(h.spr) ? h.spr : null;
-  const key = [u.dir, frame, atk?1:0, moving?1:0, spr||"", h.sid].join("|");
+  const step = (B.sim.tick>>2)&3, frame = moving ? [0,1,2,1][step] : 1;
+  const spr = h.spr && castraHasTdFrames(h.spr) ? h.spr : null, walk = spr && castraHasTdWalk(spr);
+  const key = [u.dir, frame, step, atk?1:0, moving?1:0, spr||"", h.sid].join("|");
   if(key!==u.k){
     u.k = key; const bd = d.querySelector(".bd");
-    if(spr){
+    if(walk && moving && !atk){                                    // echte stappen (blad L)
+      const row = u.dir==="up" ? "up" : u.dir==="down" ? "down" : "side";
+      bd.innerHTML = castraTdWalkHTML(spr, row, step, S, u.dir==="left");
+    } else if(spr){
       const fr = atk ? "attack" : !moving ? "idle" : u.dir==="up" ? "up" : u.dir==="down" ? "down" : "side";
       bd.innerHTML = `<div style="transform:translateY(${moving && frame!==1 ? -2 : 0}px)">${castraTdFrameHTML(spr, fr, S, "", atk ? B.tdhAtkLeft : u.dir==="left")}</div>`;
     } else if(h.look) bd.innerHTML = castraAvatarHTML(h.look, atk ? (B.tdhAtkLeft?"left":"right") : u.dir, frame, S);
