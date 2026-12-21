@@ -51,6 +51,7 @@ function castraBStart(missionId){
   CASTRA_B = { mission:m, sim:castraPSim(m, []), sel:null, timer:null, speed:opts.speed||1, auto:!!opts.auto, units:{}, fx:[], placed:{}, lastDir:{}, finished:false,
                boons:[], pick:null, offeredFor:-2, rewardMult:1, autoT:0, ctlSig:"" };
   CASTRA_B.sim.mods = { dmg:1, cd:1, rng:1, spd:1 };
+  if(CASTRA_B.sim.fortOn) CASTRA_B.sim.fortPm = CASTRA_P_FORT.pm + 5*castraLvl("praetorium");   // het fort schiet harder naarmate het Praetorium hoger is
   if(typeof castraUnlocked==="function" ? castraUnlocked("dona") : true){ CASTRA_B.sim.cmdOn = true; CASTRA_B.sim.energy = CASTRA_P_CMD.energyStart; }   // bevelen (Impete!/State!)
   if(typeof castraCardApply==="function") castraCardApply(CASTRA_B);   // kaartbonussen (alleen solo)
   if(typeof castraEdictApply==="function") castraEdictApply(CASTRA_B);   // missieregels (castra-roles.js)
@@ -167,7 +168,8 @@ function castraBDrawTower(t){
 /* ---------- bediening ---------- */
 function castraBRenderHud(){
   const B = CASTRA_B, h = el("cbHud"); if(!h) return; const s = B.sim, m = B.mission;
-  h.innerHTML = `<span>❤️ ${castraLaText("vita_castrorum")}: <b>${s.baseHp}</b> / ${CASTRA_P.baseHp}</span>
+  const fortTxt = s.fortOn ? `<span>🏰 ${castraLaText("vita_castrorum")}: <b>${s.fortHp==null ? s.baseHp*CASTRA_P_FORT.perLife : s.fortHp}</b> / ${s.fortMax || s.baseHp*CASTRA_P_FORT.perLife}</span>` : `<span>❤️ ${castraLaText("vita_castrorum")}: <b>${s.baseHp}</b> / ${CASTRA_P.baseHp}</span>`;
+  h.innerHTML = `${fortTxt}
     <span>${castraLaText("ala")}: <b>${Math.max(0,s.wave+(s.waveActive?1:0))}</b> / ${m.waves.length}</span>
     <span>${castraLaText("milites")}: <b>${s.towers.length}</b> / ${castraBCap()}</span>
     ${(typeof castraEdictChips==="function") ? "<span style='flex-basis:100%'>"+castraEdictChips(m)+"</span>" : ""}`;
@@ -241,7 +243,9 @@ function castraBTick(){
     castraPStep(B.sim);
     let stop = false;
     B.sim.events.forEach(ev=>{
-      if(ev.k==="hit"){ const t = B.sim.towers.find(x=>x.id===ev.t), e = B.sim.enemies.find(x=>x.id===ev.e); if(t&&e){ B.fx.push({ x1:t.cx, y1:t.cy, x2:e.x, y2:e.y, ttl:3, type:t.type }); castraBTowerFlash(t, e); } }
+      if(ev.k==="hit"){ const t = B.sim.towers.find(x=>x.id===ev.t), e = B.sim.enemies.find(x=>x.id===ev.e); if(t&&e){ B.fx.push({ x1:t.cx, y1:t.cy, x2:e.x, y2:e.y, e:e.id, ttl:3, type:t.type, line:t.line, dmg:ev.dmg }); castraBTowerFlash(t, e); } }
+      else if(ev.k==="fort"){ const e = B.sim.enemies.find(x=>x.id===ev.e); if(e && B.fortPos) B.fx.push({ x1:B.fortPos[0], y1:B.fortPos[1], x2:e.x, y2:e.y, e:e.id, ttl:3, type:"fort", dmg:ev.dmg }); }
+      else if(ev.k==="fortHit") B.fx.push({ k:"fortHit", dmg:ev.dmg });
       else if(ev.k==="heal"){ const m = B.sim.enemies.find(x=>x.id===ev.m), e = B.sim.enemies.find(x=>x.id===ev.e); if(m&&e) B.fx.push({ x1:m.x, y1:m.y, x2:e.x, y2:e.y, ttl:4, col:"#6f6" }); }
       else if(ev.k==="newrole" && typeof castraBIntroRole==="function"){ if(castraBIntroRole(ev.role)) stop = true; }
       else if(ev.k==="cmd" && typeof castraBCmdFlash==="function") castraBCmdFlash(ev.id);
