@@ -275,6 +275,8 @@ function castraPSim(mission, towerSoldiers){
     stat:{ dmg:{}, prev:0, heal:0, pers:0, imp:0, muri:0, leaks:[] },      // gevechtsstatistiek voor het rapport (geen invloed op de uitkomst)
     cmdOn:false, energy:0, cmd:{ impete:0, state:0 }, cmdQ:[], cmdLog:[],      // bevelen (alleen aan in solo-gevechten, zie castraBStart)
     fortOn: !mission.endless && mission.id!=="legio" && mission.fort!==false, fortHp:null, fortMax:0, fortPm:CASTRA_P_FORT.pm, fortCd:0,
+    // versterkingen van het fort (castra-fortup.js zet ze bij de start): extra punten, tempo, bereik, aantal doelen, ballista, herstel, kokende olie
+    fortExtra:0, fortCdBase:CASTRA_P_FORT.cd, fortRange:CASTRA_P_FORT.range, fortMulti:1, fortBallista:0, fortShots:0, fortRegenPm:0, fortBurnPm:0,
   };
   towerSoldiers.forEach(t=>sim.towers.push(castraPMakeTower(sim, t.s, t.x, t.y)));
   return sim;
@@ -358,7 +360,7 @@ function castraPRoles(sim){
 // Het fort: de levenspunten volgen baseHp (wat van buitenaf aan baseHp verandert, telt mee) en worden aan het eind van de tik teruggeschreven.
 function castraPFortSync(sim){
   const F = CASTRA_P_FORT;
-  if(sim.fortHp==null){ sim.fortHp = sim.baseHp*F.perLife; sim.fortMax = sim.fortHp; sim._bh = sim.baseHp; return; }
+  if(sim.fortHp==null){ sim.fortHp = sim.baseHp*F.perLife + (sim.fortExtra||0); sim.fortMax = sim.fortHp; sim.baseHp = Math.ceil(sim.fortHp/F.perLife); sim._bh = sim.baseHp; return; }
   if(sim.baseHp !== sim._bh){ const d = (sim.baseHp - sim._bh)*F.perLife; sim.fortHp += d; if(sim.fortHp > sim.fortMax) sim.fortMax = sim.fortHp; sim._bh = sim.baseHp; }
 }
 function castraPFortEnd(lane, sim){ const P = sim.paths[lane||0]; return castraPPos(P, P.len-1); }
@@ -451,10 +453,18 @@ function castraPStep(sim){
   if(sim.fortOn){
     if(sim.fortCd>0) sim.fortCd--;
     else {
-      const F = CASTRA_P_FORT, r2 = F.range*F.range; let tgt = null, best = -1;
-      sim.enemies.forEach(e=>{ if(e.hp<=0) return; const p = castraPFortEnd(e.lane, sim), dx = e.x-p[0], dy = e.y-p[1];
-        if(dx*dx+dy*dy <= r2 && e.prog > best){ best = e.prog; tgt = e; } });
-      if(tgt){ const d = Math.max(1, Math.floor(tgt.maxHp*sim.fortPm/1000)); tgt.hp -= d; sim.stat.fort = (sim.stat.fort||0) + d; sim.fortCd = F.cd; sim.events.push({ k:"fort", e:tgt.id, dmg:d }); }
+      const F = CASTRA_P_FORT, rng = sim.fortRange||F.range, r2 = rng*rng, cand = [];
+      sim.enemies.forEach(e=>{ if(e.hp<=0) return; const p = castraPFortEnd(e.lane, sim), dx = e.x-p[0], dy = e.y-p[1]; if(dx*dx+dy*dy <= r2) cand.push(e); });
+      if(cand.length){
+        cand.sort((a,b)=>b.prog-a.prog || a.id-b.id);                         // de vijand die het dichtst bij het fort is eerst
+        cand.slice(0, Math.max(1, sim.fortMulti||1)).forEach(tgt=>{
+          sim.fortShots++;
+          let d = Math.max(1, Math.floor(tgt.maxHp*sim.fortPm/1000)), big = false;
+          if(sim.fortBallista && sim.fortShots % sim.fortBallista === 0){ d *= 3; big = true; }           // de ballista: een zware bout
+          tgt.hp -= d; sim.stat.fort = (sim.stat.fort||0) + d; sim.events.push({ k:"fort", e:tgt.id, dmg:d, big });
+        });
+        sim.fortCd = sim.fortCdBase||F.cd;
+      }
     }
   }
   // doden en doorbraken
@@ -465,7 +475,8 @@ function castraPStep(sim){
       // bij het fort: blijven staan en inhakken tot hij verslagen is
       const F = CASTRA_P_FORT;
       if(!e.atFort){ e.atFort = true; e.prog = sim.paths[e.lane||0].len-1-F.stop; { const p = castraPPos(sim.paths[e.lane||0], e.prog); e.x = p[0]; e.y = p[1]; } e.fh = F.hitEvery>>1; sim.leaked++; sim.stat.leaks.push({ role:e.role||null, type:e.type, wave:sim.wave }); sim.events.push({ k:"atFort", e:e.id }); }
-      if(--e.fh <= 0){ e.fh = F.hitEvery; const d = F.hit*(e.type==="myth"?F.mythMul:1) + (e.role ? CASTRA_P_ROLES[e.role].leak*F.roleHit : 0); sim.fortHp -= d; sim.events.push({ k:"fortHit", e:e.id, dmg:d }); }
+      if(--e.fh <= 0){ e.fh = F.hitEvery; const d = F.hit*(e.type==="myth"?F.mythMul:1) + (e.role ? CASTRA_P_ROLES[e.role].leak*F.roleHit : 0); sim.fortHp -= d; sim.events.push({ k:"fortHit", e:e.id, dmg:d });
+        if(sim.fortBurnPm){ const b = Math.max(1, Math.floor(e.maxHp*sim.fortBurnPm/1000)); e.hp -= b; sim.stat.fort = (sim.stat.fort||0) + b; sim.events.push({ k:"burn", e:e.id, dmg:b }); } }   // kokende olie van de muur
       alive.push(e);
     }
     else if(e.prog >= sim.paths[e.lane||0].len-1){ sim.baseHp -= (e.type==="myth"?2:1) + (e.role ? CASTRA_P_ROLES[e.role].leak : 0); sim.leaked++; sim.stat.leaks.push({ role:e.role||null, type:e.type, wave:sim.wave }); sim.events.push({ k:"leak", e:e.id }); }
@@ -478,6 +489,7 @@ function castraPStep(sim){
     sim.waveActive = false;
     if(sim.cmdOn) sim.energy = Math.min(CASTRA_P_CMD.energyMax, sim.energy + CASTRA_P_CMD.perWave);
     let rg = 0; sim.towers.forEach(t=>{ if(t.sk) rg += t.sk.regen; });
+    if(sim.fortOn && sim.fortRegenPm && sim.fortHp < sim.fortMax){ sim.fortHp = Math.min(sim.fortMax, sim.fortHp + Math.floor(sim.fortMax*sim.fortRegenPm/1000)); sim.baseHp = Math.ceil(sim.fortHp/CASTRA_P_FORT.perLife); sim._bh = sim.baseHp; }   // herstel na een golf
     if(rg && sim.fortOn){ sim.fortHp = Math.min(sim.fortMax, sim.fortHp + rg*CASTRA_P_FORT.perLife); sim.baseHp = Math.ceil(sim.fortHp/CASTRA_P_FORT.perLife); sim._bh = sim.baseHp; }
     else if(rg && sim.baseHp < CASTRA_P.baseHp) sim.baseHp = Math.min(CASTRA_P.baseHp, sim.baseHp + rg);
     if(sim.wave >= sim.mission.waves.length-1) sim.over = "win";

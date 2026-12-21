@@ -27,14 +27,15 @@ function castraBReportData(B){
   if(st.leaks.length){
     const cnt = {}; st.leaks.forEach(l=>{ const k = l.role || l.type; cnt[k] = (cnt[k]||0)+1; });
     const top = Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];
-    if(CASTRA_P_ROLES[top]){ const R = CASTRA_P_ROLES[top]; obs.push(`De meeste doorbraken (${cnt[top]} van ${st.leaks.length}) kwamen van ${R.nl.toLowerCase()} ${R.icon}. ${R.ex.tip.replace(/^Tip: /,"")}`); }
-    else { const w = st.leaks[0].wave+1; obs.push(`Er braken ${st.leaks.length} vijanden door (eerste in golf ${w}). Misschien bestrijkt je opstelling een deel van het pad niet of staan je soldaten te ver uit elkaar.`); }
+    const fo = B.sim.fortOn;
+    if(CASTRA_P_ROLES[top]){ const R = CASTRA_P_ROLES[top]; obs.push(`${fo ? "De meeste vijanden bij het fort" : "De meeste doorbraken"} (${cnt[top]} van ${st.leaks.length}) kwamen van ${R.nl.toLowerCase()} ${R.icon}. ${R.ex.tip.replace(/^Tip: /,"")}`); }
+    else { const w = st.leaks[0].wave+1; obs.push(fo ? `Er bereikten ${st.leaks.length} vijanden het fort (de eerste in golf ${w}). Zet ook een paar soldaten vlak bij het fort, dan versla je de vijanden die erop inhakken sneller.` : `Er braken ${st.leaks.length} vijanden door (eerste in golf ${w}). Misschien bestrijkt je opstelling een deel van het pad niet of staan je soldaten te ver uit elkaar.`); }
   }
   // welke vijanden braken door, en ontbrak er iets tegen een rol die wel in de missie zat?
   let leak = "";
   if(st.leaks.length){
     const c2 = {}; st.leaks.forEach(l=>{ const k = l.role || "gewoon"; c2[k] = (c2[k]||0)+1; });
-    leak = "Doorbraken: "+Object.keys(c2).sort((a,b)=>c2[b]-c2[a]).map(k=>(CASTRA_P_ROLES[k] ? CASTRA_P_ROLES[k].icon+" "+CASTRA_P_ROLES[k].nl.toLowerCase() : "gewone vijanden")+" "+c2[k]).join(" · ")+" · eerste in golf "+(Math.min.apply(null, st.leaks.map(l=>l.wave))+1);
+    leak = (s.fortOn ? "Bij het fort: " : "Doorbraken: ")+Object.keys(c2).sort((a,b)=>c2[b]-c2[a]).map(k=>(CASTRA_P_ROLES[k] ? CASTRA_P_ROLES[k].icon+" "+CASTRA_P_ROLES[k].nl.toLowerCase() : "gewone vijanden")+" "+c2[k]).join(" · ")+" · eerste in golf "+(Math.min.apply(null, st.leaks.map(l=>l.wave))+1);
   }
   const mroles = {}; B.mission.waves.forEach(w=>w.forEach(g=>{ if(g.role) mroles[g.role] = 1; }));
   const has = ty=>towers.some(t=>t.type===ty);
@@ -53,9 +54,11 @@ function castraBReportHTML(B){
   const D = castraBReportData(B), st = D.st, s = B.sim, win = s.over==="win", anim = [];
   const row = (ic, id, val, lbl)=>{ anim.push({ id, val }); return `<div class="bm-gain-row" style="margin-top:8px"><span class="bm-gain-ic">${ic}</span><span class="bm-gain-plus" id="${id}">+0</span><span class="bm-gain-lbl" style="text-transform:none;letter-spacing:0;font-size:15px;color:var(--text,#f1e6c4)">${lbl}</span></div>`; };
   const bar = (id, pct, grad)=>{ anim.push({ bar:id, pct }); return `<div class="bm-xpbar" style="margin:4px auto 2px"><div class="bm-xpbar-fill" id="${id}" style="${grad?`background:${grad}`:""}"></div></div>`; };
-  const hp = `<div class="bm-gain-row"><span class="bm-gain-ic">❤️</span><span class="bm-gain-new" id="crHp" style="color:${s.baseHp>=6?"var(--green-bright)":s.baseHp>=3?"var(--hi-bright)":"#e07060"}">0</span><span class="bm-gain-lbl">/ ${CASTRA_P.baseHp} levens van het kamp</span></div>`
-    + bar("crHpBar", Math.round(100*s.baseHp/CASTRA_P.baseHp), "linear-gradient(90deg,#2f7d3a,var(--green-bright))");
-  anim.push({ id:"crHp", val:s.baseHp, plain:true });
+  // met het fort (castra-proelium.js): de levenspunten van het fort; anders de oude levens van het kamp
+  const hpNow = s.fortOn ? Math.max(0, s.fortHp||0) : s.baseHp, hpMax = s.fortOn ? (s.fortMax || 10*CASTRA_P_FORT.perLife) : CASTRA_P.baseHp, hpPct = Math.round(100*hpNow/Math.max(1,hpMax));
+  const hp = `<div class="bm-gain-row"><span class="bm-gain-ic">${s.fortOn?"🏰":"❤️"}</span><span class="bm-gain-new" id="crHp" style="color:${hpPct>=60?"var(--green-bright)":hpPct>=30?"var(--hi-bright)":"#e07060"}">0</span><span class="bm-gain-lbl">/ ${hpMax} ${s.fortOn ? "levenspunten van het fort" : "levens van het kamp"}</span></div>`
+    + bar("crHpBar", hpPct, "linear-gradient(90deg,#2f7d3a,var(--green-bright))");
+  anim.push({ id:"crHp", val:hpNow, plain:true });
   const soldiers = D.rows.map((r,i)=>{ const pct = Math.round(100*r.d/D.total);
     return `<div style="margin-top:10px"><div class="bm-gain-row" style="justify-content:space-between;max-width:320px;margin:0 auto"><span style="font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:55%">${esc(r.nm)}</span><span><b class="bm-gain-plus" id="crD${i}" style="font-size:18px">+0</b> <span class="bm-gain-lbl">schade · ${pct}%</span></span></div>${bar("crB"+i, pct)}</div>`.replace('<b class="bm-gain-plus"','<b class="bm-gain-plus"'); }).join("");
   D.rows.forEach((r,i)=>anim.push({ id:"crD"+i, val:r.d }));
@@ -65,6 +68,7 @@ function castraBReportHTML(B){
   if(st.imp)  eff.push(row("⚔️","crE2",st.imp,"extra schade door Impete!"));
   if(st.prev) eff.push(row("🛡️","crE3",st.prev,"schade voorkomen door pantser en schilden"));
   if(st.heal) eff.push(row("⚕️","crE4",st.heal,"levenspunten hersteld door genezers"));
+  if(st.fort) eff.push(row("🏰","crE5",st.fort,"schade door het fort zelf"));
   const xpRows = (B._xp||[]).map((e,i)=>{ const id = "crX"+i; anim.push({ id:id+"n", val:e.gain }); anim.push({ xbar:id, from:e.pct0, to:e.pct1, up:e.up, lbl:id+"l", lvl1:e.lvl1 });
     return `<div style="margin-top:10px"><div class="bm-gain-row" style="justify-content:space-between;max-width:320px;margin:0 auto"><span style="font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:55%">${esc(e.nm)}</span><span><b class="bm-gain-plus" id="${id}n" style="font-size:18px">+0</b> <span class="bm-gain-lbl">xp</span></span></div>
       <div class="bm-xpbar" style="margin:4px auto 2px"><div class="bm-xpbar-fill" id="${id}" style="width:${e.pct0}%"></div></div>

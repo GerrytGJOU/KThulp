@@ -548,6 +548,7 @@ function castraOpen(id){
     extra += `<div class="note">${lvl===0?castraLa("non_aedificatum")+" ":""}${castraLaText("aperit")}:` + Object.keys(info).sort().map(l=>`<div style="margin-top:3px"><b>${castraLaText("gradus")} ${l}</b>: <small>${esc(info[l].join(", "))}</small></div>`).join("") + `</div>`;
   }
   if(id==="horreum") extra += `<div class="note">${castraLaText("capacitas")}: ${castraWalletCap()}</div>`;
+  if(id==="praetorium" && typeof castraFortOpen==="function") extra += `<button class="btn btn-gold" style="min-height:44px;margin:4px 0 6px" onclick="castraFortOpen()">🏰 Het fort versterken</button> `;
   if(id==="contubernia"){
     const list = CASTRA.soldiers.map(s=>{
       const st = castraStats(s), ing = CASTRA_INGENIA.find(i=>i.id===s.ingenium);

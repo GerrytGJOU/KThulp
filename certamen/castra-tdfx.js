@@ -146,8 +146,9 @@ castraBDrawFx = function(){
   (B.fx||[]).forEach(f=>{
     if(f.k==="fortHit"){ const fe = document.getElementById("cbFort"); if(fe){ fe.classList.remove("hit"); void fe.offsetWidth; fe.classList.add("hit"); }
       if(B.fortPos) B.floats.push({ x:B.fortPos[0]*48/1000, y:B.fortPos[1]*48/1000-60, t0:now, txt:"−"+f.dmg, col:"#ff8a7a" }); return; }
+    if(f.k==="burn"){ B.floats.push({ x:f.x*48/1000, y:f.y*48/1000-40, t0:now, txt:"🔥"+f.dmg, col:"#ffb347" }); B.bursts.push({ x:f.x*48/1000, y:f.y*48/1000-20, t0:now, col:"#ff8c2a", r:0 }); return; }
     const kind = castraTdfxKind(f);
-    B.proj.push({ kind, x1:f.x1*48/1000, y1:f.y1*48/1000 - (kind==="fort" ? 70 : kind==="heal" ? 0 : 18), x2:f.x2*48/1000, y2:f.y2*48/1000, e:f.e, t0:now, dur:CASTRA_TDFX.ms[kind]||260, dmg:f.dmg });
+    B.proj.push({ kind, x1:f.x1*48/1000, y1:f.y1*48/1000 - (kind==="fort" ? 70 : kind==="heal" ? 0 : 18), x2:f.x2*48/1000, y2:f.y2*48/1000, e:f.e, t0:now, dur:CASTRA_TDFX.ms[kind]||260, dmg:f.dmg, big:!!f.big });
   });
   B.fx = [];
   if(!B._fxLoop){ B._fxLoop = true; requestAnimationFrame(t=>castraTdfxFrame(B, t)); }
@@ -203,7 +204,12 @@ function castraTdfxDraw(g, p, t, tx, ty, now){
   const h = dist*arc, x = p.x1 + dx*t, y = p.y1 + dy*t - Math.sin(t*Math.PI)*h;
   const vx = dx, vy = dy - Math.cos(t*Math.PI)*Math.PI*h, ang = Math.atan2(vy, vx);
   g.save(); g.translate(x, y); g.rotate(ang);
-  if(p.kind==="rng" || p.kind==="fort"){                                     // pijl: schacht, punt en veren
+  if(p.kind==="fort" && p.big){                                              // ballista-bout: dik, lang, met ijzeren punt en een gloed
+    g.shadowColor = "rgba(255,160,60,.9)"; g.shadowBlur = 8;
+    g.strokeStyle = "#5c3a18"; g.lineWidth = 4; g.beginPath(); g.moveTo(-16,0); g.lineTo(10,0); g.stroke();
+    g.fillStyle = "#e8e8e8"; g.beginPath(); g.moveTo(17,0); g.lineTo(9,-5); g.lineTo(9,5); g.closePath(); g.fill();
+    g.fillStyle = "#c8392a"; g.beginPath(); g.moveTo(-16,0); g.lineTo(-21,-5); g.lineTo(-18,0); g.lineTo(-21,5); g.closePath(); g.fill();
+  } else if(p.kind==="rng" || p.kind==="fort"){                              // pijl: schacht, punt en veren
     g.strokeStyle = "#7a4e22"; g.lineWidth = 2; g.beginPath(); g.moveTo(-9,0); g.lineTo(7,0); g.stroke();
     g.fillStyle = "#d9d9d9"; g.beginPath(); g.moveTo(11,0); g.lineTo(6,-3); g.lineTo(6,3); g.closePath(); g.fill();
     g.fillStyle = p.kind==="fort" ? "#c8392a" : "#f2efe6"; g.beginPath(); g.moveTo(-9,0); g.lineTo(-13,-3); g.lineTo(-11,0); g.lineTo(-13,3); g.closePath(); g.fill();
