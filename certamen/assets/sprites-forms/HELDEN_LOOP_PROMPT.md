@@ -57,7 +57,7 @@ Avoid: text, letters, numbers, logos, watermark; frames, borders, grid lines or 
 
 ## Stand (2026-12-21)
 
-Alle 20 basishelden zijn gemaakt (ChatGPT, elk in één poging, bladen in `_sprites-bron/hero_<naam>_L.png`), gesneden en ingebouwd. De evolutievormen (`hero_<naam>_<spec>_L.png`, `_pr_L.png`) zijn nog niet gemaakt; die gebruiken tot dan het oude huppelende beeldje.
+Alle 20 basishelden zijn gemaakt (ChatGPT, elk in één poging, bladen in `_sprites-bron/hero_<naam>_L.png`), gesneden en ingebouwd. Op 2026-12-22 volgden alle 82 evolutievormen (specialisaties en prestige), automatisch in twee ChatGPT-tabbladen; bereden en gevleugelde vormen (achilles_aur, camilla_eqs, cloelia_eq, penthesilea_eqa, perseus_eqa, daedalus_vol, met hun prestige) kregen een extra zin dat het dier of de vleugels in elk beeldje blijven en de pas door de benen van het dier gemaakt wordt. Alle 102 heldvormen hebben nu een loopblad.
 
 ## Snijden en in het spel
 
