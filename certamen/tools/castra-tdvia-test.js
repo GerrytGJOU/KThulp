@@ -48,4 +48,19 @@ console.log("5. vast verloop");
 { const a = R(`(function(){ const s = mk("t2", true); return lanesOf(s).map(x=>x.lane).join(""); })()`), b = R(`(function(){ const s = mk("t2", true); return lanesOf(s).map(x=>x.lane).join(""); })()`);
   ok(a===b && a.length>0, "zelfde missie = zelfde banen"); }
 
+console.log("6. pad verandert halverwege");
+{ const r = R(`(function(){ const out = {}; ["la1","g1"].forEach(id=>{ const s = mk(id, true), per = []; for(let w=0; w<msn(id).waves.length; w++){ const L = lanesOf(s); per.push([...new Set(L.map(x=>x.lane))].sort()); while(s.enemies.length && !s.over) castraPStep(s); s.waveActive = false; }
+      out[id] = { per, change: castraPChange(msn(id)).wave, sched: s.gateSched }; }); return out; })()`);
+  const l = r.la1, c = l.change;
+  ok(l.per.slice(0,c).every(x=>J(x)===J([1])), "la1 (kaart l): vóór de verandering alleen de lange weg ("+J(l.per)+")");
+  ok(l.per.slice(c).every(x=>J(x)===J([0])), "la1: na de verandering alleen de korte weg");
+  const m = r.g1;
+  ok(m.per.slice(0,m.change).every(x=>J(x)===J([0])), "g1 (kaart m): vóór de verandering alleen poort I ("+J(m.per)+")");
+  ok(m.per.slice(m.change).some(x=>x.indexOf(1)>=0), "g1: daarna komt er ook iemand door poort II");
+  ok(J(m.sched[m.sched.length-1])===J([0,1]), "g1: de laatste golf door beide poorten");
+  const cells = R(`["l","m"].map(id=>{ const M = CASTRA_P_MAPS[id], c = castraPPathCells(id); return M.trees.some(t=>c[t[0]+","+t[1]]); })`);
+  ok(!cells[0] && !cells[1], "geen boom op de nieuwe paden");
+  const off = R(`(function(){ const s = mk("la1", false); return [...new Set(lanesOf(s).map(x=>x.lane))].sort(); })()`);
+  ok(J(off)===J([0,1]), "zonder viaOn (Legio) gewoon om en om ("+J(off)+")"); }
+
 console.log(checks+" controles, "+fails+" fouten"); process.exit(fails?1:0);

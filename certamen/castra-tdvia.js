@@ -7,6 +7,8 @@
    - bij elke poort een bordje met een Romeins cijfer; open voor de (volgende) golf = rode, wapperende vlag;
    - bij een splitsing 🐎 op de brede omweg en ⚔️ op de korte weg;
    - onder de kaart in eenvoudig Latijn door welke poort de volgende golf komt.
+   - een pad dat halverwege verandert (M.change): versperring 🧱/🚧 op een weg die later opengaat, 🚫 op een weg die dichtging,
+     een grote melding op de kaart en de Latijnse zin onder de kaart in de pauze waarin het nieuwe pad ingaat.
    Laadt NA castra-tdstars.js.
    ============================================================================ */
 const CASTRA_VIA_ROM = ["I","II","III","IV"];
@@ -33,7 +35,12 @@ function castraViaCss(){
 #cbVia .vf{position:absolute;width:48px;height:48px;display:flex;align-items:center;justify-content:center}
 #cbVia .vf span{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:19px;background:rgba(30,20,10,.72);border:2px solid #d4af37;box-shadow:0 1px 4px rgba(0,0,0,.6)}
 @keyframes cbViaWave{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(8deg)}}
-#cbViaMsg{margin-top:6px;font-size:15px}`;
+#cbViaMsg{margin-top:6px;font-size:15px}
+.cbViaEvt{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:8;pointer-events:none;text-align:center;padding:14px 26px;border-radius:14px;background:rgba(30,18,8,.86);border:3px solid #d4af37;color:#f3e3b0;font-family:Palatino,serif;box-shadow:0 6px 24px rgba(0,0,0,.7);animation:cbViaEvt 3.6s ease-out forwards}
+.cbViaEvt .ic{font-size:40px;line-height:1.1}.cbViaEvt .la{font-size:26px;font-weight:bold;color:#ffcf6a;white-space:nowrap}.cbViaEvt .nl{font-size:16px;opacity:.9}
+@keyframes cbViaEvt{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}10%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}18%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0}}
+#cbMap.cbShake{animation:cbShake .5s ease-in-out}
+@keyframes cbShake{0%,100%{translate:0 0}20%{translate:-6px 2px}40%{translate:5px -3px}60%{translate:-4px 3px}80%{translate:3px -1px}}`;
   document.head.appendChild(st);
 }
 // Alle tegels langs een baan, in looprichting.
@@ -64,27 +71,46 @@ function castraViaMsgLa(open, n){
 function castraViaDraw(){
   const B = (typeof CASTRA_B!=="undefined") ? CASTRA_B : null; if(!B || !B.sim || !B.sim.viaOn) return;
   const s = B.sim, map = document.getElementById("cbMap"); if(!map) return;
-  const G = s.gates || []; if(G.length<2 && !G.some(g=>g.cav!=null)) return;
+  const G = s.gates || [], C = castraPChange(s.mission); if(G.length<2 && !G.some(g=>g.cav!=null) && !C) return;
   const o = castraViaOpen(s), sig = s.wave+"|"+s.waveActive+"|"+(s.over||"")+"|"+o.open.join(",");
   let box = document.getElementById("cbVia");
   if(box && box._sig===sig) return;
   castraViaCss();
   if(!box){ box = document.createElement("div"); box.id = "cbVia"; box.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;z-index:3;pointer-events:none"; map.appendChild(box); }
   box._sig = sig;
-  const mp = CASTRA_P_MAPS[s.mission.map]; let h = "";
-  if(G.length>1) G.forEach((g,i)=>{ const op = o.open.indexOf(i)>=0;
-    h += `<div class="vg ${op?"open":"shut"}" style="left:${g.at[0]*48}px;top:${g.at[1]*48}px"><span class="fl">${op?"🚩":"🔒"}</span><b>${CASTRA_VIA_ROM[i]||i+1}</b></div>`; });
+  const mp = CASTRA_P_MAPS[s.mission.map], L = mp.lanes || [mp.path], wq = Math.max(0, Math.min(o.w, s.mission.waves.length-1)); let h = "";
+  const avail = castraPGateAvail(s.mission, G, wq), gateCells = {};
+  if(G.length>1) G.forEach((g,i)=>{ const op = o.open.indexOf(i)>=0, av = avail.indexOf(i)>=0; gateCells[g.at[0]+","+g.at[1]] = 1;
+    h += `<div class="vg ${op?"open":"shut"}" style="left:${g.at[0]*48}px;top:${g.at[1]*48}px"><span class="fl">${op?"🚩":av?"🔒":"🚧"}</span><b>${CASTRA_VIA_ROM[i]||i+1}</b></div>`; });
   G.forEach(g=>{ if(g.cav==null) return; const f = castraViaFork(mp, g.lanes[0], g.cav); if(!f) return;
     h += `<div class="vf" style="left:${f.cav[0]*48}px;top:${f.cav[1]*48}px" title="brede omweg: ruiters en snelle vijanden"><span>🐎</span></div>`
        + `<div class="vf" style="left:${f.main[0]*48}px;top:${f.main[1]*48}px" title="korte weg: de andere vijanden"><span>⚔️</span></div>`; });
+  // pad dat halverwege verandert: een versperring op de eerste tegel van elke dichte baan die niet bij een open baan hoort
+  if(C){ const openCells = {}; L.forEach((P,i)=>{ if(castraPLaneOpen(s.mission, i, wq)) castraViaCells(P).forEach(c=>{ openCells[c[0]+","+c[1]] = 1; }); });
+    L.forEach((P,i)=>{ if(castraPLaneOpen(s.mission, i, wq)) return; const c = castraViaCells(P).find(c=>!openCells[c[0]+","+c[1]]); if(!c || gateCells[c[0]+","+c[1]]) return;
+      const later = wq < C.wave;   // gaat later open (versperring) of is net dichtgegaan
+      h += `<div class="vf" style="left:${c[0]*48}px;top:${c[1]*48}px" title="${later?"versperd: kan later opengaan":"deze weg wordt niet meer gebruikt"}"><span${later?"":" style=\"opacity:.7\""}>${later?(C.icon||"🧱"):"🚫"}</span></div>`; });
+    // de verandering zelf: één keer een grote melding op de kaart, in de pauze vóór de golf waarin het nieuwe pad geldt
+    if(!s.waveActive && !s.over && o.w===C.wave && B.viaEvt!==C.wave){ B.viaEvt = C.wave; castraViaEvent(C); } }
   box.innerHTML = h;
-  // tekst onder de kaart (alleen bij meer dan één poort, en zolang er nog een golf komt)
+  // tekst onder de kaart: de verandering (in die pauze) en door welke poort de golf komt (bij meer dan één poort)
   let msg = document.getElementById("cbViaMsg");
   if(!msg){ const hud = document.getElementById("cbWrap"); if(!hud) return; msg = document.createElement("div"); msg.id = "cbViaMsg"; msg.className = "note"; hud.insertAdjacentElement("afterend", msg); }
-  if(G.length<2 || s.over || !o.open.length){ msg.style.display = "none"; return; }
-  const t = castraViaMsgLa(o.open, G.length);
-  const la = (s.waveActive ? "Haec ala " : "Proxima ala ")+t.la+" venit.", nl = (s.waveActive ? "Deze golf komt " : "De volgende golf komt ")+t.nl+".";
-  msg.style.display = ""; msg.innerHTML = "🚩 "+castraLaHTML(la, nl, "via_"+o.w);
+  const parts = [];
+  if(C && !s.over && o.w===C.wave && !s.waveActive) parts.push((C.icon||"🧱")+" <b>"+castraLaHTML(C.la, C.nl, "via_mut_"+s.mission.map)+"</b>");
+  if(G.length>1 && !s.over && o.open.length){ const t = castraViaMsgLa(o.open, G.length);
+    const la = (s.waveActive ? "Haec ala " : "Proxima ala ")+t.la+" venit.", nl = (s.waveActive ? "Deze golf komt " : "De volgende golf komt ")+t.nl+".";
+    parts.push("🚩 "+castraLaHTML(la, nl, "via_"+o.w)); }
+  if(!parts.length){ msg.style.display = "none"; return; }
+  msg.style.display = ""; msg.innerHTML = parts.join("<br>");
+}
+// Grote melding midden op de kaart (verdwijnt vanzelf).
+function castraViaEvent(C){
+  const map = document.getElementById("cbMap"); if(!map) return; castraViaCss();
+  const d = document.createElement("div"); d.className = "cbViaEvt";
+  d.innerHTML = `<div class="ic">${C.icon||"🧱"}</div><div class="la">${esc(C.la.split("!")[0]+"!")}</div><div class="nl">${esc(C.nl.split("!")[0]+"!")}</div>`;
+  (document.getElementById("cbWrap") || map).appendChild(d); map.classList.remove("cbShake"); void map.offsetWidth; map.classList.add("cbShake");
+  setTimeout(()=>{ d.remove(); map.classList.remove("cbShake"); }, 3600);
 }
 const _castraBDrawUnitsVia0 = castraBDrawUnits;
 castraBDrawUnits = function(){ _castraBDrawUnitsVia0.apply(this, arguments); castraViaDraw(); };

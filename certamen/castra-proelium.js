@@ -434,31 +434,43 @@ function castraPViaInfo(mapId){
   gates.forEach(g=>{ if(!g.lanes.length){ g.lanes.push(g.cav); g.cav = null; } });
   return gates;
 }
+// Een pad dat halverwege verandert (M.change = { wave, open:[banen die pas vanaf golf `wave` open gaan], close:[banen die dan dichtgaan] }).
+function castraPChange(mission){ const M = CASTRA_P_MAPS[mission.map], c = M && M.change; return (c && c.wave>0 && c.wave < mission.waves.length) ? c : null; }
+function castraPLaneOpen(mission, lane, w){ const c = castraPChange(mission); if(!c) return true; return w >= c.wave ? c.close.indexOf(lane)<0 : c.open.indexOf(lane)<0; }
+function castraPGateAvail(mission, gates, w){
+  const out = []; gates.forEach((G,i)=>{ if(G.lanes.concat(G.cav!=null ? [G.cav] : []).some(l=>castraPLaneOpen(mission, l, w))) out.push(i); });
+  return out.length ? out : [0];
+}
 // Poortrooster: welke poorten per golf open zijn. Vast per missie (eigen rng, de rest van de simulatie verandert niet);
-// de laatste golf komt uit alle poorten, bij drie poorten de voorlaatste uit twee.
-function castraPGateSched(mission, nG){
+// de laatste golf komt uit alle (beschikbare) poorten, bij drie poorten de voorlaatste uit twee.
+function castraPGateSched(mission, nG, gates){
   const W = mission.waves.length;
   if(mission.gates) return mission.gates.map(a=>a.slice());
+  const all = Array.from({length:nG},(_,i)=>i), avail = w=>gates ? castraPGateAvail(mission, gates, w) : all;
   if(nG<2) return mission.waves.map(()=>[0]);
   const rng = castraRng(((mission.seed|0)*7+13)|0), out = []; let prev = -1;
   for(let w=0; w<W; w++){
-    if(w===W-1 && W>1){ out.push(Array.from({length:nG},(_,i)=>i)); continue; }
-    let g = w===0 ? 0 : Math.floor(rng()*nG); if(g===prev) g = (g+1)%nG;
-    if(nG>=3 && w===W-2 && W>2){ const h = (g+1+Math.floor(rng()*(nG-1)))%nG; out.push([g,h].sort()); prev = -1; continue; }
-    out.push([g]); prev = g;
+    const av = avail(w), n = av.length;
+    if(w===W-1 && W>1){ out.push(av.slice()); continue; }
+    if(n===1){ out.push([av[0]]); prev = av[0]; continue; }
+    let gi = w===0 ? 0 : Math.floor(rng()*n); if(av[gi]===prev) gi = (gi+1)%n;
+    if(n>=3 && w===W-2 && W>2){ const hi = (gi+1+Math.floor(rng()*(n-1)))%n; out.push([av[gi],av[hi]].sort()); prev = -1; continue; }
+    out.push([av[gi]]); prev = av[gi];
   }
   return out;
 }
 function castraPGatesFor(sim, w){
-  if(!sim.gateSched) sim.gateSched = castraPGateSched(sim.mission, sim.gates.length);
+  if(!sim.gateSched) sim.gateSched = castraPGateSched(sim.mission, sim.gates.length, sim.gates);
   return sim.gateSched[Math.max(0, Math.min(w, sim.gateSched.length-1))] || [0];
 }
 function castraPIsFast(line, role){ return role==="velox" || castraLine(line).type==="cav"; }
 function castraPLaneFor(sim, q){
   if(q.gate==null || !sim.gates[q.gate]){ const lane = sim.paths.length>1 ? sim.spawnN % sim.paths.length : 0; return lane; }
-  const G = sim.gates[q.gate];
-  if(G.cav!=null && castraPIsFast(q.line, q.role)) return G.cav;
-  return G.lanes[(G.n++) % G.lanes.length];
+  const G = sim.gates[q.gate], w = q.w==null ? sim.wave : q.w, op = l=>castraPLaneOpen(sim.mission, l, w);
+  const main = G.lanes.filter(op), cav = (G.cav!=null && op(G.cav)) ? G.cav : null;
+  if(cav!=null && (castraPIsFast(q.line, q.role) || !main.length)) return cav;
+  if(!main.length) return G.lanes[0];
+  return main[(G.n++) % main.length];
 }
 function castraPPos(path, prog){
   const p = Math.min(prog, path.len-1);
@@ -545,7 +557,7 @@ function castraPStartWave(sim){
   let t = sim.tick + CASTRA_P.startDelay, k = 0;
   const open = sim.viaOn ? castraPGatesFor(sim, sim.wave) : null;
   sim.mission.waves[sim.wave].forEach(g=>{
-    for(let i=0;i<g.n;i++){ const q = { at:t, line:g.line, lvl:g.lvl, hp:g.hp, role:g.role }; if(open) q.gate = open[(k++) % open.length]; sim.queue.push(q); t += g.gap; }
+    for(let i=0;i<g.n;i++){ const q = { at:t, line:g.line, lvl:g.lvl, hp:g.hp, role:g.role }; if(open){ q.gate = open[(k++) % open.length]; q.w = sim.wave; } sim.queue.push(q); t += g.gap; }
   });
   sim.queue.sort((a,b)=>a.at-b.at);
   return true;

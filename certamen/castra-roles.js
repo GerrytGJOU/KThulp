@@ -144,12 +144,16 @@ const CASTRA_P_VIAINFO = {
            ex:{ la:"Equites viam latam petunt, pedites viam brevem.", nl:"Het pad splitst zich. Ruiters en snelle vijanden nemen de brede omweg (🐎), alle andere vijanden de korte weg (⚔️).",
                 tip:"Tip: kijk welke vijanden er komen. Veel ruiters? Zet dan ook soldaten langs de omweg." } },
 };
+CASTRA_P_VIAINFO.mutatio = { icon:"🧱", la:"Via mutatur", nl:"De weg verandert",
+  ex:{ la:"In hac pugna via mutari potest.", nl:"In deze missie verandert de weg halverwege: een muur stort in of er gaat een nieuwe poort open. Waar nu nog een 🧱 of 🚧 staat, kunnen straks vijanden lopen. Na die golf zie je het meteen op de kaart.",
+       tip:"Tip: houd een paar soldaten of wat goud achter de hand, zodat je na de verandering snel kunt bijplaatsen." } };
 // Welke uitleg past bij deze missie (alleen solo, als de poorten aan staan).
 function castraViaIntroIds(B){
   if(!B || !B.sim || !B.sim.viaOn) return [];
   const g = B.sim.gates || [], out = [];
   if(g.length>1) out.push("porta");
   if(g.some(x=>x.cav!=null)) out.push("furca");
+  if(typeof castraPChange==="function" && castraPChange(B.mission)) out.push("mutatio");
   return out;
 }
 
@@ -253,12 +257,18 @@ function castraPGenTrees(lanes, seed, n){
     i: { lanes:[ [[0,5],[3,5],[3,7],[9,7],[9,5],[15,5]], [[0,5],[3,5],[3,1],[12,1],[12,5],[15,5]] ], cav:[1], seed:3306 },       // één poort, splitsing
     j: { lanes:[ [[0,3],[5,3],[5,6],[15,6]], [[0,3],[2,3],[2,9],[11,9],[11,6],[15,6]], [[13,0],[13,1],[7,1],[7,4],[10,4],[10,6],[15,6]] ], cav:[1], seed:3307 }, // twee poorten, één met splitsing
     k: { lanes:[ [[0,5],[4,5],[4,7],[9,7],[9,5],[15,5]], [[3,0],[3,2],[11,2],[11,5],[15,5]], [[1,10],[1,9],[13,9],[13,5],[15,5]] ], seed:3308 },          // drie poorten
+    // pad verandert halverwege (castra-tdvia.js): vanaf golf `wave` (0 = eerste) gaan de banen in open open en die in close dicht
+    l: { lanes:[ [[0,5],[4,5],[4,3],[11,3],[11,5],[15,5]], [[0,5],[2,5],[2,9],[13,9],[13,5],[15,5]] ], seed:3309,                                  // de muur stort in: korte weg
+         change:{ wave:2, open:[0], close:[1], icon:"🧱", la:"Murus ruit! Hostes nunc per viam brevem veniunt.", nl:"De muur stort in! De vijanden nemen nu de korte weg." } },
+    m: { lanes:[ [[0,2],[6,2],[6,8],[15,8]], [[12,0],[12,3],[9,3],[9,8],[15,8]] ], seed:3310,                                                      // een nieuwe poort gaat open
+         change:{ wave:2, open:[1], close:[], icon:"🚪", la:"Porta nova aperta est! Hostes etiam per portam II veniunt.", nl:"Er is een nieuwe poort open! De vijanden komen nu ook door poort II." } },
   };
   Object.keys(defs).forEach(id=>{
     const d = defs[id], lanes = d.lanes.length>1 ? d.lanes : null;
     CASTRA_P_MAPS[id] = { path:d.lanes[0], trees:castraPGenTrees(d.lanes, d.seed, 13) };
     if(lanes) CASTRA_P_MAPS[id].lanes = lanes;
     if(d.cav) CASTRA_P_MAPS[id].cav = d.cav.slice();
+    if(d.change) CASTRA_P_MAPS[id].change = d.change;
   });
 })();
 
@@ -273,20 +283,20 @@ const CASTRA_P_PLAN = {
   ga2: { roles:["gravis","velox"], edicta:["nox"],  map:"i" },
   gm1: { roles:["scutarius","velox"],               map:"h" },
   gm2: { roles:["scutarius","gravis"], edicta:["pluvia"], map:"j" },
-  g1:  { roles:["medicus","scutarius"],             map:"c" },
+  g1:  { roles:["medicus","scutarius"],             map:"m" },
   g2:  { roles:["medicus","gravis","velox"], edicta:["acies"], map:"e" },
-  la1: { roles:["scutarius","velox","gravis"], edicta:["sine_h"], map:"g" },
+  la1: { roles:["scutarius","velox","gravis"], edicta:["sine_h"], map:"l" },
   la2: { roles:["medicus","gravis"], edicta:["aestus"], map:"i" },
   t1:  { roles:["medicus","scutarius","velox"], edicta:["frigus"], map:"h" },
   t2:  { roles:["medicus","gravis","scutarius"], edicta:["ventus","acies"], map:"k" },
-  th1: { roles:["scutarius","medicus","velox"], edicta:["nox"], map:"g" },
+  th1: { roles:["scutarius","medicus","velox"], edicta:["nox"], map:"m" },
   th2: { roles:["medicus","gravis"], edicta:["sine_s"], map:"j" },
   pe1: { roles:["medicus","scutarius","gravis","velox"], edicta:["pluvia"], map:"e" },
   pe2: { roles:["medicus","scutarius","gravis","velox"], edicta:["frigus","ventus"], map:"h" },
   ae1: { roles:["medicus","gravis","velox"], edicta:["aestus"], map:"d" },
   ae2: { roles:["medicus","scutarius","gravis","velox"], edicta:["acies"], map:"k" },
   af1: { roles:["medicus","scutarius","gravis","velox"], edicta:["nox","sine_d"], map:"h" },
-  af2: { roles:["medicus","scutarius","gravis","velox"], edicta:["frigus","pluvia"], map:"e" },
+  af2: { roles:["medicus","scutarius","gravis","velox"], edicta:["frigus","pluvia"], map:"l" },
 };
 (function(){
   CASTRA_P_MISSIONS.forEach(m=>{
@@ -311,5 +321,5 @@ Object.assign(CASTRA_GLOSS, {
   "medicus":"genezer, arts", "sanat":"geneest", "ventus":"wind", "flat":"blaast", "nox":"nacht", "minus":"minder", "vident":"zien", "pluvia":"regen", "cadit":"valt", "arcus":"bogen", "madidi":"nat",
   "aestus":"hitte", "magnus":"groot", "equites":"ruiters", "fessi":"moe", "frigus":"kou", "lentius":"langzamer", "pugnant":"vechten", "acies":"slagorde", "angusta":"smal", "quinque":"vijf", "sufficiunt":"zijn genoeg",
   "pedites":"voetsoldaten", "sagittae":"pijlen", "persecutio":"achtervolging", "sagittariorum":"van de boogschutters", "tardant":"vertragen", "sagittarii":"boogschutters", "feriunt":"treffen", "eos":"hen (4e naamval)", "persequuntur":"achtervolgen", "fessos":"vermoeide (4e naamval)", "signifer":"vaandeldrager", "sagittarios":"boogschutters (4e naamval)", "adiuvat":"helpt", "imperator":"bevelhebber", "imperia":"bevelen", "tua":"jouw", "milites":"soldaten", "iuvant":"helpen", "equites":"ruiters",
-  "heroes":"helden", "hodie":"vandaag", "porta":"poort", "portam":"poort (4e naamval)", "portas":"poorten (4e naamval)", "portae":"poorten", "per":"door, via", "eandem":"dezelfde (4e naamval)", "semper":"altijd", "veniunt":"komen", "venit":"komt", "via":"weg", "lata":"breed", "viam":"weg (4e naamval)", "latam":"brede (4e naamval)", "brevem":"korte (4e naamval)", "petunt":"gaan naar, zoeken op", "proxima":"volgende", "haec":"deze", "ala":"golf (vleugel)", "omnes":"alle (4e naamval)", "et":"en", "sagittarii":"boogschutters", "dona":"gunsten", "sunt":"zijn", "est":"is", "non":"niet", "hostes":"vijanden", "hostis":"vijand",
+  "heroes":"helden", "hodie":"vandaag", "porta":"poort", "portam":"poort (4e naamval)", "portas":"poorten (4e naamval)", "portae":"poorten", "per":"door, via", "eandem":"dezelfde (4e naamval)", "semper":"altijd", "veniunt":"komen", "venit":"komt", "via":"weg", "lata":"breed", "viam":"weg (4e naamval)", "latam":"brede (4e naamval)", "brevem":"korte (4e naamval)", "petunt":"gaan naar, zoeken op", "proxima":"volgende", "haec":"deze", "murus":"muur", "ruit":"stort in", "nunc":"nu", "nova":"nieuw", "aperta":"geopend", "etiam":"ook", "hac":"deze (6e naamval)", "pugna":"gevecht", "mutari":"veranderd worden", "potest":"kan", "mutatur":"verandert", "in":"in", "ala":"golf (vleugel)", "omnes":"alle (4e naamval)", "et":"en", "sagittarii":"boogschutters", "dona":"gunsten", "sunt":"zijn", "est":"is", "non":"niet", "hostes":"vijanden", "hostis":"vijand",
 });
