@@ -128,6 +128,44 @@ function castraPHeroStep(sim, hitOne){
   sim.events.push({ k:"hhit", e:best.id, dmg });
 }
 
+/* Voetvolk blokkeert (zoals de kazernes in Kingdom Rush): een infanterist naast het pad houdt een vijand die langskomt tegen.
+   De vijand blijft staan en slaat op de soldaat in (elke seconde, schade uit zijn impetus min de helft van de tutela van de
+   soldaat, met de typedriehoek); de soldaat heeft uithoudingsvermogen (vita × 3). Is dat op, dan gaat de soldaat 5 s neer
+   (geen aanvallen, niet blokkeren) en de vijand loopt door; daarna staat hij weer op met vol uithoudingsvermogen.
+   Een soldaat houdt 1 vijand tegen, 2 vanaf verbeterniveau II. De held op het veld blokkeert ook 1 vijand (hij raakt niet op).
+   Alleen in solo-missies en de wekelijkse uitdaging (sim.blockOn, gezet door castraBStart via castra-tdblock.js). */
+const CASTRA_P_BLOCK = { r:1150, staminaMul:3, every:20, down:100, heroR:900 };
+function castraPBlockCap(t){ return t.hero ? 1 : 1 + ((t.up||0) >= 2 ? 1 : 0); }
+function castraPBlockStep(sim){
+  const B = CASTRA_P_BLOCK, r2 = B.r*B.r, hr2 = B.heroR*B.heroR;
+  const blockers = sim.towers.filter(t=>t.type==="inf");
+  blockers.forEach(t=>{ if(t.stamina==null){ t.staminaMax = Math.max(10, (t.st.vita||20)*B.staminaMul); t.stamina = t.staminaMax; t.blk = 0; }
+    if(t.downUntil && t.downUntil <= sim.tick){ t.downUntil = 0; t.stamina = t.staminaMax; sim.events.push({ k:"rise", t:t.id }); } });
+  const cnt = {}; sim.enemies.forEach(e=>{ if(e.blockedBy!=null) cnt[e.blockedBy] = (cnt[e.blockedBy]||0)+1; });
+  // loslaten als de blokkeerder weg of neer is
+  sim.enemies.forEach(e=>{ if(e.blockedBy==null) return; const b = e.blockedBy==="hero" ? sim.hero : sim.towers.find(t=>t.id===e.blockedBy);
+    if(!b || b.downUntil || (e.blockedBy==="hero" && (b.tx!=null || ((b.x-e.x)**2+(b.y-e.y)**2) > hr2*1.5))){ cnt[e.blockedBy]--; e.blockedBy = null; } });
+  // nieuwe blokkades: de voorste vijanden eerst
+  sim.enemies.slice().sort((a,b)=>b.prog-a.prog || a.id-b.id).forEach(e=>{
+    if(e.hp<=0 || e.atFort || e.blockedBy!=null || (e.unblock||0) > sim.tick) return;
+    const h = sim.hero;
+    if(h && h.tx==null && !(cnt.hero>=1)){ const dx=e.x-h.x, dy=e.y-h.y; if(dx*dx+dy*dy <= hr2){ e.blockedBy = "hero"; cnt.hero = 1; e.bh = B.every>>1; sim.stat.block = (sim.stat.block||0)+1; sim.events.push({ k:"block", e:e.id, t:"hero" }); return; } }
+    const t = blockers.find(t=>!t.downUntil && (cnt[t.id]||0) < castraPBlockCap(t) && ((e.x-t.cx)**2+(e.y-t.cy)**2) <= r2);
+    if(t){ e.blockedBy = t.id; cnt[t.id] = (cnt[t.id]||0)+1; e.bh = B.every>>1; sim.stat.block = (sim.stat.block||0)+1; sim.events.push({ k:"block", e:e.id, t:t.id }); }
+  });
+  // geblokkeerde vijanden slaan op hun blokkeerder
+  sim.enemies.forEach(e=>{
+    if(e.blockedBy==null || e.blockedBy==="hero" || e.hp<=0) return;
+    if(--e.bh > 0) return; e.bh = B.every;
+    const t = sim.towers.find(x=>x.id===e.blockedBy); if(!t) return;
+    const m = castraPTypeMul(e.type, "inf"); let d = Math.max(2, Math.floor(e.st.impetus*m[0]/m[1]) - Math.floor((t.st.tutela||0)/2));
+    if(e.role) d += CASTRA_P_ROLES[e.role].leak*2;
+    t.stamina -= d; sim.events.push({ k:"blowHit", t:t.id, e:e.id, dmg:d });
+    if(t.stamina <= 0){ t.stamina = 0; t.downUntil = sim.tick + B.down; sim.stat.downs = (sim.stat.downs||0)+1; sim.events.push({ k:"down", t:t.id });
+      sim.enemies.forEach(o=>{ if(o.blockedBy===t.id){ o.blockedBy = null; o.unblock = sim.tick + 30; } }); }
+  });
+}
+
 /* Torens verbeteren tijdens het gevecht (zoals in Raid Rush): met goud (aurum) dat je verdient met elke verslagen vijand en elke
    golf, krijgt een geplaatste soldaat voor de rest van de missie een hoger niveau (I-III): meer schade, groter bereik, sneller.
    Alleen in solo-missies en de wekelijkse uitdaging (castra-tdup.js zet sim.upOn). Deterministisch: castraPUpgrade zet een
@@ -421,7 +459,7 @@ function castraPSim(mission, towerSoldiers){
   const paths = castraPPaths(mission.map), path = paths[0];
   const sim = {
     mission, path, paths, spawnN:0, tick:0, rng: castraRng(mission.seed), baseHp: CASTRA_P.baseHp, wave:-1, waveActive:false,
-    queue:[], enemies:[], towers:[], hero:null, traps:[], upOn:false, aurum:0, upQ:[], standards:[], pw:{}, pwQ:[], aegis:0, nextId:1, kills:0, leaked:0, over:null, events:[],
+    queue:[], enemies:[], towers:[], hero:null, traps:[], upOn:false, aurum:0, upQ:[], standards:[], pw:{}, pwQ:[], aegis:0, blockOn:false, nextId:1, kills:0, leaked:0, over:null, events:[],
     stat:{ dmg:{}, prev:0, heal:0, pers:0, imp:0, muri:0, leaks:[] },      // gevechtsstatistiek voor het rapport (geen invloed op de uitkomst)
     cmdOn:false, energy:0, cmd:{ impete:0, state:0 }, cmdQ:[], cmdLog:[],      // bevelen (alleen aan in solo-gevechten, zie castraBStart)
     fortOn: !mission.endless && mission.id!=="legio" && mission.fort!==false, fortHp:null, fortMax:0, fortPm:CASTRA_P_FORT.pm, fortCd:0,
@@ -540,7 +578,8 @@ function castraPStep(sim){
     if(R){ sim.hasRoles = true; sim.events.push({ k:"newrole", role:q.role }); }
   }
   // bewegen
-  sim.enemies.forEach(e=>{ if(e.atFort) return; let sp = (e.slowUntil>sim.tick ? Math.round(e.speed*(100-e.slowPct)/100) : e.speed); if(sim.cmd.state>sim.tick) sp = Math.round(sp*CASTRA_P_CMD.stateSpd/100); e.prog += sp; const p = castraPPos(sim.paths[e.lane||0], e.prog); e.x = p[0]; e.y = p[1]; });
+  if(sim.blockOn) castraPBlockStep(sim);
+  sim.enemies.forEach(e=>{ if(e.atFort || e.blockedBy!=null) return; let sp = (e.slowUntil>sim.tick ? Math.round(e.speed*(100-e.slowPct)/100) : e.speed); if(sim.cmd.state>sim.tick) sp = Math.round(sp*CASTRA_P_CMD.stateSpd/100); e.prog += sp; const p = castraPPos(sim.paths[e.lane||0], e.prog); e.x = p[0]; e.y = p[1]; });
   if(sim.traps.length) castraPTrapStep(sim);
   if(sim.hasRoles) castraPRoles(sim);
   // support-buff (sup-type verhoogt de schade van torens in de buurt)
@@ -578,6 +617,7 @@ function castraPStep(sim){
     return Math.max(1, Math.floor(dmg*(mult||1)));
   };
   sim.towers.forEach(t=>{
+    if(t.downUntil) return;                                                       // neergeslagen (castraPBlockStep)
     if(t.cd>0){ t.cd--; return; }
     let best = null, second = null;
     const trr = t.synAcies ? t.range*rr*CASTRA_P_SYN.aciesPct/100 : t.range*rr, rng2 = trr*trr;
@@ -585,7 +625,7 @@ function castraPStep(sim){
     sim.enemies.forEach(e=>{
       const dx=e.x-t.cx, dy=e.y-t.cy;
       if(dx*dx+dy*dy <= rng2){
-        const rk = e.prog + (t.type==="rng" && e.role ? (CASTRA_P_ROLES[e.role].prio||0)*1000000 : 0);   // boogschutters mikken eerst op genezers en schilddragers
+        const rk = e.prog + (t.type==="rng" && e.role ? (CASTRA_P_ROLES[e.role].prio||0)*1000000 : 0) + (e.blockedBy===t.id ? 50000000 : 0);   // voetvolk slaat eerst wie het tegenhoudt   // boogschutters mikken eerst op genezers en schilddragers
         if(!best || rk > bestR){ second = best; secondR = bestR; best = e; bestR = rk; } else if(!second || rk > secondR){ second = e; secondR = rk; }
       }
     });
