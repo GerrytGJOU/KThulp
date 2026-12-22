@@ -21,7 +21,7 @@ SCREENS.castraProelium = function(){
     const open = castraPMissionOpen(m), done = castraPMissionDone(m.id), sc = castraPScout(m);
     const head = m.region!==lastRegion ? (lastRegion = m.region, `<h3 style="margin:14px 2px 4px">${CASTRA_WORLDS[m.region].icon} ${esc(CASTRA_WORLDS[m.region].nm)}</h3>`) : "";
     return head + `<div class="panel" style="${open?"":"opacity:.5"}">
-      <h3>${done?"✔ ":open?"⚔️ ":"🔒 "}${castraLaHTML(m.nm, m.nl, "m_"+m.id)}</h3>
+      <h3>${done?"✔ ":open?"⚔️ ":"🔒 "}${castraLaHTML(m.nm, m.nl, "m_"+m.id)}${done && typeof castraStarsStr==="function" ? " "+castraStarsStr(castraStarsGet(m.id), 18) : ""}</h3>
       ${open?`<div style="font-size:15px;margin:4px 0 8px"><span style="opacity:.8">${castraLaText("explorator")}</span> ${castraLaHTML(sc.la, sc.nl, "scout_"+m.id)}</div>
         ${typeof castraEdictChips==="function" ? castraEdictChips(m) : ""}
         <button class="btn btn-gold" onclick="castraBStart('${m.id}')">${castraLaText("proelium_ini")}</button>`
@@ -29,7 +29,7 @@ SCREENS.castraProelium = function(){
     </div>`;
   }).join("");
   H(brand(true)+`
-  <div class="scrhead"><button class="back" onclick="castraPLeave()">${iconSVG("shield",20,"currentColor")}</button><h2>⚔️ ${castraLa("proelium_titel")}</h2></div>
+  <div class="scrhead"><button class="back" onclick="castraPLeave()">${iconSVG("shield",20,"currentColor")}</button><h2>⚔️ ${castraLa("proelium_titel")}</h2>${typeof castraStarsTotal==="function" ? `<div style="margin-left:auto;font-size:18px;color:#f4d27a" title="Sterren: ★★★ = het fort hield minstens 90% over, ★★ = minstens 50%">★ ${castraStarsTotal()} / ${CASTRA_P_MISSIONS.length*3}</div>` : ""}</div>
   <button class="btn btn-gold" style="min-height:44px;margin:0 0 8px" onclick="castraPToCamp()">🏕️ Terug naar het kamp</button> <button class="btn" style="min-height:44px;margin:0 0 8px" onclick="castraFortOpen()">🏰 Het fort versterken</button>
   ${typeof castraColoCard==="function"?castraColoCard():""}${cards}${foot()}`);
 };
