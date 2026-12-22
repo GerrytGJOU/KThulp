@@ -211,7 +211,7 @@ function castraBRenderCtl(){
       ${B.pick.map((d,k)=>`<button class="btn btn-gold" style="margin:3px 6px 3px 0;min-height:44px" onclick="castraBPick(${k})"><b>${esc(d.la)}</b> <small>${esc(d.nl)}</small></button>`).join("")}</div>` : "";
   const cardTxt = (B.cardInfo && typeof castraCardSummary==="function") ? castraCardSummary(B.cardInfo) : "";
   const have = (B.boons.length || cardTxt) ? `<div style="font-size:12px;opacity:.8;margin-top:4px">${B.boons.map(id=>{ const d = (typeof CASTRA_DONA2!=="undefined" ? CASTRA_DONA2 : CASTRA_DONA).find(x=>x.id===id) || CASTRA_DONA.find(x=>x.id===id); return d ? (d.icon?d.icon+" ":"")+esc(d.la) : ""; }).join(" · ")}${cardTxt?`<div>🃏 ${esc(cardTxt)}</div>`:""}</div>` : "";
-  c.innerHTML = pickHtml + `<button class="btn btn-gold" ${s.waveActive||s.over||B.pick||B.trapPlace?"disabled":""} onclick="castraBStartWave()">${castraLaText("incipe")} ${!s.waveActive&&nextWave<B.mission.waves.length?"("+(nextWave+1)+"/"+B.mission.waves.length+")":""}</button>
+  c.innerHTML = pickHtml + `<button class="btn btn-gold" ${s.waveActive||s.over||B.pick||B.trapPlace||B.objPlace?"disabled":""} onclick="castraBStartWave()">${castraLaText("incipe")} ${!s.waveActive&&nextWave<B.mission.waves.length?"("+(nextWave+1)+"/"+B.mission.waves.length+")":""}</button>
     <button class="btn" style="min-height:44px" onclick="castraBSpeed()">${B.speed===1?"▶":"⏩"} ${B.speed}× ${castraLaText("celerius")}</button>
     <button class="btn ${B.auto?"btn-gold":""}" style="min-height:44px" onclick="castraBAutoToggle()" title="Start de volgende golf automatisch">⟳ Auto ${B.auto?"aan":"uit"}</button>
     <button class="btn" style="min-height:44px" onclick="castraBInfo()" title="Vijanden en regels in deze missie">ⓘ</button>
@@ -260,7 +260,7 @@ function castraBTick(){
   else if(!B.sim.waveActive){
     castraBOfer(); castraBRenderCtl();
     // automatisch de volgende golf starten (3 s na de vorige; niet zolang je nog een gunst moet kiezen; eerste golf altijd handmatig)
-    if(B.auto && !B.pick && !B.trapPlace && B.sim.wave>=0 && B.sim.wave < B.mission.waves.length-1 && ++B.autoT >= 60) castraBStartWave();
+    if(B.auto && !B.pick && !B.trapPlace && !B.objPlace && B.sim.wave>=0 && B.sim.wave < B.mission.waves.length-1 && ++B.autoT >= 60) castraBStartWave();
   }
 }
 // Aanvalsframe van een toren kort tonen (alleen als de vorm zes frames heeft); kijkrichting naar het doelwit.

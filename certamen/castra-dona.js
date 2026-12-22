@@ -39,7 +39,7 @@ const CASTRA_DONA_R = { 1:{ nm:"gewoon", w:60, col:"#b08a4a", bg:"linear-gradien
 // Drie verschillende kaarten trekken (UI-keuze, geen invloed op het vaste verloop van de simulatie zelf).
 function castraDonaDraw(B){
   const s = B.sim, wave = Math.max(0, s.wave);
-  const pool = CASTRA_DONA2.filter(d=>(!d.needHero || s.hero) && (!d.needCmd || s.cmdOn) && (!d.needUp || s.upOn) && !(d.cap && (B.capPlus||0)>=2));
+  const pool = CASTRA_DONA2.filter(d=>(!d.needHero || s.hero) && (!d.needCmd || s.cmdOn) && (!d.needUp || s.upOn) && (d.tier||1) <= (typeof castraPTier==="function" ? castraPTier(B.mission) : 1) && !(d.cap && (B.capPlus||0)>=2));
   const w = d=>CASTRA_DONA_R[d.r].w + (d.r===3 ? 4*wave : d.r===2 ? 3*wave : 0);   // later in de missie vaker zeldzaam of episch
   const out = [];
   while(out.length<3 && pool.length){
@@ -98,6 +98,9 @@ function castraDonaCss(){
 .cbcard.r3{animation:cbCardIn .35s ease-out both,cbEpic 2s ease-in-out .4s infinite}
 @keyframes cbEpic{0%,100%{box-shadow:0 6px 14px rgba(0,0,0,.45),0 0 8px #b678e8}50%{box-shadow:0 6px 14px rgba(0,0,0,.45),0 0 22px #d9a8ff}}
 .cbtrap{position:absolute;width:48px;height:48px;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.cbtrap.ignis b{font-size:26px;filter:drop-shadow(0 0 6px rgba(255,120,30,.95));animation:cbFire .6s ease-in-out infinite alternate}
+@keyframes cbFire{from{transform:scale(.92)}to{transform:scale(1.08) translateY(-2px)}}
+.cbcard .nw{position:absolute;top:8px;right:-6px;transform:rotate(12deg);padding:1px 7px;border-radius:8px;background:#e8452f;color:#fff;font-size:11px;font-weight:bold;box-shadow:0 0 8px rgba(232,69,47,.8)}
 .cbtrap.tribuli{font-size:15px;letter-spacing:-3px;filter:drop-shadow(0 1px 1px #000)}
 .cbtrap.fossa span{width:40px;height:30px;border-radius:50%;background:radial-gradient(ellipse at 50% 45%,#3b2a14,#5a4120 60%,rgba(90,65,32,0) 72%);box-shadow:inset 0 3px 6px rgba(0,0,0,.6)}
 #cbPlace.trapmode .pc{position:absolute;width:48px;height:48px;box-shadow:inset 0 0 0 2px rgba(255,215,106,.85);background:rgba(255,215,106,.18);animation:cbPc 1s ease-in-out infinite}
@@ -114,7 +117,7 @@ function castraDonaHTML(B){
   const rr = B.rerolls==null ? 1 : B.rerolls;
   return `<div class="cbdona"><div style="font-size:16px;text-align:center">${castraLaHTML("Elige donum!", "Kies een kaart voor de rest van de missie!", "donum_elige")}</div>
     <div class="cbdona-row">${B.pick.map((d,k)=>{ const R = CASTRA_DONA_R[d.r];
-      return `<button class="cbcard r${d.r}" style="--rc:${R.col};--rb:${R.bg}" onclick="castraBPick(${k})"><span class="rr">${R.nm}</span><span class="ic">${d.icon}</span><span class="nm">${esc(d.la)}</span><span class="ds">${esc(d.nl)}</span></button>`; }).join("")}</div>
+      return `<button class="cbcard r${d.r}" style="--rc:${R.col};--rb:${R.bg}" onclick="castraBPick(${k})"><span class="rr">${R.nm}</span>${(d.tier||1)>1 && !((CASTRA.donaSeen||{})[d.id]) ? `<span class="nw">Nieuw!</span>` : ""}<span class="ic">${d.icon}</span><span class="nm">${esc(d.la)}</span><span class="ds">${esc(d.nl)}</span></button>`; }).join("")}</div>
     <div style="text-align:center;margin-top:8px"><button class="btn" style="min-height:40px" ${rr>0?"":"disabled"} onclick="castraDonaReroll()">🔄 Opnieuw trekken (${rr}× per missie)</button></div></div>`;
 }
 
@@ -135,7 +138,7 @@ function castraDonaDrawTraps(){
   const B = CASTRA_B, pl = el("cbPlace"); if(!B || !pl) return; castraDonaCss();
   pl.querySelectorAll(".cbtrap,.pc").forEach(n=>n.remove());
   B.sim.traps.forEach(t=>{ const d = document.createElement("div"); d.className = "cbtrap "+t.kind; d.style.left = t.x*48+"px"; d.style.top = t.y*48+"px";
-    d.innerHTML = t.kind==="tribuli" ? "📌📌<br>📌" : "<span></span>"; pl.appendChild(d); });
+    d.innerHTML = t.kind==="tribuli" ? "📌📌<br>📌" : t.kind==="ignis" ? "<b>🔥</b>" : "<span></span>"; pl.appendChild(d); });
   pl.classList.toggle("trapmode", !!B.trapPlace);
   if(B.trapPlace){ const cells = castraPPathCells(B.mission.map); Object.keys(cells).forEach(k=>{ const [x,y] = k.split(",").map(Number); if(B.sim.traps.some(t=>t.x===x && t.y===y)) return;
     const c = document.createElement("div"); c.className = "pc"; c.style.left = x*48+"px"; c.style.top = y*48+"px"; pl.appendChild(c); }); }

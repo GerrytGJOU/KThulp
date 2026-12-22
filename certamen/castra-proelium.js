@@ -148,7 +148,36 @@ function castraPUpApply(t){
 
 /* Vallen op het pad (kaarten tussen de golven, castra-dona.js): Tribuli (kraaienpoten: elke vijand verliest één keer een deel van
    zijn levenspunten) en Fossa (kuil met modder: vijanden lopen daar op halve snelheid). Eén val per tegel; alleen op het pad. */
-const CASTRA_P_TRAP = { tribuli:{ pm:120 }, fossa:{ slow:50 } };
+const CASTRA_P_TRAP = { tribuli:{ pm:120 }, fossa:{ slow:50 }, ignis:{ pm:50, every:4 } };   // ignis: vuurkuil, 5% van de levenspunten elke 0,2 s zolang een vijand erop staat
+/* Power-ups voor zwaardere missies (kaarten vanaf moeilijkheidstrap 2, castra-tdpw.js):
+   - signa (adelaarsstandaard op een vrije tegel): soldaten binnen 2 tegels +20% schade;
+   - eenmalige krachten (sim.pw = { id: aantal }, gebruiken via castraPPowerUse → sim.pwQ):
+     fulmen (Jupiters bliksem: de 5 sterkste vijanden verliezen 30% van hun levenspunten),
+     pluvia (pijlenregen over de hele kaart: alle vijanden −12% en 3 s 30% trager),
+     aegis (8 s lang raakt geen enkele slag het fort), ira (toorn der goden: alle vijanden −30%, fort +10%). */
+const CASTRA_P_PW = { signaR:2000, signaDmg:20, fulmen:{ n:5, pm:300 }, pluvia:{ pm:120, slow:30, ticks:60 }, aegis:{ ticks:160 }, ira:{ pm:300, fort:10 } };
+function castraPAddStandard(sim, x, y){
+  const cells = castraPPathCells(sim.mission.map);
+  if(sim.over || cells[x+","+y] || sim.towers.some(t=>t.x===x && t.y===y) || sim.standards.some(s=>s.x===x && s.y===y)) return false;
+  sim.standards.push({ x, y, cx:x*1000+500, cy:y*1000+500 }); return true;
+}
+function castraPPowerUse(sim, id){
+  if(sim.over || !sim.waveActive || !(sim.pw[id] > 0) || sim.pwQ.some(q=>q===id)) return false;
+  sim.pwQ.push(id); return true;
+}
+function castraPPowerStep(sim){
+  const P = CASTRA_P_PW, hit = (e, d)=>{ d = Math.max(1, d); e.hp -= d; sim.stat.pw = (sim.stat.pw||0) + d; sim.events.push({ k:"pwhit", e:e.id, dmg:d }); };
+  while(sim.pwQ.length){
+    const id = sim.pwQ.shift(); if(!(sim.pw[id] > 0)) continue;
+    sim.pw[id]--; sim.events.push({ k:"pw", id });
+    const live = sim.enemies.filter(e=>e.hp>0);
+    if(id==="fulmen") live.slice().sort((a,b)=>b.hp-a.hp || a.id-b.id).slice(0, P.fulmen.n).forEach(e=>hit(e, Math.floor(e.maxHp*P.fulmen.pm/1000)));
+    else if(id==="pluvia") live.forEach(e=>{ hit(e, Math.floor(e.maxHp*P.pluvia.pm/1000)); e.slowPct = Math.max(e.slowUntil>sim.tick ? (e.slowPct||0) : 0, P.pluvia.slow); e.slowUntil = Math.max(e.slowUntil||0, sim.tick+P.pluvia.ticks); });
+    else if(id==="aegis") sim.aegis = sim.tick + P.aegis.ticks;
+    else if(id==="ira"){ live.forEach(e=>hit(e, Math.floor(e.maxHp*P.ira.pm/1000)));
+      if(sim.fortOn && sim.fortHp!=null){ sim.fortHp = Math.min(sim.fortMax, sim.fortHp + Math.floor(sim.fortMax*P.ira.fort/100)); sim.baseHp = Math.ceil(sim.fortHp/CASTRA_P_FORT.perLife); sim._bh = sim.baseHp; } }
+  }
+}
 function castraPAddTrap(sim, kind, x, y){
   if(!CASTRA_P_TRAP[kind] || sim.over) return false;
   const cells = castraPPathCells(sim.mission.map);
@@ -163,6 +192,9 @@ function castraPTrapStep(sim){
     if(t.kind==="tribuli"){
       const hit = e.trapHit || (e.trapHit = {}); if(hit[t.id]) return; hit[t.id] = 1;
       const d = Math.max(1, Math.floor(e.maxHp*CASTRA_P_TRAP.tribuli.pm/1000)); e.hp -= d; sim.stat.trap = (sim.stat.trap||0) + d; sim.events.push({ k:"trap", e:e.id, dmg:d });
+    } else if(t.kind==="ignis"){
+      if(sim.tick % CASTRA_P_TRAP.ignis.every) return;
+      const d = Math.max(1, Math.floor(e.maxHp*CASTRA_P_TRAP.ignis.pm/1000)); e.hp -= d; sim.stat.trap = (sim.stat.trap||0) + d; sim.events.push({ k:"trap", e:e.id, dmg:d, fire:true });
     } else if(t.kind==="fossa"){ e.slowPct = Math.max(e.slowUntil>sim.tick ? (e.slowPct||0) : 0, CASTRA_P_TRAP.fossa.slow); e.slowUntil = Math.max(e.slowUntil||0, sim.tick+2); }
   });
 }
@@ -389,7 +421,7 @@ function castraPSim(mission, towerSoldiers){
   const paths = castraPPaths(mission.map), path = paths[0];
   const sim = {
     mission, path, paths, spawnN:0, tick:0, rng: castraRng(mission.seed), baseHp: CASTRA_P.baseHp, wave:-1, waveActive:false,
-    queue:[], enemies:[], towers:[], hero:null, traps:[], upOn:false, aurum:0, upQ:[], nextId:1, kills:0, leaked:0, over:null, events:[],
+    queue:[], enemies:[], towers:[], hero:null, traps:[], upOn:false, aurum:0, upQ:[], standards:[], pw:{}, pwQ:[], aegis:0, nextId:1, kills:0, leaked:0, over:null, events:[],
     stat:{ dmg:{}, prev:0, heal:0, pers:0, imp:0, muri:0, leaks:[] },      // gevechtsstatistiek voor het rapport (geen invloed op de uitkomst)
     cmdOn:false, energy:0, cmd:{ impete:0, state:0 }, cmdQ:[], cmdLog:[],      // bevelen (alleen aan in solo-gevechten, zie castraBStart)
     fortOn: !mission.endless && mission.id!=="legio" && mission.fort!==false, fortHp:null, fortMax:0, fortPm:CASTRA_P_FORT.pm, fortCd:0,
@@ -495,6 +527,7 @@ function castraPStep(sim){
   }
   while(sim.upQ.length){ const q = sim.upQ.shift(), t = sim.towers.find(x=>x.id===q.t), c = t && castraPUpCost(t);
     if(t && c!=null && sim.aurum >= c){ sim.aurum -= c; t.up = (t.up||0)+1; t.upSpent = (t.upSpent||0)+c; castraPUpApply(t); sim.stat.up = (sim.stat.up||0)+1; sim.events.push({ k:"up", t:t.id, lvl:t.up }); } }
+  if(sim.pwQ.length) castraPPowerStep(sim);
   { const aw = sim.mission.autoWaves; if(aw && sim.wave+1 < sim.mission.waves.length && sim.tick >= aw.first + (sim.wave+1)*aw.interval) castraPAutoWave(sim); }
   // spawns
   while(sim.queue.length && sim.queue[0].at <= sim.tick){
@@ -522,6 +555,8 @@ function castraPStep(sim){
     if(!b.sk || !b.sk.auraDmg) return; const r2 = b.sk.auraRadius*b.sk.auraRadius;
     sim.towers.forEach(t=>{ if(t!==b){ const dx=t.cx-b.cx, dy=t.cy-b.cy; if(dx*dx+dy*dy <= r2) t.aura += b.sk.auraDmg; } });
   });
+  if(sim.standards.length){ const r2 = CASTRA_P_PW.signaR*CASTRA_P_PW.signaR;                          // adelaarsstandaard (castraPAddStandard)
+    sim.towers.forEach(t=>{ if(sim.standards.some(s=>{ const dx=t.cx-s.cx, dy=t.cy-s.cy; return dx*dx+dy*dy <= r2; })) t.aura += CASTRA_P_PW.signaDmg; }); }
   // synergieën (vaste regels op basis van type en plek)
   sim.towers.forEach(t=>{ t.synMuri = false; t.synAcies = false; });
   sim.towers.forEach(a=>{
@@ -598,7 +633,7 @@ function castraPStep(sim){
       // bij het fort: blijven staan en inhakken tot hij verslagen is
       const F = CASTRA_P_FORT;
       if(!e.atFort){ e.atFort = true; e.prog = sim.paths[e.lane||0].len-1-F.stop; { const p = castraPPos(sim.paths[e.lane||0], e.prog); e.x = p[0]; e.y = p[1]; } e.fh = F.hitEvery>>1; sim.leaked++; sim.stat.leaks.push({ role:e.role||null, type:e.type, wave:sim.wave }); sim.events.push({ k:"atFort", e:e.id }); }
-      if(--e.fh <= 0){ e.fh = F.hitEvery; const d = F.hit*(e.type==="myth"?F.mythMul:1) + (e.role ? CASTRA_P_ROLES[e.role].leak*F.roleHit : 0); sim.fortHp -= d; sim.events.push({ k:"fortHit", e:e.id, dmg:d });
+      if(--e.fh <= 0){ e.fh = F.hitEvery; const d = sim.aegis > sim.tick ? 0 : F.hit*(e.type==="myth"?F.mythMul:1) + (e.role ? CASTRA_P_ROLES[e.role].leak*F.roleHit : 0); sim.fortHp -= d; sim.events.push({ k:d ? "fortHit" : "aegisHit", e:e.id, dmg:d });
         if(sim.fortBurnPm){ const b = Math.max(1, Math.floor(e.maxHp*sim.fortBurnPm/1000)); e.hp -= b; sim.stat.fort = (sim.stat.fort||0) + b; sim.events.push({ k:"burn", e:e.id, dmg:b }); } }   // kokende olie van de muur
       alive.push(e);
     }
