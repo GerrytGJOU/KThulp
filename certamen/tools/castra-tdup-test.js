@@ -30,7 +30,17 @@ console.log("2. verbeteren");
   const d = R(`(function(){ function dmg(up){ const s = mk(true); if(up){ s.aurum = 999; for(let i=0;i<3;i++){ castraPUpgrade(s, s.towers[0].id); castraPStep(s); } } castraPStartWave(s); let tot = 0; for(let i=0;i<1500;i++){ castraPStep(s); s.events.forEach(e=>{ if(e.k==="hit") tot += e.dmg; }); } return tot; } return [dmg(false), dmg(true)]; })()`);
   ok(d[1] > d[0]*1.3, "een verbeterde soldaat doet duidelijk meer schade ("+J(d)+")"); }
 
-console.log("3. vast verloop");
+console.log("3. doelkeuze");
+{ const r = R(`(function(){ function pick(mode){ const s = mk(true); castraPStartWave(s); for(let i=0;i<3000 && s.enemies.length<3;i++) castraPStep(s);
+      if(mode) castraPSetTarget(s, s.towers[0].id, mode); const t = s.towers[0]; t.cd = 0; t.range = 99000;
+      castraPStep(s); const ev = s.events.find(e=>e.k==="hit" && e.t===t.id); return ev ? ev.e : null; }
+    const s0 = mk(true); return { first:pick(null), last:pick("last"), strong:pick("strong"), near:pick("near"), bad:castraPSetTarget(s0, s0.towers[0].id, "random") }; })()`);
+  ok(r.first!=null && r.last!=null && r.first!==r.last, "eerste en laatste zijn verschillende doelwitten ("+J(r)+")");
+  ok(r.strong!=null && r.near!=null && r.bad===false, "sterkste en dichtstbij werken, een onbekende keuze niet");
+  const t = R(`(function(){ const s = mk(true); castraPSetTarget(s, s.towers[0].id, "strong"); castraPStep(s); const a = s.towers[0].tgt; castraPSetTarget(s, s.towers[0].id, "first"); castraPStep(s); return [a, s.towers[0].tgt||"first"]; })()`);
+  ok(J(t)===J(["strong","first"]), "de keuze wordt in de volgende tik toegepast en kan terug ("+J(t)+")"); }
+
+console.log("4. vast verloop");
 { const play = `(function(){ const s = mk(true); let g=0; while(!s.over && g++<20000){ if(!s.waveActive) castraPStartWave(s); if(s.tick%300===0) castraPUpgrade(s, s.towers[0].id); castraPStep(s); } return [s.over, s.tick, s.aurum, s.towers[0].up, s.kills]; })()`;
   ok(J(R(play))===J(R(play)), "twee keer hetzelfde spel geeft dezelfde uitkomst"); }
 

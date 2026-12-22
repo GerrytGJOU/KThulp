@@ -58,6 +58,10 @@ function castraUpCss(){
 #cbUpPanel .lv{font-size:20px;letter-spacing:2px;color:#f4d27a;text-shadow:0 0 6px rgba(244,210,122,.6)}
 #cbUpPanel .lv i{opacity:.25;font-style:normal}
 #cbUpPanel .ef{font-size:13px;opacity:.95}
+#cbUpPanel .tg{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:13px}
+#cbUpPanel .tg button{min-height:40px;padding:3px 8px;border-radius:8px;border:2px solid #6b5630;background:#2a2016;color:#f3e6bd;display:flex;flex-direction:column;line-height:1.05;cursor:pointer;font-family:Palatino,serif}
+#cbUpPanel .tg button small{font-size:11px;opacity:.8}
+#cbUpPanel .tg button.on{border-color:#f4d27a;background:linear-gradient(#5a4426,#3a2c1c);box-shadow:0 0 8px rgba(244,210,122,.5)}
 #cbRange{position:absolute;border-radius:50%;pointer-events:none;z-index:2;border:2px dashed rgba(255,215,106,.9);background:radial-gradient(circle,rgba(255,215,106,.05),rgba(255,215,106,.16));box-shadow:0 0 12px rgba(255,215,106,.35)}
 .cbtw .ups{position:absolute;left:50%;top:-4px;transform:translateX(-50%);font-size:12px;line-height:1;letter-spacing:-1px;color:#ffd76a;text-shadow:0 0 3px #000,0 0 6px rgba(255,200,60,.8);white-space:nowrap}
 .cbtw.up1 .bd{filter:drop-shadow(0 0 3px rgba(255,215,106,.7))}
@@ -80,14 +84,16 @@ function castraUpRender(force){
     const R = t.range*48/1000, cx = t.cx*48/1000, cy = t.cy*48/1000;
     rg.style.cssText = `left:${cx-R}px;top:${cy-R}px;width:${2*R}px;height:${2*R}px`; }
   const c = castraPUpCost(t), L = t.up||0, U = CASTRA_P_UP, pend = B.sim.upQ.some(q=>q.t===t.id);
-  const sig = [t.id, L, c, B.sim.aurum >= (c||0), B.sim.waveActive, pend].join("|");
+  const tg = castraUpTgtOf(B, t);
+  const sig = [t.id, L, c, B.sim.aurum >= (c||0), B.sim.waveActive, pend, tg].join("|");
   if(!force && sig===B.upSig) return; B.upSig = sig;
   if(!p){ p = document.createElement("div"); p.id = "cbUpPanel"; const cmd = el("cbCmd"); if(cmd) cmd.insertAdjacentElement("beforebegin", p); }
   const nm = typeof castraRepName==="function" ? castraRepName(t) : "Soldaat";
   const stars = "★".repeat(L) + `<i>${"★".repeat(U.max-L)}</i>`;
   const next = c!=null ? `Niveau ${["I","II","III"][L]}: +${U.dmg}% schade, +${U.rng}% bereik, ${U.cd}% sneller` : "Maximaal verbeterd";
   p.innerHTML = `<div style="flex:1;min-width:180px"><div class="nm">${esc(nm)} <span class="lv">${stars}</span></div>
-      <div class="ef">Nu: +${U.dmg*L}% schade · +${U.rng*L}% bereik · ${U.cd*L}% sneller</div><div class="ef" style="opacity:.8">${next}</div></div>
+      <div class="ef">Nu: +${U.dmg*L}% schade · +${U.rng*L}% bereik · ${U.cd*L}% sneller</div><div class="ef" style="opacity:.8">${next}</div>
+      <div class="tg"><span>🎯 Doel:</span>${CASTRA_UP_TGT.map(o=>`<button class="${tg===o.id?"on":""}" title="${esc(o.nl)}" onclick="castraUpTarget('${o.id}')"><b>${o.la}</b><small>${o.nl}</small></button>`).join("")}</div></div>
     ${c!=null ? `<button class="btn ${B.sim.aurum>=c && !pend?"btn-gold":""}" style="min-height:46px" ${pend?"disabled":""} onclick="castraUpBuy()">⬆️ Verbeteren · 🪙 ${c}</button>` : ""}
     ${!B.sim.waveActive ? `<button class="btn" style="min-height:46px" onclick="castraUpTake()">↩️ Terugnemen</button>` : ""}
     <button class="btn" style="min-height:46px" onclick="castraUpSelect(null)">✕</button>`;
@@ -134,3 +140,19 @@ if(typeof castraBReportHTML==="function"){
     return out.replace("📊 Gevechtsrapport</h3>", `📊 Gevechtsrapport</h3><div class="note" style="text-align:center">⬆️ ${n}× een soldaat verbeterd</div>`);
   };
 }
+
+/* ---------- doelkeuze (castraPSetTarget), onthouden per soldaat in CASTRA.tdTgt ---------- */
+const CASTRA_UP_TGT = [ { id:"first", la:"Primus", nl:"eerste" }, { id:"last", la:"Ultimus", nl:"laatste" }, { id:"strong", la:"Fortissimus", nl:"sterkste" }, { id:"near", la:"Proximus", nl:"dichtstbij" } ];
+function castraUpTgtOf(B, t){ const q = (B.sim.tgtQ||[]).filter(x=>x.t===t.id).pop(); return q ? q.m : (t.tgt || "first"); }
+function castraUpTarget(mode){
+  const B = CASTRA_B, t = B && B.sim.towers.find(x=>x.id===B.upSel); if(!t) return;
+  if(castraPSetTarget(B.sim, t.id, mode)){ const m = CASTRA.tdTgt || (CASTRA.tdTgt = {}); if(mode==="first") delete m[t.sid]; else m[t.sid] = mode; castraSave(); castraUpRender(true); }
+}
+const _castraBDrawTowerTgt0 = castraBDrawTower;
+castraBDrawTower = function(t){
+  const r = _castraBDrawTowerTgt0.apply(this, arguments);
+  const B = CASTRA_B, m = CASTRA.tdTgt && CASTRA.tdTgt[t.sid];
+  if(B && castraUpOn(B) && m && !t._tgtInit){ t._tgtInit = true; castraPSetTarget(B.sim, t.id, m); }
+  return r;
+};
+Object.assign(CASTRA_GLOSS, { "primus":"eerste", "ultimus":"laatste", "fortissimus":"sterkste", "proximus":"dichtstbijzijnde" });

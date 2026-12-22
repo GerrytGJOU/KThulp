@@ -170,6 +170,14 @@ function castraPBlockStep(sim){
    golf, krijgt een geplaatste soldaat voor de rest van de missie een hoger niveau (I-III): meer schade, groter bereik, sneller.
    Alleen in solo-missies en de wekelijkse uitdaging (castra-tdup.js zet sim.upOn). Deterministisch: castraPUpgrade zet een
    verzoek in sim.upQ, de volgende tik voert het uit. */
+/* Doelkeuze per soldaat (zoals in Bloons TD): first = de vijand die het verst op het pad is (standaard; boogschutters kiezen
+   daarbij eerst genezers en schilddragers), last = de achterste, strong = met de meeste levenspunten, near = de dichtstbijzijnde.
+   Wijzigen via castraPSetTarget (sim.tgtQ, volgende tik), dus deterministisch. Voetvolk slaat altijd eerst wie het tegenhoudt. */
+const CASTRA_P_TGT = ["first","last","strong","near"];
+function castraPSetTarget(sim, tid, mode){
+  if(sim.over || CASTRA_P_TGT.indexOf(mode)<0 || !sim.towers.some(t=>t.id===tid)) return false;
+  (sim.tgtQ || (sim.tgtQ = [])).push({ t:tid, m:mode }); return true;
+}
 const CASTRA_P_UP = { max:3, cost:[20,40,70], dmg:25, rng:10, cd:12, kill:3, wave:15, start:20, refund:50 };
 function castraPUpCost(t){ return (t.up||0) < CASTRA_P_UP.max ? CASTRA_P_UP.cost[t.up||0] : null; }
 function castraPUpgrade(sim, tid){
@@ -563,6 +571,7 @@ function castraPStep(sim){
       sim.cmdLog.push({ at:sim.tick, id:c.id }); sim.events.push({ k:"cmd", id:c.id });
     }
   }
+  if(sim.tgtQ && sim.tgtQ.length){ sim.tgtQ.forEach(q=>{ const t = sim.towers.find(x=>x.id===q.t); if(t) t.tgt = q.m==="first" ? undefined : q.m; }); sim.tgtQ.length = 0; }
   while(sim.upQ.length){ const q = sim.upQ.shift(), t = sim.towers.find(x=>x.id===q.t), c = t && castraPUpCost(t);
     if(t && c!=null && sim.aurum >= c){ sim.aurum -= c; t.up = (t.up||0)+1; t.upSpent = (t.upSpent||0)+c; castraPUpApply(t); sim.stat.up = (sim.stat.up||0)+1; sim.events.push({ k:"up", t:t.id, lvl:t.up }); } }
   if(sim.pwQ.length) castraPPowerStep(sim);
@@ -625,7 +634,10 @@ function castraPStep(sim){
     sim.enemies.forEach(e=>{
       const dx=e.x-t.cx, dy=e.y-t.cy;
       if(dx*dx+dy*dy <= rng2){
-        const rk = e.prog + (t.type==="rng" && e.role ? (CASTRA_P_ROLES[e.role].prio||0)*1000000 : 0) + (e.blockedBy===t.id ? 50000000 : 0);   // voetvolk slaat eerst wie het tegenhoudt   // boogschutters mikken eerst op genezers en schilddragers
+        const md = t.tgt;
+        const base = !md ? e.prog + (t.type==="rng" && e.role ? (CASTRA_P_ROLES[e.role].prio||0)*1000000 : 0)
+                   : md==="last" ? 1000000 - e.prog : md==="strong" ? e.hp*10 : 40000000 - (dx*dx+dy*dy)/1000;   // doelkeuze (castraPSetTarget)
+        const rk = base + (e.blockedBy===t.id ? 500000000 : 0);   // voetvolk slaat eerst wie het tegenhoudt   // boogschutters mikken eerst op genezers en schilddragers
         if(!best || rk > bestR){ second = best; secondR = bestR; best = e; bestR = rk; } else if(!second || rk > secondR){ second = e; secondR = rk; }
       }
     });
