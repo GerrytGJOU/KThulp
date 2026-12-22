@@ -135,11 +135,13 @@ function castraPHeroStep(sim, hitOne){
    Een soldaat houdt 1 vijand tegen, 2 vanaf verbeterniveau II. De held op het veld blokkeert ook 1 vijand (hij raakt niet op).
    Alleen in solo-missies en de wekelijkse uitdaging (sim.blockOn, gezet door castraBStart via castra-tdblock.js). */
 const CASTRA_P_BLOCK = { r:1150, staminaMul:3, every:20, down:100, heroR:900 };
-function castraPBlockCap(t){ return t.hero ? 1 : 1 + ((t.up||0) >= 2 ? 1 : 0); }
+function castraPBlockCap(t){ return t.hero ? 1 : t.spec==="murus" ? CASTRA_P_SPEC.inf[0].block : 1 + ((t.up||0) >= 2 ? 1 : 0); }
 function castraPBlockStep(sim){
   const B = CASTRA_P_BLOCK, r2 = B.r*B.r, hr2 = B.heroR*B.heroR;
   const blockers = sim.towers.filter(t=>t.type==="inf");
-  blockers.forEach(t=>{ if(t.stamina==null){ t.staminaMax = Math.max(10, (t.st.vita||20)*B.staminaMul); t.stamina = t.staminaMax; t.blk = 0; }
+  blockers.forEach(t=>{ const want = Math.max(10, (t.st.vita||20)*B.staminaMul) * (t.spec==="murus" ? CASTRA_P_SPEC.inf[0].stamina : 1);
+    if(t.stamina==null){ t.staminaMax = want; t.stamina = t.staminaMax; t.blk = 0; }
+    else if(t.staminaMax!==want){ t.stamina = Math.max(0, t.stamina + want - t.staminaMax); t.staminaMax = want; }   // Schildmuur (specialisatie)
     if(t.downUntil && t.downUntil <= sim.tick){ t.downUntil = 0; t.stamina = t.staminaMax; sim.events.push({ k:"rise", t:t.id }); } });
   const cnt = {}; sim.enemies.forEach(e=>{ if(e.blockedBy!=null) cnt[e.blockedBy] = (cnt[e.blockedBy]||0)+1; });
   // loslaten als de blokkeerder weg of neer is
@@ -180,16 +182,38 @@ function castraPSetTarget(sim, tid, mode){
 }
 const CASTRA_P_UP = { max:3, cost:[20,40,70], dmg:25, rng:10, cd:12, kill:3, wave:15, start:20, refund:50 };
 function castraPUpCost(t){ return (t.up||0) < CASTRA_P_UP.max ? CASTRA_P_UP.cost[t.up||0] : null; }
-function castraPUpgrade(sim, tid){
+/* Specialisatie bij niveau III (zoals de laatste upgrade in Kingdom Rush/Bloons TD): bij de derde verbetering kies je één van
+   twee richtingen, per soort soldaat. Bovenop de gewone +25% schade/+10% bereik/12% sneller van niveau III. */
+const CASTRA_P_SPEC = {
+  inf:[ { id:"murus",  ic:"🛡️", la:"Murus scutorum", nl:"Schildmuur",  ex:"houdt 3 vijanden tegelijk tegen en heeft twee keer zoveel uithouding", block:3, stamina:2 },
+        { id:"ferox",  ic:"🗡️", la:"Ferox",          nl:"Woesteling",  ex:"+50% schade en raakt bij elke klap 2 vijanden", dmg:50, double:1 } ],
+  rng:[ { id:"certus", ic:"🎯", la:"Sagittarius certus", nl:"Scherpschutter", ex:"+40% bereik en +40% schade; pantser en schilden helpen niet tegen zijn pijlen", rng:40, dmg:40, pierce:1 },
+        { id:"imber",  ic:"🌧️", la:"Imber sagittarum",   nl:"Pijlenregen",    ex:"elke pijl raakt ook de vijanden binnen anderhalve tegel (60% schade)", splash:{ radius:1500, pct:60 } } ],
+  cav:[ { id:"impetus",ic:"💥", la:"Impetus",     nl:"Stormloop",      ex:"elke derde aanval doet drie keer zoveel schade", nth:{ n:3, mult:3 } },
+        { id:"turma",  ic:"💨", la:"Turma velox", nl:"Snelle ruiters", ex:"30% sneller aanvallen; elke klap vertraagt de vijand 1 seconde (30%)", cd:30, slow:{ pct:30, ticks:20 } } ],
+  sup:[ { id:"signifer",ic:"🚩", la:"Signifer",          nl:"Vaandeldrager", ex:"soldaten binnen 2 tegels doen 25% meer schade", aura:{ r:2000, dmg:25 } },
+        { id:"medicus", ic:"⚕️", la:"Medicus castrensis", nl:"Veldarts",      ex:"voetvolk binnen 2 tegels krijgt elke seconde 10% uithouding terug; na elke golf herstelt het fort 3%", heal:{ r:2000, pct:10, every:20 }, fortPm:30 } ],
+  myth:[ { id:"fulmen", ic:"⚡", la:"Fulmen", nl:"Bliksem", ex:"elke aanval springt over op 2 andere vijanden binnen 2 tegels (50% schade)", chain:{ n:2, pct:50, r:2000 } },
+         { id:"terror", ic:"😱", la:"Terror", nl:"Schrik",  ex:"alle vijanden binnen zijn bereik lopen 25% langzamer", terror:25 } ],
+  rec:[ { id:"vires",  ic:"💪", la:"Vires",       nl:"Kracht",     ex:"+50% schade", dmg:50 },
+        { id:"oculus", ic:"👁️", la:"Oculus acer", nl:"Scherp oog", ex:"+40% bereik en 15% sneller aanvallen", rng:40, cd:15 } ],
+};
+function castraPSpecs(t){ return CASTRA_P_SPEC[t.type] || CASTRA_P_SPEC.rec; }
+function castraPSpecOf(t){ return (t && t.spec) ? (castraPSpecs(t).find(x=>x.id===t.spec) || null) : null; }
+// spec: verplicht bij de laatste verbetering (niveau III), anders genegeerd
+function castraPUpgrade(sim, tid, spec){
   const t = sim.towers.find(x=>x.id===tid), c = t && castraPUpCost(t);
   if(!sim.upOn || sim.over || c==null || sim.aurum < c || sim.upQ.some(q=>q.t===tid)) return false;
-  sim.upQ.push({ t:tid }); return true;
+  const last = (t.up||0) === CASTRA_P_UP.max-1;
+  if(last && !castraPSpecs(t).some(x=>x.id===spec)) return false;
+  sim.upQ.push(last ? { t:tid, spec } : { t:tid }); return true;
 }
 function castraPUpApply(t){
-  const U = CASTRA_P_UP, L = t.up||0;
+  const U = CASTRA_P_UP, L = t.up||0, S = castraPSpecOf(t);
   if(t.baseRange==null){ t.baseRange = t.range; t.baseCd = t.cooldown; }
-  t.range = Math.round(t.baseRange*(100+U.rng*L)/100);
-  t.cooldown = Math.max(CASTRA_P.cdMin, Math.round(t.baseCd*(100-U.cd*L)/100));
+  t.range = Math.round(t.baseRange*(100+U.rng*L+(S && S.rng || 0))/100);
+  const mn = (S && S.cd) ? Math.round(CASTRA_P.cdMin*(100-S.cd)/100) : CASTRA_P.cdMin;   // een snelheidsspecialisatie mag onder het gewone minimum
+  t.cooldown = Math.max(mn, Math.round(t.baseCd*(100-U.cd*L-(S && S.cd || 0))/100));
 }
 
 /* Vallen op het pad (kaarten tussen de golven, castra-dona.js): Tribuli (kraaienpoten: elke vijand verliest één keer een deel van
@@ -578,7 +602,7 @@ function castraPDmgTaken(e, dmg){
 }
 // Schade toebrengen aan een vijand (met pantser/schild) en bijhouden voor het rapport.
 function castraPApply(sim, t, e, d){
-  const f = (e.red||e.prot) ? castraPDmgTaken(e, d) : d;
+  const f = ((e.red||e.prot) && !(t && t.spec==="certus")) ? castraPDmgTaken(e, d) : d;   // Scherpschutter: pantser en schilden helpen niet
   if(f<d) sim.stat.prev += d-f;
   sim.stat.dmg[t.id] = (sim.stat.dmg[t.id]||0) + Math.max(0, Math.min(f, e.hp));
   e.hp -= f; return f;
@@ -623,7 +647,7 @@ function castraPStep(sim){
   }
   if(sim.tgtQ && sim.tgtQ.length){ sim.tgtQ.forEach(q=>{ const t = sim.towers.find(x=>x.id===q.t); if(t) t.tgt = q.m==="first" ? undefined : q.m; }); sim.tgtQ.length = 0; }
   while(sim.upQ.length){ const q = sim.upQ.shift(), t = sim.towers.find(x=>x.id===q.t), c = t && castraPUpCost(t);
-    if(t && c!=null && sim.aurum >= c){ sim.aurum -= c; t.up = (t.up||0)+1; t.upSpent = (t.upSpent||0)+c; castraPUpApply(t); sim.stat.up = (sim.stat.up||0)+1; sim.events.push({ k:"up", t:t.id, lvl:t.up }); } }
+    if(t && c!=null && sim.aurum >= c){ sim.aurum -= c; t.up = (t.up||0)+1; t.upSpent = (t.upSpent||0)+c; if(q.spec && t.up===CASTRA_P_UP.max) t.spec = q.spec; castraPUpApply(t); sim.stat.up = (sim.stat.up||0)+1; sim.events.push({ k:"up", t:t.id, lvl:t.up, spec:t.spec||null }); } }
   if(sim.pwQ.length) castraPPowerStep(sim);
   { const aw = sim.mission.autoWaves; if(aw && sim.wave+1 < sim.mission.waves.length && sim.tick >= aw.first + (sim.wave+1)*aw.interval) castraPAutoWave(sim); }
   // spawns
@@ -653,6 +677,11 @@ function castraPStep(sim){
     if(!b.sk || !b.sk.auraDmg) return; const r2 = b.sk.auraRadius*b.sk.auraRadius;
     sim.towers.forEach(t=>{ if(t!==b){ const dx=t.cx-b.cx, dy=t.cy-b.cy; if(dx*dx+dy*dy <= r2) t.aura += b.sk.auraDmg; } });
   });
+  sim.towers.forEach(b=>{ const S = castraPSpecOf(b); if(!S || !S.aura) return; const r2 = S.aura.r*S.aura.r;   // Vaandeldrager (specialisatie)
+    sim.towers.forEach(t=>{ if(t!==b){ const dx=t.cx-b.cx, dy=t.cy-b.cy; if(dx*dx+dy*dy <= r2) t.aura += S.aura.dmg; } }); });
+  if(sim.tick % CASTRA_P_SPEC.sup[1].heal.every === 0) sim.towers.forEach(b=>{ if(b.spec!=="medicus") return; const H = CASTRA_P_SPEC.sup[1].heal, r2 = H.r*H.r;   // Veldarts
+    sim.towers.forEach(t=>{ if(t.type!=="inf" || t.stamina==null || t.downUntil || t.stamina>=t.staminaMax) return; const dx=t.cx-b.cx, dy=t.cy-b.cy;
+      if(dx*dx+dy*dy <= r2){ const a = Math.min(t.staminaMax-t.stamina, Math.max(1, Math.floor(t.staminaMax*H.pct/100))); t.stamina += a; sim.stat.spHeal = (sim.stat.spHeal||0)+a; } }); });
   if(sim.standards.length){ const r2 = CASTRA_P_PW.signaR*CASTRA_P_PW.signaR;                          // adelaarsstandaard (castraPAddStandard)
     sim.towers.forEach(t=>{ if(sim.standards.some(s=>{ const dx=t.cx-s.cx, dy=t.cy-s.cy; return dx*dx+dy*dy <= r2; })) t.aura += CASTRA_P_PW.signaDmg; }); }
   // synergieën (vaste regels op basis van type en plek)
@@ -673,10 +702,13 @@ function castraPStep(sim){
     if(t.type==="cav" && e.hp*CASTRA_P_SYN.persD < e.maxHp){ const b0 = dmg; dmg = Math.max(1, Math.floor(dmg*CASTRA_P_SYN.persN/CASTRA_P_SYN.persD)); sim.stat.pers += dmg-b0; }   // Persecutio
     if(sim.cmd.impete>sim.tick){ const b1 = dmg; dmg = Math.max(1, Math.floor(dmg*CASTRA_P_CMD.impeteDmg/100)); sim.stat.imp += dmg-b1; }                                          // Impete!
     if(t.up) dmg = Math.max(1, Math.floor(dmg*(100+CASTRA_P_UP.dmg*t.up)/100));                                                                                                 // verbeterd (castraPUpgrade)
+    if(t.spec){ const S = castraPSpecOf(t); if(S && S.dmg) dmg = Math.max(1, Math.floor(dmg*(100+S.dmg)/100)); }                                                                 // specialisatie
     return Math.max(1, Math.floor(dmg*(mult||1)));
   };
   sim.towers.forEach(t=>{
     if(t.downUntil) return;                                                       // neergeslagen (castraPBlockStep)
+    const SP = t.spec ? castraPSpecOf(t) : null;
+    if(SP && SP.terror){ const tr = t.range*rr, tr2 = tr*tr; sim.enemies.forEach(e=>{ const dx=e.x-t.cx, dy=e.y-t.cy; if(dx*dx+dy*dy <= tr2){ e.slowPct = Math.max(e.slowUntil>sim.tick ? (e.slowPct||0) : 0, SP.terror); e.slowUntil = Math.max(e.slowUntil||0, sim.tick+2); } }); }   // Schrik
     if(t.cd>0){ t.cd--; return; }
     let best = null, second = null;
     const trr = t.synAcies ? t.range*rr*CASTRA_P_SYN.aciesPct/100 : t.range*rr, rng2 = trr*trr;
@@ -696,6 +728,7 @@ function castraPStep(sim){
     let mult = 1;
     if(sk.nth && t.hits % sk.nth.n === 0) mult *= sk.nth.mult;
     if(t.charge > 0){ mult *= sk.charge.mult; t.charge--; }
+    if(SP && SP.nth && t.hits % SP.nth.n === 0){ mult *= SP.nth.mult; sim.events.push({ k:"spec", t:t.id, id:SP.id }); }   // Stormloop
     const dmg = hitOne(t, best, mult);
     castraPApply(sim, t, best, dmg); t.cd = mods && mods.cd ? Math.max(CASTRA_P.cdMin, Math.round(t.cooldown*mods.cd)) : t.cooldown;
     if(sim.cmd.impete>sim.tick) t.cd = Math.max(CASTRA_P.cdMin, Math.round(t.cd*CASTRA_P_CMD.impeteCd/100));
@@ -703,6 +736,15 @@ function castraPStep(sim){
     sim.events.push({ k:"hit", t:t.id, e:best.id, dmg });
     if(sk.slow && t.hits % sk.slow.every === 0){ best.slowPct = Math.max(best.slowPct||0, sk.slow.pct); best.slowUntil = sim.tick + sk.slow.ticks; }
     if(sk.doubleEvery && second && t.hits % sk.doubleEvery === 0){ const d2 = hitOne(t, second, mult); castraPApply(sim, t, second, d2); sim.events.push({ k:"hit", t:t.id, e:second.id, dmg:d2 }); }
+    if(SP){   // specialisatie bij niveau III (CASTRA_P_SPEC)
+      if(SP.double && second && second.hp>0){ const d2 = hitOne(t, second, mult); castraPApply(sim, t, second, d2); sim.events.push({ k:"hit", t:t.id, e:second.id, dmg:d2 }); }
+      if(SP.slow){ best.slowPct = Math.max(best.slowUntil>sim.tick ? (best.slowPct||0) : 0, SP.slow.pct); best.slowUntil = Math.max(best.slowUntil||0, sim.tick + SP.slow.ticks); }
+      if(SP.splash){ const r2 = SP.splash.radius*SP.splash.radius;
+        sim.enemies.forEach(o=>{ if(o!==best && o.hp>0){ const dx=o.x-best.x, dy=o.y-best.y; if(dx*dx+dy*dy <= r2){ const sd = Math.max(1, Math.floor(dmg*SP.splash.pct/100)); castraPApply(sim, t, o, sd); sim.events.push({ k:"hit", t:t.id, e:o.id, dmg:sd, splash:true }); } } }); }
+      if(SP.chain){ const r2 = SP.chain.r*SP.chain.r, near = sim.enemies.filter(o=>o!==best && o.hp>0 && ((o.x-best.x)**2+(o.y-best.y)**2) <= r2)
+          .sort((a,b)=>(((a.x-best.x)**2+(a.y-best.y)**2) - ((b.x-best.x)**2+(b.y-best.y)**2)) || a.id-b.id).slice(0, SP.chain.n);
+        near.forEach(o=>{ const cd2 = Math.max(1, Math.floor(dmg*SP.chain.pct/100)); castraPApply(sim, t, o, cd2); sim.events.push({ k:"hit", t:t.id, e:o.id, dmg:cd2, chain:best.id }); }); }
+    }
     if(sk.splash){
       const r2 = sk.splash.radius*sk.splash.radius;
       sim.enemies.forEach(o=>{ if(o!==best && o.hp>0){ const dx=o.x-best.x, dy=o.y-best.y; if(dx*dx+dy*dy <= r2){ const sd = Math.max(1, Math.floor(dmg*sk.splash.pct/100)); castraPApply(sim, t, o, sd); } } });
@@ -750,6 +792,8 @@ function castraPStep(sim){
     if(sim.upOn) sim.aurum += CASTRA_P_UP.wave;
     if(sim.cmdOn) sim.energy = Math.min(CASTRA_P_CMD.energyMax, sim.energy + CASTRA_P_CMD.perWave);
     let rg = 0; sim.towers.forEach(t=>{ if(t.sk) rg += t.sk.regen; });
+    if(sim.fortOn){ const pm = sim.towers.filter(t=>t.spec==="medicus").length * CASTRA_P_SPEC.sup[1].fortPm;   // Veldarts: het fort herstelt na een golf
+      if(pm && sim.fortHp < sim.fortMax){ const a = Math.min(sim.fortMax - sim.fortHp, Math.floor(sim.fortMax*pm/1000)); sim.fortHp += a; sim.stat.spFort = (sim.stat.spFort||0)+a; sim.baseHp = Math.ceil(sim.fortHp/CASTRA_P_FORT.perLife); sim._bh = sim.baseHp; } }
     if(sim.fortOn && sim.fortRegenPm && sim.fortHp < sim.fortMax){ sim.fortHp = Math.min(sim.fortMax, sim.fortHp + Math.floor(sim.fortMax*sim.fortRegenPm/1000)); sim.baseHp = Math.ceil(sim.fortHp/CASTRA_P_FORT.perLife); sim._bh = sim.baseHp; }   // herstel na een golf
     if(rg && sim.fortOn){ sim.fortHp = Math.min(sim.fortMax, sim.fortHp + rg*CASTRA_P_FORT.perLife); sim.baseHp = Math.ceil(sim.fortHp/CASTRA_P_FORT.perLife); sim._bh = sim.baseHp; }
     else if(rg && sim.baseHp < CASTRA_P.baseHp) sim.baseHp = Math.min(CASTRA_P.baseHp, sim.baseHp + rg);
