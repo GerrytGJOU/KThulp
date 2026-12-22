@@ -44,6 +44,7 @@ const PT = require("../partytable.js");
 const Gasten = require("../gasten.js");
 const Sprekers = require("../sprekers.js"); /* {{Naam}}-markeringen aan het begin van een alinea */
 const Continu = require("../continu.js"); /* vaste feiten en continuïteitscontroles (gevangenen, plekken, datum, voorwerpen) */
+const Delta = require("../ctxdelta.js"); /* context --delta: alleen wat veranderd is sinds de vorige lezing */
 const Notities = require("../notities.js"); /* DM-notities in lagen voor de context (archief, ingekort, volledig) */
 
 /* ---------- Firebase CLI ---------- */
@@ -326,8 +327,19 @@ function cmdContext(cid, flags) {
   { const pt = get("/dnd/" + cp(cid, "partyTable")); if (pt && pt.open) out.push(tableBlock(pt, party ? Object.keys(party) : ["Gerben", "Maurits"])); }
   out.push("# VOORGEGOOIDE DOBBELSTENEN VOOR NPC/VIJAND (in volgorde gebruiken)\n" + JSON.stringify(rollDice()));
   out.push("# ACTIES DEZE RONDE\n" + (pend.length ? pend.map(p => p.name + ": " + p.text).join("\n") : "(geen: open het verhaal)"));
-  console.log(out.join("\n\n"));
-  if (flags.maten) { const rows = out.map(x => [x.length, x.split("\n")[0].slice(0, 60)]).sort((a, b) => b[0] - a[0]); console.error("CONTEXT-GROOTTE: " + out.join("\n\n").length + " tekens (±" + Math.round(out.join("\n\n").length / 3.6) + " tokens)\n" + rows.slice(0, 12).map(r => String(r[0]).padStart(7) + "  " + r[1]).join("\n")); }
+  const full = out.join("\n\n"), cur = Delta.sections(out), snapFile = path.join(__dirname, "..", "_prive", "dm-snap", String(cid).replace(/[^A-Za-z0-9_-]/g, "_") + ".json");
+  let snap = null; try { snap = JSON.parse(fs.readFileSync(snapFile, "utf8")); } catch (e) { /* geen momentopname */ }
+  let text = full, mode = "volledig";
+  if (flags.delta) {
+    const why = Delta.mustBeFull(snap, { cid, round: turn.round, canon: !!flags.canon, handoff: !!(turn.handoff && turn.handoff.to === "claude") });
+    if (why) { text = "# VOLLEDIGE LEZING (geen delta: " + why + ")\n\n" + full; mode = "volledig (" + why + ")"; }
+    else { mode = "delta"; text = "# DELTA-CONTEXT (ronde " + turn.round + "; vorige lezing ronde " + snap.round + "). Alles hieronder is nieuw of gewijzigd; de rest staat al in dit gesprek. Twijfel je, of is dit gesprek samengevat of opnieuw begonnen: gebruik `context <cid>` zonder --delta.\n\n" + Delta.delta(snap.sections, cur); }
+  }
+  console.log(text);
+  const reads = mode === "delta" ? (snap.reads || 1) + 1 : 1;
+  if (!flags.stil) { try { fs.mkdirSync(path.dirname(snapFile), { recursive: true }); fs.writeFileSync(snapFile, JSON.stringify({ v: Delta.VERSION, cid, round: turn.round, fullRound: mode === "delta" ? snap.fullRound : turn.round, reads, t: Date.now(), sections: cur })); } catch (e) { console.error("let op: momentopname niet bewaard (" + e.message + "); --delta werkt de volgende keer niet."); } }
+  if (flags.delta && reads >= 12) console.log("\n# ADVIES\nDit DM-gesprek heeft nu " + reads + " beurten gelezen. Het gesprek loopt vol en wordt straks samengevat, waarbij details verloren gaan. Rond deze beurt af (`node dnd/tools/prive-sync.js push` als `_prive/` of het geheugen veranderd is) en zeg Gerben in één regel dat een vers DM-gesprek de kwaliteit hoog houdt (startprompt: dnd/tools/CLOUD_DM.md).");
+  if (flags.maten) { const rows = out.map(x => [x.length, x.split("\n")[0].slice(0, 60)]).sort((a, b) => b[0] - a[0]); console.error("CONTEXT-GROOTTE (" + mode + "): " + text.length + " tekens (±" + Math.round(text.length / 3.6) + " tokens); volledig zou " + full.length + " zijn\n" + rows.slice(0, 8).map(r => String(r[0]).padStart(7) + "  " + r[1]).join("\n")); }
 }
 /* DM-notities lezen: zonder zoekwoord een index, met zoekwoord de volledige notities waarvan sleutel of tekst het bevat */
 function cmdNotes(cid, term) { useSetting(cid); console.log(Notities.search(get("/dnd/" + cp(cid, "dmnotes")) || {}, term || "")); }

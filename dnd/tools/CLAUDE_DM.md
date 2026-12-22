@@ -33,8 +33,8 @@ Een worp van een speler komt binnen als `[worp: ...]` in zijn actie (zie `player
 
 ## Een beurt spelen
 1. `node dnd/tools/claude-dm.js status`: welke verhalen wachten ("WACHT OP CLAUDE").
-2. `node dnd/tools/claude-dm.js context <cid> --canon`: alles wat de DM moet weten (de canon-tekst alleen de eerste keer in de sessie; daarna zonder `--canon`, of `--canon=id,id` voor enkele documenten).
-3. Lees de regels en het uitvoerformaat met `node dnd/tools/claude-dm.js prompt <cid>` (de systeemprompt van dit verhaal): dat is de bron van waarheid voor stem, tempo, worpen, Stand-schema, DM-notities, locaties en NPC's, voor elke setting en elk spelsysteem.
+2. `node dnd/tools/claude-dm.js context <cid> --canon`: alles wat de DM moet weten (de canon-tekst alleen de eerste keer in de sessie; daarna zonder `--canon`, of `--canon=id,id` voor enkele documenten). **Vanaf de tweede beurt in hetzelfde gesprek: `context <cid> --delta`**: alleen wat nieuw of gewijzigd is (zie "Delta-context" hieronder).
+3. Lees de regels en het uitvoerformaat met `node dnd/tools/claude-dm.js prompt <cid>` (de systeemprompt van dit verhaal; **alleen bij de eerste beurt van het gesprek**, en opnieuw na een samenvatting van het gesprek of een nieuw gesprek: hij is vast en kost elke keer ±10.000 tokens): dat is de bron van waarheid voor stem, tempo, worpen, Stand-schema, DM-notities, locaties en NPC's, voor elke setting en elk spelsysteem.
 4. Schrijf het antwoord als JSON in een tijdelijk bestand (bijvoorbeeld in de scratchpad), exact in het formaat van `SYSTEM`.
 5. `node dnd/tools/claude-dm.js apply <cid> <bestand.json>`: schrijft in één keer vertelling, acties, Stand, logboek, DM-notities, NPC's, locatie, nieuwe Stand-versie (met undo) en de volgende beurt naar de database. Daarna ziet iedereen het live in de app.
    Twijfel je over je concept? Voeg `--proef` toe: dan draaien alle controles (ook de nieuwe continuïteitscontrole) zonder dat er iets wordt geschreven.
@@ -47,6 +47,13 @@ De `context` is slanker gemaakt zonder iets uit de database te verwijderen; wat 
 - **`apply` controleert de continuïteit**: een gevangene of overledene die optreedt (spreekt via `{{Naam}}`, of de naam vlak voor een spreekwerkwoord) is een **fout**: niets wordt opgeslagen. Leg dan eerst vast dat hij vrij is of meegevoerd wordt (`statePatch.npcs.<Naam>`: status en location, weg uit de groep Gevangenen), of haal hem uit de vertelling. Meldingen ("let op (continuïteit)"): een NPC die optreedt terwijl de Stand hem elders zet, een datum die teruggaat, en een voorwerp dat zonder vermelding uit of in een inventory verdween. Lees ze en pas aan waar het klopt; klopt de uitzondering echt, dan `--force`.
 - `claude-dm.js context <cid> --maten` toont na afloop per onderdeel hoeveel tekens de context kostte (op stderr).
 - Test: `node dnd/tools/test-continu.js` (na een wijziging aan `dnd/continu.js` of `dnd/notities.js`).
+
+## Delta-context (sinds 2026-12-22)
+- Eerste beurt van een gesprek, of na een samenvatting van het gesprek: een **volledige** `context <cid> --canon`. Daarna per beurt `context <cid> --delta`: de acties van deze ronde, de vaste feiten en de beurtstatus altijd; verder alleen nieuwe of gewijzigde regels (logboek, notities, berichten), gewijzigde paden van de Stand (`pcs.Naam.hp = 4`), en een regel met wat ongewijzigd is (dat staat al in je gesprek). Verdwenen of vervangen regels staan tussen blokhaken.
+- De tool geeft vanzelf een volledige lezing (met de reden erboven) bij een groot moment (OVERDRACHT), na 8 rondes sinds de laatste volledige lezing, na een Terug, bij een ander verhaal en met `--canon`. Is je gesprek samengevat of vermoed je dat je iets mist: lees zonder `--delta`.
+- De momentopname staat lokaal in `dnd/_prive/dm-snap/` (niet in git; in de cloud verdwijnt hij met de sessie, wat veilig is: dan volgt vanzelf een volledige lezing). `--stil` bewaart geen momentopname.
+- **Verse sessie:** na 12 beurten in één gesprek voegt `context --delta` een ADVIES toe. Rond dan af (`prive-sync.js push` als `_prive/` of het geheugen veranderd is) en zeg Gerben in één regel dat een nieuw DM-gesprek de kwaliteit hoog houdt; de volgende sessie begint met een volledige lezing (startprompt: `CLOUD_DM.md`).
+- Test: `node dnd/tools/test-ctxdelta.js` (na een wijziging aan `dnd/ctxdelta.js`).
 
 ## Nieuw verhaal en grote momenten
 - `node dnd/tools/claude-dm.js new "<titel>"` maakt een verhaal waarvan Claude de opening speelt (canon, wereldsjabloon en DM-notities worden meegekopieerd). In de app kan dat ook: vinkje "Opening door Claude Code" bij Nieuw verhaal.
