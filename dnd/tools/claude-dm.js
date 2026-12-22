@@ -44,6 +44,7 @@ const PT = require("../partytable.js");
 const Gasten = require("../gasten.js");
 const Sprekers = require("../sprekers.js"); /* {{Naam}}-markeringen aan het begin van een alinea */
 const Continu = require("../continu.js"); /* vaste feiten en continuïteitscontroles (gevangenen, plekken, datum, voorwerpen) */
+const Taal = require("../taal.js"); /* goedkope taalcontrole op de vertelling (vertaalfouten, leestekens) */
 const Delta = require("../ctxdelta.js"); /* context --delta: alleen wat veranderd is sinds de vorige lezing */
 const Notities = require("../notities.js"); /* DM-notities in lagen voor de context (archief, ingekort, volledig) */
 
@@ -341,6 +342,28 @@ function cmdContext(cid, flags) {
   if (flags.delta && reads >= 12) console.log("\n# ADVIES\nDit DM-gesprek heeft nu " + reads + " beurten gelezen. Het gesprek loopt vol en wordt straks samengevat, waarbij details verloren gaan. Rond deze beurt af (`node dnd/tools/prive-sync.js push` als `_prive/` of het geheugen veranderd is) en zeg Gerben in één regel dat een vers DM-gesprek de kwaliteit hoog houdt (startprompt: dnd/tools/CLOUD_DM.md).");
   if (flags.maten) { const rows = out.map(x => [x.length, x.split("\n")[0].slice(0, 60)]).sort((a, b) => b[0] - a[0]); console.error("CONTEXT-GROOTTE (" + mode + "): " + text.length + " tekens (±" + Math.round(text.length / 3.6) + " tokens); volledig zou " + full.length + " zijn\n" + rows.slice(0, 8).map(r => String(r[0]).padStart(7) + "  " + r[1]).join("\n")); }
 }
+/* Taalcontrole vóór apply: eerst de lokale regels (dnd/taal.js), dan een tweede paar ogen van een goedkoop model (Gemini, sleutel uit de database)
+   dat ALLEEN fouten meldt en niets herschrijft. Alleen de vertelling en de slotvraag gaan mee, nooit DM-notities of de Stand. */
+const TAALSYS = "Je bent een zorgvuldige nalezer van Nederlandse verteltekst voor een fantasy-rollenspel (tekst van een spelleider). Meld alleen echte taalfouten en onnatuurlijke of uit het Engels vertaalde formuleringen: spelling, werkwoordsvormen, de/het, voornaamwoorden, voorzetsels, zinsbouw, woordkeuze. Verander NIETS aan inhoud, stijl, lengte of volgorde en herschrijf niets. Negeer eigennamen, plaatsnamen, Engelse voorwerpnamen (bijvoorbeeld Rope, Longbow) en bewuste stijlkeuzes zoals korte zinnen of dialect in de directe rede. Antwoord met één regel per bevinding in dit formaat: \"fragment\" → \"voorstel\" (korte reden). Zijn er geen fouten, antwoord dan precies: Geen fouten.";
+async function cmdTaalcheck(file, flags) {
+  if (!file) throw new Error("gebruik: taalcheck <bestand.json of .txt> (het beurtbestand dat je aan apply geeft)");
+  const raw = fs.readFileSync(file, "utf8"); let text = raw;
+  try { const o = JSON.parse(raw); text = [o.narration, o.nextTurn && o.nextTurn.prompt].filter(x => typeof x === "string" && x).join("\n\n"); } catch (e) { /* gewone tekst */ }
+  text = text.replace(/\{\{[^}\n]*\}\}\s*/g, "");
+  const local = Taal.check(text);
+  console.log(local.length ? "Lokale taalcontrole (" + local.length + "):\n- " + local.join("\n- ") : "Lokale taalcontrole: geen meldingen.");
+  if (flags["alleen-lokaal"]) return;
+  const cfg = get("/dnd/config") || {};
+  if (!cfg.geminiKey) return console.log("Nalezing door Gemini overgeslagen: geen sleutel in de database.");
+  const model = String(flags.model || cfg.summaryModel || "gemini-2.5-flash-lite");
+  const body = { systemInstruction: { parts: [{ text: TAALSYS }] }, contents: [{ role: "user", parts: [{ text }] }], generationConfig: { temperature: 0.1, maxOutputTokens: 600, thinkingConfig: { thinkingBudget: 0 } } };
+  let res, j;
+  try { res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": cfg.geminiKey }, body: JSON.stringify(body), signal: AbortSignal.timeout(30000) }); j = await res.json(); }
+  catch (e) { return console.log("Nalezing door Gemini mislukt (" + e.message + "); ga door met de lokale controle."); }
+  if (!res.ok) return console.log("Nalezing door Gemini mislukt (" + res.status + ": " + String((j.error && j.error.message) || "fout").slice(0, 120) + "); ga door met de lokale controle.");
+  const c = j.candidates && j.candidates[0], ans = c && c.content && c.content.parts ? c.content.parts.map(p => p.text || "").join("").trim() : "";
+  console.log("Nalezing (" + model + "):\n" + (ans || "(leeg antwoord)") + "\nBeoordeel zelf: pas alleen aan wat echt fout of onnatuurlijk is; laat stijl, namen en inhoud staan.");
+}
 /* DM-notities lezen: zonder zoekwoord een index, met zoekwoord de volledige notities waarvan sleutel of tekst het bevat */
 function cmdNotes(cid, term) { useSetting(cid); console.log(Notities.search(get("/dnd/" + cp(cid, "dmnotes")) || {}, term || "")); }
 /* uiterlijk (visual) van een NPC uit de bibliotheek */
@@ -445,6 +468,7 @@ function cmdApply(cid, file, flags) {
   guard.warnings.forEach(w => console.log("let op (stand):", w));
   { const co = Continu.check(state, newState, { narration: out.narration, marked: markNames, hay: [out.narration, out.logEntries.map(l => l && l.fact).join(" "), pend.map(p => p.text).join(" "), String(out.why || "")].join(" ") });
     co.warnings.forEach(w => console.log("let op (continuïteit):", w));
+    { const tl = Taal.check(out.narration + "\n\n" + out.nextTurn.prompt); tl.slice(0, 8).forEach(w => console.log("let op (taal):", w)); if (tl.length > 8) console.log("let op (taal): nog " + (tl.length - 8) + " meldingen; draai `taalcheck` voor de rest."); }
     if (co.errors.length && !flags.force) throw new Error("continuïteitsfout:\n- " + co.errors.join("\n- ") + "\nCorrigeer het JSON-bestand en probeer opnieuw (niets is opgeslagen). Klopt het toch, gebruik --force."); }
   Tracker.settle(newState);
   Stats.updateLow(newState);
@@ -641,6 +665,7 @@ try {
   if (cmd === "status") cmdStatus();
   else if (cmd === "context") cmdContext(pos[1], flags);
   else if (cmd === "prompt") cmdPrompt(pos[1]);
+  else if (cmd === "taalcheck") cmdTaalcheck(pos[1], flags).catch(e => { console.error("FOUT:", e.message); process.exit(1); });
   else if (cmd === "notes") cmdNotes(pos[1], pos.slice(2).join(" "));
   else if (cmd === "npc") cmdNpc(pos[1], pos.slice(2).join(" "));
   else if (cmd === "apply") cmdApply(pos[1], pos[2], flags);

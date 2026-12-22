@@ -38,6 +38,7 @@ Een worp van een speler komt binnen als `[worp: ...]` in zijn actie (zie `player
 4. Schrijf het antwoord als JSON in een tijdelijk bestand (bijvoorbeeld in de scratchpad), exact in het formaat van `SYSTEM`.
 5. `node dnd/tools/claude-dm.js apply <cid> <bestand.json>`: schrijft in één keer vertelling, acties, Stand, logboek, DM-notities, NPC's, locatie, nieuwe Stand-versie (met undo) en de volgende beurt naar de database. Daarna ziet iedereen het live in de app.
    Twijfel je over je concept? Voeg `--proef` toe: dan draaien alle controles (ook de nieuwe continuïteitscontrole) zonder dat er iets wordt geschreven.
+   Vóór `apply`: `node dnd/tools/claude-dm.js taalcheck <bestand.json>` (zie "Taalcontrole" hieronder).
 
 ## Context in lagen en continuïteit (sinds 2026-12-22)
 De `context` is slanker gemaakt zonder iets uit de database te verwijderen; wat je niet ziet, kun je opvragen.
@@ -54,6 +55,13 @@ De `context` is slanker gemaakt zonder iets uit de database te verwijderen; wat 
 - De momentopname staat lokaal in `dnd/_prive/dm-snap/` (niet in git; in de cloud verdwijnt hij met de sessie, wat veilig is: dan volgt vanzelf een volledige lezing). `--stil` bewaart geen momentopname.
 - **Verse sessie:** na 12 beurten in één gesprek voegt `context --delta` een ADVIES toe. Rond dan af (`prive-sync.js push` als `_prive/` of het geheugen veranderd is) en zeg Gerben in één regel dat een nieuw DM-gesprek de kwaliteit hoog houdt; de volgende sessie begint met een volledige lezing (startprompt: `CLOUD_DM.md`).
 - Test: `node dnd/tools/test-ctxdelta.js` (na een wijziging aan `dnd/ctxdelta.js`).
+
+## Taalcontrole (sinds 2026-12-22)
+- `node dnd/tools/claude-dm.js taalcheck <bestand.json>` controleert de vertelling en de slotvraag van je beurtbestand, vóór je `apply` draait. Twee lagen:
+  1. **Lokale regels** (`dnd/taal.js`, gratis): dubbele spaties, spatie vóór of na een leesteken, dubbele woorden, aanhalingstekens zonder tegenhanger, Engelse woorden en bekende vertaalfouten ("het maakt zin", "wachten voor", "een diepe ademhaling nemen", "bang van", "de meeste van de"). `apply` toont deze meldingen ook zelf ("let op (taal)"); ze blokkeren nooit.
+  2. **Nalezing door een goedkoop model** (Gemini flash-lite met de sleutel uit de database, `config.summaryModel`): alleen de vertelling en slotvraag gaan mee, nooit notities of de Stand. Het model meldt alleen en herschrijft niets. Het vangt wat de regels niet zien, zoals een tijdenmix of een verkeerde werkwoordsvorm. Kost jou geen credits; het antwoord is kort. Faalt de verbinding, dan ga je door met de lokale controle. `--alleen-lokaal` slaat Gemini over.
+- Beoordeel de meldingen zelf: pas aan wat echt fout of onnatuurlijk is en laat stijl, namen en inhoud staan. Natuurlijk Nederlands blijft jouw verantwoordelijkheid; dit is een tweede paar ogen.
+- **De lijst groeit:** meldt Gerben een taalfout die de regels niet vingen, voeg dan een regel toe aan `RULES` in `dnd/taal.js` (patroon, uitleg, voorstel) en een testzin aan `dnd/tools/test-taal.js`. Test: `node dnd/tools/test-taal.js`.
 
 ## Nieuw verhaal en grote momenten
 - `node dnd/tools/claude-dm.js new "<titel>"` maakt een verhaal waarvan Claude de opening speelt (canon, wereldsjabloon en DM-notities worden meegekopieerd). In de app kan dat ook: vinkje "Opening door Claude Code" bij Nieuw verhaal.
