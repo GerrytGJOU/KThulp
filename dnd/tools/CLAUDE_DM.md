@@ -37,6 +37,16 @@ Een worp van een speler komt binnen als `[worp: ...]` in zijn actie (zie `player
 3. Lees de regels en het uitvoerformaat met `node dnd/tools/claude-dm.js prompt <cid>` (de systeemprompt van dit verhaal): dat is de bron van waarheid voor stem, tempo, worpen, Stand-schema, DM-notities, locaties en NPC's, voor elke setting en elk spelsysteem.
 4. Schrijf het antwoord als JSON in een tijdelijk bestand (bijvoorbeeld in de scratchpad), exact in het formaat van `SYSTEM`.
 5. `node dnd/tools/claude-dm.js apply <cid> <bestand.json>`: schrijft in één keer vertelling, acties, Stand, logboek, DM-notities, NPC's, locatie, nieuwe Stand-versie (met undo) en de volgende beurt naar de database. Daarna ziet iedereen het live in de app.
+   Twijfel je over je concept? Voeg `--proef` toe: dan draaien alle controles (ook de nieuwe continuïteitscontrole) zonder dat er iets wordt geschreven.
+
+## Context in lagen en continuïteit (sinds 2026-12-22)
+De `context` is slanker gemaakt zonder iets uit de database te verwijderen; wat je niet ziet, kun je opvragen.
+- **# VASTE FEITEN** bovenaan de Stand: datum, wie in de scène is, wie gevangen of vastgehouden wordt, wie overleden is, wie elders is en de metgezellen. Toets elke vertelling hieraan voordat je schrijft: een gevangene treedt niet elders op, een overledene spreekt niet, een NPC die elders staat, laat je eerst aankomen.
+- **# DM-NOTITIES** staan in lagen: recente rondenotities, korte notities en notities die aan de scène raken staan volledig; andere zijn ingekort tot een regel; rondenotities ouder dan 8 rondes staan in het archief. Er is niets gewist. Lees het volledige: `node dnd/tools/claude-dm.js notes <cid> <zoekwoord of sleutel>` (zonder zoekwoord: een index met lengtes). **Zoek altijd eerst in de notities** voordat je iets uit een eerdere ronde aanneemt of een afspraak, belofte, gevangene of plek uit je hoofd opschrijft.
+- **# UITERLIJK VAN NPC'S IN BEELD** toont alleen wie nu in de scène of in de laatste berichten voorkomt. Duikt er iemand anders op: `node dnd/tools/claude-dm.js npc <cid> <naam>`.
+- **`apply` controleert de continuïteit**: een gevangene of overledene die optreedt (spreekt via `{{Naam}}`, of de naam vlak voor een spreekwerkwoord) is een **fout**: niets wordt opgeslagen. Leg dan eerst vast dat hij vrij is of meegevoerd wordt (`statePatch.npcs.<Naam>`: status en location, weg uit de groep Gevangenen), of haal hem uit de vertelling. Meldingen ("let op (continuïteit)"): een NPC die optreedt terwijl de Stand hem elders zet, een datum die teruggaat, en een voorwerp dat zonder vermelding uit of in een inventory verdween. Lees ze en pas aan waar het klopt; klopt de uitzondering echt, dan `--force`.
+- `claude-dm.js context <cid> --maten` toont na afloop per onderdeel hoeveel tekens de context kostte (op stderr).
+- Test: `node dnd/tools/test-continu.js` (na een wijziging aan `dnd/continu.js` of `dnd/notities.js`).
 
 ## Nieuw verhaal en grote momenten
 - `node dnd/tools/claude-dm.js new "<titel>"` maakt een verhaal waarvan Claude de opening speelt (canon, wereldsjabloon en DM-notities worden meegekopieerd). In de app kan dat ook: vinkje "Opening door Claude Code" bij Nieuw verhaal.

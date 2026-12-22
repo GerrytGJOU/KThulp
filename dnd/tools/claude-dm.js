@@ -43,6 +43,8 @@ function buildMapLib(S) { const m = S.map; if (!m || m.enabled === false) return
 const PT = require("../partytable.js");
 const Gasten = require("../gasten.js");
 const Sprekers = require("../sprekers.js"); /* {{Naam}}-markeringen aan het begin van een alinea */
+const Continu = require("../continu.js"); /* vaste feiten en continuïteitscontroles (gevangenen, plekken, datum, voorwerpen) */
+const Notities = require("../notities.js"); /* DM-notities in lagen voor de context (archief, ingekort, volledig) */
 
 /* ---------- Firebase CLI ---------- */
 function fb(args) {
@@ -278,6 +280,7 @@ function cmdContext(cid, flags) {
   const presence = (get("/dnd/campaignIndex/" + cid + "/presence")) || null;
   const wacht = party ? Object.entries(party).filter(([n, k]) => !k || !allChars[k]).map(([n]) => n) : [];
   const first = !Object.keys(state).length;
+  const world0 = get("/dnd/" + cp(cid, "world"));
   const out = [];
   { const sb = settingBlock(sid); if (sb) out.push(sb); const rb = rulesetBlock(); if (rb) out.push(rb); }
   if (turn.handoff && turn.handoff.to === "claude") out.push("# OVERDRACHT (jij speelt deze beurt omdat het een groot moment is)\n" + turn.handoff.reason + ". Neem de tijd voor een thematisch sterke, rijke scène (mag langer dan 180 woorden), gebruik alle canon en de wereldstatus, en zet daarna met nextTurn.handoff:null de volgende beurt terug naar Gemini, tenzij het grote moment meerdere beurten duurt.");
@@ -298,10 +301,13 @@ function cmdContext(cid, flags) {
   out.push("# SAMENVATTINGEN\n" + (sortedVals(sums).map(s => "(ronde " + s.fromRound + "-" + s.toRound + ") " + s.text).join("\n") || "(geen)"));
   Sturing.dmBlocks(mem).forEach(b => out.push(b)); /* herinneringen, grenzen en feedback van de spelers */
   out.push("# BEKENDE NPC'S (exacte namen voor speakers en voor de {{Naam}}-markering aan het begin van elke alinea met directe rede; {{-}} = bewust geen portret)\n" + (vals(npcs).filter(n => !n.forPlayer).map(n => n.name).join(", ") || "(geen)"));
-  const hayV = (JSON.stringify(state) + " " + sortedVals(msgs).slice(-10).map(m => m.text).join(" ") + " " + pend.map(p => p.text).join(" ") + " " + Object.values(notes).join(" ")).toLowerCase();
+  /* wat er nu speelt: de laatste berichten, de acties, wie in de scène staat en de plek (niet de hele Stand en niet de notities) */
+  const hereNames = Object.entries(state.npcs || {}).filter(([k, v]) => v && Continu.inScene(v.location, state) === true).map(([k, v]) => String(v.name || k)).join(" ");
+  const hayV = (sortedVals(msgs).slice(-4).map(m => m.text).join(" ") + " " + pend.map(p => p.text).join(" ") + " " + hereNames + " " + JSON.stringify(state.inGame || {}) + " " + String(turn.prompt || "")).toLowerCase();
   const visN = vals(npcs).filter(n => !n.forPlayer && n.visual && n.name && hayV.includes(String(n.name).toLowerCase()));
-  out.push("# UITERLIJK VAN NPC'S IN BEELD (veld visual; beschrijf uiterlijk altijd hiernaar, verzin geen kleur, leeftijd of kleding die ermee botst; bij twijfel niets noemen)\n" + (visN.map(n => "- " + n.name + ": " + String(n.visual).replace(/\n+/g, " ").slice(0, 320)).join("\n") || "(geen)"));
+  out.push("# UITERLIJK VAN NPC'S IN BEELD (veld visual; beschrijf uiterlijk altijd hiernaar, verzin geen kleur, leeftijd of kleding die ermee botst; bij twijfel niets noemen; wie hier niet staat maar opduikt: `node dnd/tools/claude-dm.js npc <cid> <naam>`)\n" + (visN.map(n => "- " + n.name + ": " + String(n.visual).replace(/\n+/g, " ").slice(0, 320)).join("\n") || "(geen)"));
   out.push("# LOGBOEK (laatste 40)\n" + (sortedVals(logs).map(l => "- [" + (l.inGameDate || "") + "] " + l.fact).join("\n") || "(leeg)"));
+  { const wd = world0 ? Object.values(world0.npcs || {}).filter(n => n && n.status === "deceased" && n.name).map(n => n.name) : []; out.push("# VASTE FEITEN (automatisch uit de Stand en de wereld; toets elke vertelling hieraan, `apply` controleert het ook)\n" + Continu.facts(state, { deadWorld: wd })); }
   out.push("# ACTUELE STAND\n" + JSON.stringify(Archive.compact(state)));
   { const rp = Tracker.report(state); if (rp) out.push("# BIJHOUDEN DOOR DE SPELERS\n" + rp); }
   { const speeds = {}; vals(allChars).forEach(c => { if (c.name) speeds[c.name] = Number(c.speed) || 30; });
@@ -312,7 +318,8 @@ function cmdContext(cid, flags) {
   const world = get("/dnd/" + cp(cid, "world"));
   out.push("# WERELDSTATUS (stabiele IDs; wijzig alleen via worldDelta)\n" + (world ? World.worldContext(world, { hay: (sortedVals(msgs).slice(-6).map(m => m.text).join(" ") + " " + pend.map(p => p.text).join(" ")).toLowerCase(), region: world.sceneRegion, maxChars: 6000 }) : "(niet actief)"));
   if (MAPL) out.push("# KAARTPLAATSEN (kies hieruit het id voor \"place\")\n" + MAPL.ids.join(", "));
-  out.push("# DM-NOTITIES (privé)\n" + (Object.entries(notes).map(([k, v]) => "- " + k + ": " + v).join("\n") || "(nog geen)"));
+  const nl = Notities.layer(notes, { round: turn.round, hay: hayV });
+  out.push("# DM-NOTITIES (privé; " + Object.keys(notes).length + " in totaal: " + nl.stats.full + " volledig, " + nl.stats.gist + " ingekort, " + nl.stats.archived + " in het archief)\n" + nl.text);
   out.push("# RECENTE GESCHIEDENIS\n" + (sortedVals(msgs).filter(m => m.type !== "system").slice(-10).map(m => (m.type === "narration" ? "DM" : m.author) + ": " + m.text).join("\n\n") || "(begin van het verhaal)"));
   { const lb = levelBlock(allChars); if (lb) out.push(lb); }
   { const pl = World.partyLevel(chars), cs = world ? World.companionSheets(world, pl) : ""; if (cs) out.push("# COMPANION-LEVEL (level van de PC's: " + pl + "; actieve companions zijn altijd van dit level. Dit komt BOVENOP het canon-statblock en gaat bij verschil voor)\n" + cs); }
@@ -320,6 +327,15 @@ function cmdContext(cid, flags) {
   out.push("# VOORGEGOOIDE DOBBELSTENEN VOOR NPC/VIJAND (in volgorde gebruiken)\n" + JSON.stringify(rollDice()));
   out.push("# ACTIES DEZE RONDE\n" + (pend.length ? pend.map(p => p.name + ": " + p.text).join("\n") : "(geen: open het verhaal)"));
   console.log(out.join("\n\n"));
+  if (flags.maten) { const rows = out.map(x => [x.length, x.split("\n")[0].slice(0, 60)]).sort((a, b) => b[0] - a[0]); console.error("CONTEXT-GROOTTE: " + out.join("\n\n").length + " tekens (±" + Math.round(out.join("\n\n").length / 3.6) + " tokens)\n" + rows.slice(0, 12).map(r => String(r[0]).padStart(7) + "  " + r[1]).join("\n")); }
+}
+/* DM-notities lezen: zonder zoekwoord een index, met zoekwoord de volledige notities waarvan sleutel of tekst het bevat */
+function cmdNotes(cid, term) { useSetting(cid); console.log(Notities.search(get("/dnd/" + cp(cid, "dmnotes")) || {}, term || "")); }
+/* uiterlijk (visual) van een NPC uit de bibliotheek */
+function cmdNpc(cid, name) {
+  useSetting(cid); const q = String(name || "").toLowerCase().trim(); if (!q) throw new Error("gebruik: npc <cid> <naam>");
+  const hit = Object.values(get("/dnd/" + T(cid, "npcs")) || {}).filter(n => n && n.name && String(n.name).toLowerCase().includes(q));
+  console.log(hit.map(n => n.name + ": " + String(n.visual || "(geen uiterlijk vastgelegd)").replace(/\n+/g, " ")).join("\n") || "Geen NPC met ‘" + name + "’.");
 }
 function parseDM(o, names, chars, presence, round) {
   if (typeof o.narration !== "string" || !o.narration) throw new Error("narration ontbreekt");
@@ -415,6 +431,9 @@ function cmdApply(cid, file, flags) {
   if (world) guard.warnings.push(...World.deadCheck(Object.assign({}, world.npcs, wplan && wplan.npcs), state, newState));
   guard.warnings.push(...World.questCheck(world && Object.assign({}, world.quests, wplan && wplan.quests), state, newState));
   guard.warnings.forEach(w => console.log("let op (stand):", w));
+  { const co = Continu.check(state, newState, { narration: out.narration, marked: markNames, hay: [out.narration, out.logEntries.map(l => l && l.fact).join(" "), pend.map(p => p.text).join(" "), String(out.why || "")].join(" ") });
+    co.warnings.forEach(w => console.log("let op (continuïteit):", w));
+    if (co.errors.length && !flags.force) throw new Error("continuïteitsfout:\n- " + co.errors.join("\n- ") + "\nCorrigeer het JSON-bestand en probeer opnieuw (niets is opgeslagen). Klopt het toch, gebruik --force."); }
   Tracker.settle(newState);
   Stats.updateLow(newState);
   const newDocs = Archive.stamp(state, newState, round + 1);
@@ -452,6 +471,7 @@ function cmdApply(cid, file, flags) {
   const major = (wplan && wplan.major) || [];
   const hand = out.nextTurn.handoff || (major.length ? { to: "claude", reason: "Na een groot moment: " + major.slice(0, 3).join("; "), auto: true } : null);
   up[cp(cid, "turn")] = { handoff: hand, round: round + 1, status: "waiting", awaiting: aw, prompt: out.nextTurn.prompt, blind: out.nextTurn.blind, checks: out.nextTurn.checks || null, mode: out.nextTurn.awaiting.length > 1 ? "all" : "single" };
+  if (flags.proef) { console.log("Proef gelukt: alle controles zijn gedaan en er is niets geschreven. Laat --proef weg om de beurt op te slaan."); return; }
   /* vlak voor het schrijven opnieuw kijken: heeft de app de beurt intussen overgenomen of is hij al verwerkt? */
   { const nu = get("/dnd/" + cp(cid, "turn")); if (!nu || nu.round !== round || (!flags.force && nu.status !== "claude")) throw new Error("De beurt is intussen veranderd (ronde " + (nu && nu.round) + ", status " + (nu && nu.status) + "); niets is opgeslagen."); }
   update(up);
@@ -609,6 +629,8 @@ try {
   if (cmd === "status") cmdStatus();
   else if (cmd === "context") cmdContext(pos[1], flags);
   else if (cmd === "prompt") cmdPrompt(pos[1]);
+  else if (cmd === "notes") cmdNotes(pos[1], pos.slice(2).join(" "));
+  else if (cmd === "npc") cmdNpc(pos[1], pos.slice(2).join(" "));
   else if (cmd === "apply") cmdApply(pos[1], pos[2], flags);
   else if (cmd === "summary") cmdSummary(pos[1], pos[2], pos[3]);
   else if (cmd === "summary-todo") cmdSummaryTodo(pos[1], flags);

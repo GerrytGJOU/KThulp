@@ -13,7 +13,7 @@ const npcs = {
   bree1: { name: "Harry Goatleaf", img: "data:harry" }, bree2: { name: "Harry Butterbur", img: "data:harry2" }, zonder: { name: "Zonder Beeld" }
 };
 /* de oude methode, rechtstreeks uit index.html gehaald */
-const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8").replace(/\r\n/g, "\n"); /* ook met CRLF-regeleinden (Windows) */
 const grab = (re) => { const m = re.exec(html); if (!m) throw new Error("niet gevonden in index.html: " + re); return m[0]; };
 const ctx = {}; vm.createContext(ctx);
 vm.runInContext([grab(/const NAME_STOP=[^\n]*/), grab(/function hasDialogue\(b\)\{[^\n]*/), grab(/function narrBlocks\(txt,pts\)\{[\s\S]*?\n\}\n/)].join("\n"), ctx);
