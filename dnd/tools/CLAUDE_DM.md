@@ -57,9 +57,9 @@ De `context` is slanker gemaakt zonder iets uit de database te verwijderen; wat 
 - Test: `node dnd/tools/test-ctxdelta.js` (na een wijziging aan `dnd/ctxdelta.js`).
 
 ## Taalcontrole (sinds 2026-12-22)
-- `node dnd/tools/claude-dm.js taalcheck <bestand.json>` controleert de vertelling en de slotvraag van je beurtbestand, vóór je `apply` draait. Twee lagen:
-  1. **Lokale regels** (`dnd/taal.js`, gratis): dubbele spaties, spatie vóór of na een leesteken, dubbele woorden, aanhalingstekens zonder tegenhanger, Engelse woorden en bekende vertaalfouten ("het maakt zin", "wachten voor", "een diepe ademhaling nemen", "bang van", "de meeste van de"). `apply` toont deze meldingen ook zelf ("let op (taal)"); ze blokkeren nooit.
-  2. **Nalezing door een goedkoop model** (Gemini flash-lite met de sleutel uit de database, `config.summaryModel`): alleen de vertelling en slotvraag gaan mee, nooit notities of de Stand. Het model meldt alleen en herschrijft niets. Het vangt wat de regels niet zien, zoals een tijdenmix of een verkeerde werkwoordsvorm. Kost jou geen credits; het antwoord is kort. Faalt de verbinding, dan ga je door met de lokale controle. `--alleen-lokaal` slaat Gemini over.
+- `node dnd/tools/claude-dm.js taalcheck <bestand.json>` controleert de vertelling en de slotvraag van je beurtbestand, vóór je `apply` draait. Alleen lokale regels, geen extern model (we spelen altijd via Claude Code):
+  - **Lokale regels** (`dnd/taal.js`, gratis): dubbele spaties, spatie vóór of na een leesteken, dubbele woorden, aanhalingstekens zonder tegenhanger, Engelse woorden en bekende vertaalfouten ("het maakt zin", "wachten voor", "een diepe ademhaling nemen", "bang van", "de meeste van de"). `apply` toont deze meldingen ook zelf ("let op (taal)"); ze blokkeren nooit.
+  - Wat de regels niet vangen (tijdenmix, verkeerde werkwoordsvorm) lees je zelf na vóór je `apply` draait.
 - Beoordeel de meldingen zelf: pas aan wat echt fout of onnatuurlijk is en laat stijl, namen en inhoud staan. Natuurlijk Nederlands blijft jouw verantwoordelijkheid; dit is een tweede paar ogen.
 - **De lijst groeit:** meldt Gerben een taalfout die de regels niet vingen, voeg dan een regel toe aan `RULES` in `dnd/taal.js` (patroon, uitleg, voorstel) en een testzin aan `dnd/tools/test-taal.js`. Test: `node dnd/tools/test-taal.js`.
 
