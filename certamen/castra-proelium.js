@@ -423,6 +423,43 @@ function castraPPathFrom(poly){
 function castraPPath(mapId){ return castraPPathFrom(CASTRA_P_MAPS[mapId].path); }
 // Een kaart kan meerdere banen hebben (lanes): vijanden verdelen zich om en om over de banen (deterministisch).
 function castraPPaths(mapId){ const M = CASTRA_P_MAPS[mapId]; return (M.lanes || [M.path]).map(castraPPathFrom); }
+/* Poorten en splitsingen (alleen solo, sim.viaOn; weergave in castra-tdvia.js).
+   Banen met hetzelfde beginpunt vormen samen één poort. Een baan die in M.cav staat, is de brede omweg van die poort:
+   ruiters en snelle vijanden (rol velox) nemen die, de rest de gewone weg. Per golf zijn alleen bepaalde poorten open. */
+function castraPViaInfo(mapId){
+  const M = CASTRA_P_MAPS[mapId], L = M.lanes || [M.path], gates = [];
+  L.forEach((P,i)=>{ const k = P[0][0]+","+P[0][1]; let g = gates.find(x=>x.k===k);
+    if(!g){ g = { k, at:P[0], lanes:[], cav:null, n:0 }; gates.push(g); }
+    if(M.cav && M.cav.indexOf(i)>=0 && g.cav==null) g.cav = i; else g.lanes.push(i); });
+  gates.forEach(g=>{ if(!g.lanes.length){ g.lanes.push(g.cav); g.cav = null; } });
+  return gates;
+}
+// Poortrooster: welke poorten per golf open zijn. Vast per missie (eigen rng, de rest van de simulatie verandert niet);
+// de laatste golf komt uit alle poorten, bij drie poorten de voorlaatste uit twee.
+function castraPGateSched(mission, nG){
+  const W = mission.waves.length;
+  if(mission.gates) return mission.gates.map(a=>a.slice());
+  if(nG<2) return mission.waves.map(()=>[0]);
+  const rng = castraRng(((mission.seed|0)*7+13)|0), out = []; let prev = -1;
+  for(let w=0; w<W; w++){
+    if(w===W-1 && W>1){ out.push(Array.from({length:nG},(_,i)=>i)); continue; }
+    let g = w===0 ? 0 : Math.floor(rng()*nG); if(g===prev) g = (g+1)%nG;
+    if(nG>=3 && w===W-2 && W>2){ const h = (g+1+Math.floor(rng()*(nG-1)))%nG; out.push([g,h].sort()); prev = -1; continue; }
+    out.push([g]); prev = g;
+  }
+  return out;
+}
+function castraPGatesFor(sim, w){
+  if(!sim.gateSched) sim.gateSched = castraPGateSched(sim.mission, sim.gates.length);
+  return sim.gateSched[Math.max(0, Math.min(w, sim.gateSched.length-1))] || [0];
+}
+function castraPIsFast(line, role){ return role==="velox" || castraLine(line).type==="cav"; }
+function castraPLaneFor(sim, q){
+  if(q.gate==null || !sim.gates[q.gate]){ const lane = sim.paths.length>1 ? sim.spawnN % sim.paths.length : 0; return lane; }
+  const G = sim.gates[q.gate];
+  if(G.cav!=null && castraPIsFast(q.line, q.role)) return G.cav;
+  return G.lanes[(G.n++) % G.lanes.length];
+}
 function castraPPos(path, prog){
   const p = Math.min(prog, path.len-1);
   const s = path.seg.find(x=>p < x.start + x.d) || path.seg[path.seg.length-1];
@@ -466,7 +503,7 @@ function castraPEnemyStats(lineId, lvl, rng, hpMult){
 function castraPSim(mission, towerSoldiers){
   const paths = castraPPaths(mission.map), path = paths[0];
   const sim = {
-    mission, path, paths, spawnN:0, tick:0, rng: castraRng(mission.seed), baseHp: CASTRA_P.baseHp, wave:-1, waveActive:false,
+    mission, path, paths, gates: castraPViaInfo(mission.map), gateSched:null, viaOn:false, spawnN:0, tick:0, rng: castraRng(mission.seed), baseHp: CASTRA_P.baseHp, wave:-1, waveActive:false,
     queue:[], enemies:[], towers:[], hero:null, traps:[], upOn:false, aurum:0, upQ:[], standards:[], pw:{}, pwQ:[], aegis:0, blockOn:false, nextId:1, kills:0, leaked:0, over:null, events:[],
     stat:{ dmg:{}, prev:0, heal:0, pers:0, imp:0, muri:0, leaks:[] },      // gevechtsstatistiek voor het rapport (geen invloed op de uitkomst)
     cmdOn:false, energy:0, cmd:{ impete:0, state:0 }, cmdQ:[], cmdLog:[],      // bevelen (alleen aan in solo-gevechten, zie castraBStart)
@@ -505,9 +542,10 @@ function castraPStartWave(sim){
   if(sim.wave >= sim.mission.waves.length){ sim.wave = sim.mission.waves.length-1; return false; }
   sim.waveActive = true;
   sim.towers.forEach(t=>{ if(t.sk && t.sk.charge) t.charge = t.sk.charge.hits; });
-  let t = sim.tick + CASTRA_P.startDelay;
+  let t = sim.tick + CASTRA_P.startDelay, k = 0;
+  const open = sim.viaOn ? castraPGatesFor(sim, sim.wave) : null;
   sim.mission.waves[sim.wave].forEach(g=>{
-    for(let i=0;i<g.n;i++){ sim.queue.push({ at:t, line:g.line, lvl:g.lvl, hp:g.hp, role:g.role }); t += g.gap; }
+    for(let i=0;i<g.n;i++){ const q = { at:t, line:g.line, lvl:g.lvl, hp:g.hp, role:g.role }; if(open) q.gate = open[(k++) % open.length]; sim.queue.push(q); t += g.gap; }
   });
   sim.queue.sort((a,b)=>a.at-b.at);
   return true;
@@ -580,7 +618,7 @@ function castraPStep(sim){
   while(sim.queue.length && sim.queue[0].at <= sim.tick){
     const q = sim.queue.shift(), R = q.role ? CASTRA_P_ROLES[q.role] : null;
     const st = castraPEnemyStats(q.line, q.lvl, sim.rng, sim.mission.hpMult*CASTRA_P.enemyHpMult*(q.hp||1)*(R?R.hp:1));
-    const lane = sim.paths.length>1 ? sim.spawnN % sim.paths.length : 0; sim.spawnN++;
+    const lane = castraPLaneFor(sim, q); sim.spawnN++;
     sim.enemies.push({ id:sim.nextId++, line:q.line, type:castraLine(q.line).type, lvl:q.lvl, st, hp:st.vita, maxHp:st.vita,
       prog:0, speed: Math.round((CASTRA_P.speedBase + st.celeritas*CASTRA_P.speedPerCel) * ((sim.mods&&sim.mods.spd)||1) * (R?R.spd:1)), x:0, y:0,
       lane, role:q.role||null, red:R?R.red:0, prot:0, hc:0 });

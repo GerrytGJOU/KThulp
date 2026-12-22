@@ -77,12 +77,13 @@ function castraEdictChips(m){
 
 /* ---------- uitleg bij eerste verschijning (pauzeert het gevecht) ---------- */
 function castraTDSeen(){ return CASTRA.seenTD || (CASTRA.seenTD = {}); }
-function castraIntroData(it){ return it.k==="role" ? CASTRA_P_ROLES[it.id] : it.k==="edict" ? CASTRA_EDICTA[it.id] : it.k==="syn" ? CASTRA_P_SYNINFO[it.id] : CASTRA_P_CMDINFO[it.id]; }
+function castraIntroData(it){ return it.k==="role" ? CASTRA_P_ROLES[it.id] : it.k==="edict" ? CASTRA_EDICTA[it.id] : it.k==="syn" ? CASTRA_P_SYNINFO[it.id] : it.k==="via" ? CASTRA_P_VIAINFO[it.id] : CASTRA_P_CMDINFO[it.id]; }
 function castraBIntroStart(){
   const B = CASTRA_B; if(!B || B.legio || B.endless) return;
   B.introQ = B.introQ || [];
   if(B.sim.cmdOn && !castraTDSeen()["c:cmd"]) B.introQ.push({ k:"cmd", id:"cmd" });
   (B.mission.edicta||[]).forEach(id=>{ if(!castraTDSeen()["e:"+id]) B.introQ.push({ k:"edict", id }); });
+  castraViaIntroIds(B).forEach(id=>{ if(!castraTDSeen()["v:"+id]) B.introQ.push({ k:"via", id }); });
   if(B.introQ.length){ B.paused = true; castraBIntroNext(); }
 }
 function castraBIntroRole(role){
@@ -112,7 +113,7 @@ function castraBIntroShow(items, mark, cur){
       ${D.ex.tip?`<div style="font-size:14px;margin-top:6px;opacity:.9">${esc(D.ex.tip)}</div>`:""}</div>`;
   };
   const kinds = {}; items.forEach(i=>{ kinds[i.k] = 1; }); const one = Object.keys(kinds).length===1 ? items[0].k : null;
-  const title = mark ? (one ? ({ role:"Nieuwe vijand!", edict:"Nieuwe regel voor deze missie!", syn:"Nieuwe synergie!", cmd:"Bevelen!" })[one] : "Nieuw in dit gevecht") : "Vijanden, regels en synergieën";
+  const title = mark ? (one ? ({ role:"Nieuwe vijand!", edict:"Nieuwe regel voor deze missie!", syn:"Nieuwe synergie!", cmd:"Bevelen!", via:"Nieuwe wegen!" })[one] : "Nieuw in dit gevecht") : "Vijanden, regels en synergieën";
   o.innerHTML = `<div style="max-width:520px;width:100%;max-height:90vh;overflow:auto;background:var(--parch,#f1e6c4);color:var(--parch-ink,#2b1d0e);border:3px solid var(--hi-dim,#8a6d2f);border-radius:14px;padding:16px 18px;box-shadow:0 8px 30px rgba(0,0,0,.6)">
     <div style="font-size:13px;letter-spacing:.06em;text-transform:uppercase;opacity:.7">${title}</div>${items.map(card).join("")}
     <button class="btn btn-gold" style="min-height:48px;margin-top:8px;width:100%;font-size:18px" onclick="castraBIntroClose(${mark?"true":"false"})">Intellexi <small>(begrepen)</small></button></div>`;
@@ -122,7 +123,7 @@ function castraBIntroShow(items, mark, cur){
 function castraBIntroClose(mark){
   const o = document.getElementById("cbIntro"), cur = o && o._cur;
   if(o) o.remove();
-  if(mark && cur){ (Array.isArray(cur)?cur:[cur]).forEach(it=>{ castraTDSeen()[({ role:"r:", edict:"e:", syn:"s:", cmd:"c:" })[it.k]+it.id] = 1; }); castraSave(); }
+  if(mark && cur){ (Array.isArray(cur)?cur:[cur]).forEach(it=>{ castraTDSeen()[({ role:"r:", edict:"e:", syn:"s:", cmd:"c:", via:"v:" })[it.k]+it.id] = 1; }); castraSave(); }
   if(mark) castraBIntroNext();
 }
 // Overzicht van alle rollen en regels in de lopende missie (knop ⓘ).
@@ -130,8 +131,26 @@ function castraBInfo(){
   const B = CASTRA_B; if(!B) return;
   const roles = {}; B.mission.waves.forEach(w=>w.forEach(g=>{ if(g.role) roles[g.role] = 1; }));
   const items = Object.keys(roles).map(id=>({ k:"role", id })).concat((B.mission.edicta||[]).map(id=>({ k:"edict", id })))
-    .concat(Object.keys(CASTRA_P_SYNINFO).map(id=>({ k:"syn", id }))).concat(B.sim.cmdOn ? [ { k:"cmd", id:"cmd" } ] : []);
+    .concat(Object.keys(CASTRA_P_SYNINFO).map(id=>({ k:"syn", id }))).concat(B.sim.cmdOn ? [ { k:"cmd", id:"cmd" } ] : []).concat(castraViaIntroIds(B).map(id=>({ k:"via", id })));
   castraBIntroShow(items, false, null);
+}
+
+/* ---------- poorten en splitsingen (simulatie: castra-proelium.js, weergave: castra-tdvia.js) ---------- */
+const CASTRA_P_VIAINFO = {
+  porta: { icon:"🚩", la:"Portae", nl:"Poorten",
+           ex:{ la:"Hostes non semper per eandem portam veniunt.", nl:"De vijanden komen niet altijd door dezelfde poort. In de pauze zie je bij de rode vlag waar de volgende golf binnenkomt. De laatste golf komt door alle poorten tegelijk.",
+                tip:"Tip: tussen twee golven kun je soldaten terugnemen en opnieuw neerzetten, dicht bij de poort die open gaat." } },
+  furca: { icon:"🐎", la:"Via lata", nl:"De brede omweg",
+           ex:{ la:"Equites viam latam petunt, pedites viam brevem.", nl:"Het pad splitst zich. Ruiters en snelle vijanden nemen de brede omweg (🐎), alle andere vijanden de korte weg (⚔️).",
+                tip:"Tip: kijk welke vijanden er komen. Veel ruiters? Zet dan ook soldaten langs de omweg." } },
+};
+// Welke uitleg past bij deze missie (alleen solo, als de poorten aan staan).
+function castraViaIntroIds(B){
+  if(!B || !B.sim || !B.sim.viaOn) return [];
+  const g = B.sim.gates || [], out = [];
+  if(g.length>1) out.push("porta");
+  if(g.some(x=>x.cav!=null)) out.push("furca");
+  return out;
 }
 
 /* ---------- synergieën ---------- */
@@ -230,11 +249,16 @@ function castraPGenTrees(lanes, seed, n){
     e: { lanes:[ [[0,0],[13,0],[13,2],[7,2],[7,5],[15,5]], [[0,10],[13,10],[13,8],[7,8],[7,5],[15,5]] ], seed:3303 }, // twee banen
     g: { lanes:[ [[0,2],[12,2],[12,8],[3,8],[3,5],[9,5]] ], seed:3304 },                                             // S-bocht
     h: { lanes:[ [[0,3],[6,3],[6,7],[15,7]], [[0,10],[10,10],[10,7],[15,7]] ], seed:3305 },                          // twee banen, samenkomend
+    // poorten en splitsingen (castra-tdvia.js): cav = de brede omweg voor ruiters en snelle vijanden
+    i: { lanes:[ [[0,5],[3,5],[3,7],[9,7],[9,5],[15,5]], [[0,5],[3,5],[3,1],[12,1],[12,5],[15,5]] ], cav:[1], seed:3306 },       // één poort, splitsing
+    j: { lanes:[ [[0,3],[5,3],[5,6],[15,6]], [[0,3],[2,3],[2,9],[11,9],[11,6],[15,6]], [[13,0],[13,1],[7,1],[7,4],[10,4],[10,6],[15,6]] ], cav:[1], seed:3307 }, // twee poorten, één met splitsing
+    k: { lanes:[ [[0,5],[4,5],[4,7],[9,7],[9,5],[15,5]], [[3,0],[3,2],[11,2],[11,5],[15,5]], [[1,10],[1,9],[13,9],[13,5],[15,5]] ], seed:3308 },          // drie poorten
   };
   Object.keys(defs).forEach(id=>{
     const d = defs[id], lanes = d.lanes.length>1 ? d.lanes : null;
     CASTRA_P_MAPS[id] = { path:d.lanes[0], trees:castraPGenTrees(d.lanes, d.seed, 13) };
     if(lanes) CASTRA_P_MAPS[id].lanes = lanes;
+    if(d.cav) CASTRA_P_MAPS[id].cav = d.cav.slice();
   });
 })();
 
@@ -246,21 +270,21 @@ const CASTRA_P_PLAN = {
   ro1: { roles:["gravis"],                          map:"c" },
   ro2: { roles:["gravis","velox"], edicta:["ventus"], map:"d" },
   ga1: { roles:["velox","gravis"],                  map:"e" },
-  ga2: { roles:["gravis","velox"], edicta:["nox"],  map:"g" },
+  ga2: { roles:["gravis","velox"], edicta:["nox"],  map:"i" },
   gm1: { roles:["scutarius","velox"],               map:"h" },
-  gm2: { roles:["scutarius","gravis"], edicta:["pluvia"] },
+  gm2: { roles:["scutarius","gravis"], edicta:["pluvia"], map:"j" },
   g1:  { roles:["medicus","scutarius"],             map:"c" },
   g2:  { roles:["medicus","gravis","velox"], edicta:["acies"], map:"e" },
   la1: { roles:["scutarius","velox","gravis"], edicta:["sine_h"], map:"g" },
-  la2: { roles:["medicus","gravis"], edicta:["aestus"], map:"d" },
+  la2: { roles:["medicus","gravis"], edicta:["aestus"], map:"i" },
   t1:  { roles:["medicus","scutarius","velox"], edicta:["frigus"], map:"h" },
-  t2:  { roles:["medicus","gravis","scutarius"], edicta:["ventus","acies"] },
+  t2:  { roles:["medicus","gravis","scutarius"], edicta:["ventus","acies"], map:"k" },
   th1: { roles:["scutarius","medicus","velox"], edicta:["nox"], map:"g" },
-  th2: { roles:["medicus","gravis"], edicta:["sine_s"], map:"c" },
+  th2: { roles:["medicus","gravis"], edicta:["sine_s"], map:"j" },
   pe1: { roles:["medicus","scutarius","gravis","velox"], edicta:["pluvia"], map:"e" },
   pe2: { roles:["medicus","scutarius","gravis","velox"], edicta:["frigus","ventus"], map:"h" },
   ae1: { roles:["medicus","gravis","velox"], edicta:["aestus"], map:"d" },
-  ae2: { roles:["medicus","scutarius","gravis","velox"], edicta:["acies"], map:"g" },
+  ae2: { roles:["medicus","scutarius","gravis","velox"], edicta:["acies"], map:"k" },
   af1: { roles:["medicus","scutarius","gravis","velox"], edicta:["nox","sine_d"], map:"h" },
   af2: { roles:["medicus","scutarius","gravis","velox"], edicta:["frigus","pluvia"], map:"e" },
 };
@@ -287,5 +311,5 @@ Object.assign(CASTRA_GLOSS, {
   "medicus":"genezer, arts", "sanat":"geneest", "ventus":"wind", "flat":"blaast", "nox":"nacht", "minus":"minder", "vident":"zien", "pluvia":"regen", "cadit":"valt", "arcus":"bogen", "madidi":"nat",
   "aestus":"hitte", "magnus":"groot", "equites":"ruiters", "fessi":"moe", "frigus":"kou", "lentius":"langzamer", "pugnant":"vechten", "acies":"slagorde", "angusta":"smal", "quinque":"vijf", "sufficiunt":"zijn genoeg",
   "pedites":"voetsoldaten", "sagittae":"pijlen", "persecutio":"achtervolging", "sagittariorum":"van de boogschutters", "tardant":"vertragen", "sagittarii":"boogschutters", "feriunt":"treffen", "eos":"hen (4e naamval)", "persequuntur":"achtervolgen", "fessos":"vermoeide (4e naamval)", "signifer":"vaandeldrager", "sagittarios":"boogschutters (4e naamval)", "adiuvat":"helpt", "imperator":"bevelhebber", "imperia":"bevelen", "tua":"jouw", "milites":"soldaten", "iuvant":"helpen", "equites":"ruiters",
-  "heroes":"helden", "hodie":"vandaag", "sagittarii":"boogschutters", "dona":"gunsten", "sunt":"zijn", "est":"is", "non":"niet", "hostes":"vijanden", "hostis":"vijand",
+  "heroes":"helden", "hodie":"vandaag", "porta":"poort", "portam":"poort (4e naamval)", "portas":"poorten (4e naamval)", "portae":"poorten", "per":"door, via", "eandem":"dezelfde (4e naamval)", "semper":"altijd", "veniunt":"komen", "venit":"komt", "via":"weg", "lata":"breed", "viam":"weg (4e naamval)", "latam":"brede (4e naamval)", "brevem":"korte (4e naamval)", "petunt":"gaan naar, zoeken op", "proxima":"volgende", "haec":"deze", "ala":"golf (vleugel)", "omnes":"alle (4e naamval)", "et":"en", "sagittarii":"boogschutters", "dona":"gunsten", "sunt":"zijn", "est":"is", "non":"niet", "hostes":"vijanden", "hostis":"vijand",
 });
