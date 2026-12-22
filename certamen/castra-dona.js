@@ -17,6 +17,7 @@ const CASTRA_DONA2 = [
   { id:"murus",      r:1, icon:"🧱", la:"Murus",          nl:"het fort herstelt 20% van zijn levenspunten",        fortHeal:20 },
   { id:"praeda",     r:1, icon:"💰", la:"Praeda",         nl:"+25% beloning na de missie",                         reward:1.25 },
   { id:"tribuli",    r:1, icon:"📌", la:"Tribuli",        nl:"kraaienpoten op een tegel van het pad: elke vijand die erover loopt, verliest 12% van zijn levenspunten", trap:"tribuli" },
+  { id:"aurum",      r:1, icon:"🪙", la:"Aurum",          nl:"+40 goud om je soldaten in dit gevecht te verbeteren", gold:40, needUp:true },
   { id:"energia",    r:1, icon:"⚡", la:"Energia",        nl:"+2 energie voor bevelen (Impete!, State!)",          energy:2, needCmd:true },
   // zeldzaam (r:2)
   { id:"sagittarii", r:2, icon:"🏹", la:"Sagittarii",     nl:"boogschutters en slingeraars +30% schade",           type:{ rng:30 } },
@@ -38,7 +39,7 @@ const CASTRA_DONA_R = { 1:{ nm:"gewoon", w:60, col:"#b08a4a", bg:"linear-gradien
 // Drie verschillende kaarten trekken (UI-keuze, geen invloed op het vaste verloop van de simulatie zelf).
 function castraDonaDraw(B){
   const s = B.sim, wave = Math.max(0, s.wave);
-  const pool = CASTRA_DONA2.filter(d=>(!d.needHero || s.hero) && (!d.needCmd || s.cmdOn) && !(d.cap && (B.capPlus||0)>=2));
+  const pool = CASTRA_DONA2.filter(d=>(!d.needHero || s.hero) && (!d.needCmd || s.cmdOn) && (!d.needUp || s.upOn) && !(d.cap && (B.capPlus||0)>=2));
   const w = d=>CASTRA_DONA_R[d.r].w + (d.r===3 ? 4*wave : d.r===2 ? 3*wave : 0);   // later in de missie vaker zeldzaam of episch
   const out = [];
   while(out.length<3 && pool.length){
@@ -58,6 +59,7 @@ function castraDonaApply(B, d){
   if(d.type){ m.type = m.type || {}; Object.keys(d.type).forEach(t=>{ m.type[t] = (m.type[t]||0) + d.type[t]; }); }
   if(d.reward) B.rewardMult *= d.reward;
   if(d.energy) s.energy = Math.min(CASTRA_P_CMD.energyMax + 2, s.energy + d.energy);
+  if(d.gold) s.aurum += d.gold;
   if(d.cap) B.capPlus = (B.capPlus||0) + d.cap;
   if(d.fortHeal || d.fortMax){
     if(s.fortOn){

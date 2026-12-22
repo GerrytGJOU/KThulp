@@ -128,6 +128,24 @@ function castraPHeroStep(sim, hitOne){
   sim.events.push({ k:"hhit", e:best.id, dmg });
 }
 
+/* Torens verbeteren tijdens het gevecht (zoals in Raid Rush): met goud (aurum) dat je verdient met elke verslagen vijand en elke
+   golf, krijgt een geplaatste soldaat voor de rest van de missie een hoger niveau (I-III): meer schade, groter bereik, sneller.
+   Alleen in solo-missies en de wekelijkse uitdaging (castra-tdup.js zet sim.upOn). Deterministisch: castraPUpgrade zet een
+   verzoek in sim.upQ, de volgende tik voert het uit. */
+const CASTRA_P_UP = { max:3, cost:[20,40,70], dmg:25, rng:10, cd:12, kill:3, wave:15, start:20, refund:50 };
+function castraPUpCost(t){ return (t.up||0) < CASTRA_P_UP.max ? CASTRA_P_UP.cost[t.up||0] : null; }
+function castraPUpgrade(sim, tid){
+  const t = sim.towers.find(x=>x.id===tid), c = t && castraPUpCost(t);
+  if(!sim.upOn || sim.over || c==null || sim.aurum < c || sim.upQ.some(q=>q.t===tid)) return false;
+  sim.upQ.push({ t:tid }); return true;
+}
+function castraPUpApply(t){
+  const U = CASTRA_P_UP, L = t.up||0;
+  if(t.baseRange==null){ t.baseRange = t.range; t.baseCd = t.cooldown; }
+  t.range = Math.round(t.baseRange*(100+U.rng*L)/100);
+  t.cooldown = Math.max(CASTRA_P.cdMin, Math.round(t.baseCd*(100-U.cd*L)/100));
+}
+
 /* Vallen op het pad (kaarten tussen de golven, castra-dona.js): Tribuli (kraaienpoten: elke vijand verliest één keer een deel van
    zijn levenspunten) en Fossa (kuil met modder: vijanden lopen daar op halve snelheid). Eén val per tegel; alleen op het pad. */
 const CASTRA_P_TRAP = { tribuli:{ pm:120 }, fossa:{ slow:50 } };
@@ -371,7 +389,7 @@ function castraPSim(mission, towerSoldiers){
   const paths = castraPPaths(mission.map), path = paths[0];
   const sim = {
     mission, path, paths, spawnN:0, tick:0, rng: castraRng(mission.seed), baseHp: CASTRA_P.baseHp, wave:-1, waveActive:false,
-    queue:[], enemies:[], towers:[], hero:null, traps:[], nextId:1, kills:0, leaked:0, over:null, events:[],
+    queue:[], enemies:[], towers:[], hero:null, traps:[], upOn:false, aurum:0, upQ:[], nextId:1, kills:0, leaked:0, over:null, events:[],
     stat:{ dmg:{}, prev:0, heal:0, pers:0, imp:0, muri:0, leaks:[] },      // gevechtsstatistiek voor het rapport (geen invloed op de uitkomst)
     cmdOn:false, energy:0, cmd:{ impete:0, state:0 }, cmdQ:[], cmdLog:[],      // bevelen (alleen aan in solo-gevechten, zie castraBStart)
     fortOn: !mission.endless && mission.id!=="legio" && mission.fort!==false, fortHp:null, fortMax:0, fortPm:CASTRA_P_FORT.pm, fortCd:0,
@@ -475,6 +493,8 @@ function castraPStep(sim){
       sim.cmdLog.push({ at:sim.tick, id:c.id }); sim.events.push({ k:"cmd", id:c.id });
     }
   }
+  while(sim.upQ.length){ const q = sim.upQ.shift(), t = sim.towers.find(x=>x.id===q.t), c = t && castraPUpCost(t);
+    if(t && c!=null && sim.aurum >= c){ sim.aurum -= c; t.up = (t.up||0)+1; t.upSpent = (t.upSpent||0)+c; castraPUpApply(t); sim.stat.up = (sim.stat.up||0)+1; sim.events.push({ k:"up", t:t.id, lvl:t.up }); } }
   { const aw = sim.mission.autoWaves; if(aw && sim.wave+1 < sim.mission.waves.length && sim.tick >= aw.first + (sim.wave+1)*aw.interval) castraPAutoWave(sim); }
   // spawns
   while(sim.queue.length && sim.queue[0].at <= sim.tick){
@@ -519,6 +539,7 @@ function castraPStep(sim){
     if(mods && mods.dmg) dmg = Math.max(1, Math.floor(dmg*mods.dmg));
     if(t.type==="cav" && e.hp*CASTRA_P_SYN.persD < e.maxHp){ const b0 = dmg; dmg = Math.max(1, Math.floor(dmg*CASTRA_P_SYN.persN/CASTRA_P_SYN.persD)); sim.stat.pers += dmg-b0; }   // Persecutio
     if(sim.cmd.impete>sim.tick){ const b1 = dmg; dmg = Math.max(1, Math.floor(dmg*CASTRA_P_CMD.impeteDmg/100)); sim.stat.imp += dmg-b1; }                                          // Impete!
+    if(t.up) dmg = Math.max(1, Math.floor(dmg*(100+CASTRA_P_UP.dmg*t.up)/100));                                                                                                 // verbeterd (castraPUpgrade)
     return Math.max(1, Math.floor(dmg*(mult||1)));
   };
   sim.towers.forEach(t=>{
@@ -572,7 +593,7 @@ function castraPStep(sim){
   // doden en doorbraken
   const alive = [];
   sim.enemies.forEach(e=>{
-    if(e.hp<=0){ sim.kills++; sim.events.push({ k:"kill", e:e.id }); if(sim.cmdOn && sim.kills % CASTRA_P_CMD.perKills === 0) sim.energy = Math.min(CASTRA_P_CMD.energyMax, sim.energy+1); }
+    if(e.hp<=0){ sim.kills++; if(sim.upOn) sim.aurum += CASTRA_P_UP.kill + (e.role ? 2 : 0) + (e.type==="myth" ? 2 : 0); sim.events.push({ k:"kill", e:e.id }); if(sim.cmdOn && sim.kills % CASTRA_P_CMD.perKills === 0) sim.energy = Math.min(CASTRA_P_CMD.energyMax, sim.energy+1); }
     else if(sim.fortOn && e.prog >= sim.paths[e.lane||0].len-1-CASTRA_P_FORT.stop){
       // bij het fort: blijven staan en inhakken tot hij verslagen is
       const F = CASTRA_P_FORT;
@@ -589,6 +610,7 @@ function castraPStep(sim){
   if(sim.baseHp<=0){ sim.baseHp = 0; sim.over = "lose"; return; }
   if(sim.waveActive && !sim.queue.length && !sim.enemies.length){
     sim.waveActive = false;
+    if(sim.upOn) sim.aurum += CASTRA_P_UP.wave;
     if(sim.cmdOn) sim.energy = Math.min(CASTRA_P_CMD.energyMax, sim.energy + CASTRA_P_CMD.perWave);
     let rg = 0; sim.towers.forEach(t=>{ if(t.sk) rg += t.sk.regen; });
     if(sim.fortOn && sim.fortRegenPm && sim.fortHp < sim.fortMax){ sim.fortHp = Math.min(sim.fortMax, sim.fortHp + Math.floor(sim.fortMax*sim.fortRegenPm/1000)); sim.baseHp = Math.ceil(sim.fortHp/CASTRA_P_FORT.perLife); sim._bh = sim.baseHp; }   // herstel na een golf
