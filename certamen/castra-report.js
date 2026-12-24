@@ -108,7 +108,7 @@ function castraBReportAnimate(B){
 }
 function castraBFeedback(k){
   const B = CASTRA_B, box = el("cbWhy"); if(!B || !box || B.fbDone) return; B.fbDone = true;
-  castraTDSync({ ["m_"+B.mission.id+"/fb_"+k]:1 });
+  castraTDSync({ [(typeof castraTDKey==="function" ? castraTDKey(B.mission) : "m_"+B.mission.id)+"/fb_"+k]:1 });
   box.innerHTML = `<div style="font-size:15px">${castraLaHTML("Gratias tibi ago!", "Bedankt! Je antwoord helpt het spel beter te maken.", "why_thx")}</div>`;
 }
 // ervaring: stand vóór en ná het gevecht (de eigenlijke uitkering gebeurt in castraBFinish / castraWeeklyResult)

@@ -137,7 +137,7 @@ Hoort bij `CASTRA_TROEPENBOMEN.md` §25–§27. Doel van deze test is niet bewij
 ### 5a. Vooraf klaarzetten
 
 - [x] **Firebase-regels voor de meetpunten staan live** (gepubliceerd 2026-12-08; de tak `classAnalyticsCastraTD` accepteert een getal en weigert een tekst). Het bestand `certamen/database.rules.json` is gelijk aan wat live staat.
-- [ ] Controleer op de docentpagina van de klas (Castra-blok) dat de tabel *tower defence deze maand* na één gevecht van een ingelogde leerling gevuld raakt.
+- [ ] Controleer op de docentpagina van de klas (Castra-blok) dat de tabel *tower defence per missie* na één gevecht van een ingelogde leerling gevuld raakt.
 - [ ] **Privacy:** de meetpunten bevatten alleen tellers per klas en maand (geen namen, geen leerlingcode, geen tekst van leerlingen). Controle: in de Firebase Console onder `classAnalyticsCastraTD/<klascode>/<maand>` staan alleen sleutels als `m_<missie>`, `e_<regel>`, `ret_d1`, met getallen.
 - [ ] Ververs de pagina hard op elk testapparaat (cachebusters staan in `certamen/index.html`).
 - [ ] Test één keer zonder netwerk: het gevecht moet gewoon werken; een mislukte synchronisatie mag niets laten zien.
@@ -165,11 +165,17 @@ Hoort bij `CASTRA_TROEPENBOMEN.md` §25–§27. Doel van deze test is niet bewij
 
 Duurt inloggen te lang (meer dan 10 minuten), laat dan de eerste missie en de reflectie voorgaan.
 
-### 5c. Wat zit er in de meetpunten (docentpagina, blok *Castra Heroum — tower defence deze maand*)
+### 5c. Wat zit er in de meetpunten (docentpagina, blok *Castra Heroum — tower defence per missie*)
+
+Bovenaan kies je de maand (deze en de twee vorige) en staat een samenvatting: aantal gevechten, % gewonnen, de moeilijkste missie en de golf waarin het vaakst verloren wordt. Een missie krijgt ⚠️ als minder dan de helft wint (vanaf 5 afgeronde gevechten), als 40% of meer afbreekt, of als er gemiddeld drie of meer pogingen nodig zijn tot de eerste overwinning; 🟢 als bijna iedereen meteen wint met drie sterren. De zwaardere versie (🔥) staat als eigen regel onder de missie.
 
 | Meting | Wat je ermee ziet | Let op |
 |---|---|---|
 | Gestart / gewonnen / afgebroken per missie | Waar leerlingen vastlopen of afhaken | Veel afbreken op één missie wijst op moeilijkheid of onduidelijkheid |
+| Spelers, 1e poging, pogingen tot winst | Hoeveel leerlingen een missie proberen, hoeveel hem meteen winnen en hoe vaak ze het gemiddeld moeten proberen | Telt per apparaat: wie op een ander apparaat speelt, telt opnieuw als speler. "Spelers" = deze maand voor het eerst gestart |
+| Sterren en fort over | Hoe ruim ze winnen | Alleen bij winst |
+| Verloren in golf (balkjes) | In welke golf het misgaat (verloren of afgebroken) | Een hoge laatste balk = de laatste golf of de baas is te zwaar |
+| Extra: 👑 baas verslagen / bereikt, ⏭️ vroeg gestart, 🚪 sluisdeur, ⬆️ verbeteringen | Of ze de nieuwe onderdelen gebruiken | Per gevecht gemiddeld |
 | Duur (gem.) | Past een gevecht in de les? | Alleen het gemiddelde; uitschieters ontbreken |
 | Ander team dan vorige poging | Of ze experimenteren | Veel wissels kan nieuwsgierigheid of wanhoop zijn |
 | Waarom een missie moeilijk was | Optionele vraag na een verlies (te moeilijk, onduidelijk, opstelling, te lang, anders) | Alleen wie antwoordt telt mee |

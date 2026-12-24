@@ -1938,30 +1938,83 @@ function tpRenderCastraAnalytics(){
   }).catch(()=>{ cont.innerHTML=`<div class="panel"><div class="note warn">Kon Castra-statistieken niet laden.</div></div>`; });
 }
 
+// Castra Heroum — overzicht per missie voor de docent (castra-metrics.js schrijft de tellers, per klas en maand, zonder namen).
+let _tpCastraTDMonth = null;
+function tpCastraTDMonths(){ const out=[], d=new Date(); for(let i=0;i<3;i++){ const x=new Date(d.getFullYear(), d.getMonth()-i, 15); out.push(x.toISOString().slice(0,7)); } return out; }
+function tpCastraTDSetMonth(m){ _tpCastraTDMonth = m; tpRenderCastraTD(); }
+function tpCastraTDOverview(D, nm, order){
+  const g=(k,f)=>((D[k]||{})[f]||0), pct=(a,b)=>b>0?Math.round(100*a/b):null, P=v=>v==null?"–":v+"%";
+  const keys=Object.keys(D).filter(k=>/^m_/.test(k)), base=id=>id.replace(/_h$/,"");
+  const ids=[...new Set(keys.map(k=>base(k.slice(2))))].sort((a,b)=>{ const ia=order.indexOf(a), ib=order.indexOf(b); return (ia<0?999:ia)-(ib<0?999:ib); });
+  const waveBars=(k)=>{ const ws=[]; for(let n=1;n<=9;n++){ const c=g(k,"lw"+n)+g(k,"xw"+n); if(c) ws.push([n,c]); } if(!ws.length) return "–";
+    const mx=Math.max(...ws.map(w=>w[1])); return `<span class="tdw">${ws.map(w=>`<span title="golf ${w[0]}: ${g(k,"lw"+w[0])} verloren, ${g(k,"xw"+w[0])} afgebroken"><i style="height:${Math.max(3,Math.round(18*w[1]/mx))}px"></i><b>${w[0]}</b></span>`).join("")}</span>`; };
+  const stars=k=>{ const a=g(k,"st1"), b=g(k,"st2"), c=g(k,"st3"), n=a+b+c; return n?`<span title="★ ${a} · ★★ ${b} · ★★★ ${c}">${(Math.round(10*(a+2*b+3*c)/n)/10).toString().replace(".",",")} ★</span>`:"–"; };
+  const flag=(k)=>{ const w=g(k,"w"), l=g(k,"l"), done=w+l, s=g(k,"s"), a=g(k,"a"), wp=pct(w,done), aw=g(k,"pw")?g(k,"aw")/g(k,"pw"):0, three=pct(g(k,"st3"),g(k,"st1")+g(k,"st2")+g(k,"st3"));
+    if(done>=5 && wp<50) return `<span class="tdf hard" title="minder dan de helft wint">⚠️ lastig</span>`;
+    if(s>=5 && pct(a,s)>=40) return `<span class="tdf hard" title="veel leerlingen breken hem af">⚠️ afhakers</span>`;
+    if(g(k,"pw")>=4 && aw>=3) return `<span class="tdf hard" title="gemiddeld drie of meer pogingen nodig">⚠️ veel pogingen</span>`;
+    if(done>=5 && wp>=95 && three>=80 && aw<=1.2) return `<span class="tdf easy" title="bijna iedereen wint meteen met drie sterren">🟢 makkelijk</span>`;
+    return ""; };
+  const extra=(k)=>{ const s=g(k,"s"), out=[]; if(g(k,"bs")) out.push(`👑 ${g(k,"bk")}/${g(k,"bs")}`); if(g(k,"ec")) out.push(`⏭️ ${(g(k,"ec")/Math.max(1,s)).toFixed(1).replace(".",",")}`); if(g(k,"gu")) out.push(`🚪 ${P(pct(g(k,"gu"),s))}`); if(g(k,"up")) out.push(`⬆️ ${(g(k,"up")/Math.max(1,s)).toFixed(1).replace(".",",")}`); return out.join(" · ")||"–"; };
+  const row=(id, heroic)=>{ const k="m_"+id+(heroic?"_h":""); if(!D[k]) return "";
+    const s=g(k,"s"), w=g(k,"w"), l=g(k,"l"), a=g(k,"a"), done=w+l, u=g(k,"u"), pw=g(k,"pw");
+    return `<tr class="${heroic?"tdh":""}"><td>${heroic?"&nbsp;&nbsp;🔥 zwaarder":"<b>"+esc(nm(id))+"</b>"} ${flag(k)}</td><td>${u||"–"}</td><td>${s}</td><td>${P(pct(w,done))}</td>
+      <td>${pw?P(pct(g(k,"fw"),pw)):"–"}</td><td>${pw?(Math.round(10*g(k,"aw")/pw)/10).toString().replace(".",","):"–"}</td><td>${stars(k)}</td><td>${g(k,"hpn")?Math.round(g(k,"hp")/g(k,"hpn"))+"%":"–"}</td>
+      <td>${waveBars(k)}</td><td>${P(pct(a,s))}</td><td>${done?(Math.round(g(k,"t")/done*0.05/6)/10).toString().replace(".",",")+" min":"–"}</td><td style="white-space:nowrap">${extra(k)}</td></tr>`; };
+  // samenvatting bovenaan
+  const all=ids.map(id=>"m_"+id), sum=f=>all.reduce((t,k)=>t+g(k,f),0), W=sum("w"), L=sum("l");
+  const hardest=ids.map(id=>({ id, d:g("m_"+id,"w")+g("m_"+id,"l"), p:pct(g("m_"+id,"w"), g("m_"+id,"w")+g("m_"+id,"l")) })).filter(x=>x.d>=3).sort((a,b)=>a.p-b.p)[0];
+  let worst=null; ids.forEach(id=>{ for(let n=1;n<=9;n++){ const c=g("m_"+id,"lw"+n)+g("m_"+id,"xw"+n); if(c && (!worst || c>worst.c)) worst={ id, n, c }; } });
+  const summary=`<div class="tdsum"><span><b>${sum("s")}</b> gevechten</span><span><b>${P(pct(W,W+L))}</b> gewonnen</span><span><b>${ids.length}</b> missies gespeeld</span>
+    ${hardest?`<span>Moeilijkst: <b>${esc(nm(hardest.id))}</b> (${hardest.p}% gewonnen)</span>`:""}${worst?`<span>Meeste verlies: <b>${esc(nm(worst.id))}</b>, golf ${worst.n} (${worst.c}×)</span>`:""}</div>`;
+  return summary + `<div style="overflow-x:auto"><table class="bm-tbl tdtbl"><thead><tr><th>Missie</th><th title="leerlingen die de missie deze maand voor het eerst startten">Spelers</th><th>Pogingen</th><th>Gewonnen</th>
+    <th title="van de leerlingen die hem wonnen: in de eerste poging">1e poging</th><th title="gemiddeld aantal pogingen tot de eerste overwinning">Pogingen tot winst</th><th title="gemiddeld aantal sterren bij winst">Sterren</th>
+    <th title="gemiddeld % levenspunten van het fort bij winst">Fort over</th><th title="in welke golf verloren of afgebroken (hoogte = aantal)">Verloren in golf</th><th>Afgebroken</th><th>Duur</th>
+    <th title="👑 baas verslagen / bereikt · ⏭️ vroeg gestart per gevecht · 🚪 sluisdeur gebruikt · ⬆️ verbeteringen per gevecht">Extra</th></tr></thead>
+    <tbody>${ids.map(id=>row(id,false)+row(id,true)).join("")}</tbody></table></div>
+    <div class="note" style="margin-top:4px">Alles is per klas samengeteld, zonder namen. "Spelers" telt leerlingen die de missie deze maand voor het eerst startten. ⚠️ = minder dan de helft wint, veel leerlingen breken af of er zijn gemiddeld drie of meer pogingen nodig; 🟢 = bijna iedereen wint meteen met drie sterren. Ga met de muis over een kolomkop of een balkje voor uitleg.</div>`;
+}
+function tpCastraTDCss(){
+  if(document.getElementById("tpCastraTDCss")) return;
+  const st=document.createElement("style"); st.id="tpCastraTDCss"; st.textContent=`
+.tdsum{display:flex;flex-wrap:wrap;gap:6px 18px;margin:4px 0 10px;font-size:15px}
+.tdtbl td,.tdtbl th{white-space:nowrap}.tdtbl tr.tdh td{opacity:.85;font-size:13px}
+.tdf{display:inline-block;margin-left:4px;padding:0 6px;border-radius:8px;font-size:12px;font-weight:normal}
+.tdf.hard{background:rgba(200,60,40,.2);border:1px solid #c8392a}.tdf.easy{background:rgba(60,160,80,.18);border:1px solid #3f9d52}
+.tdw{display:inline-flex;gap:3px;align-items:flex-end;height:30px}.tdw span{display:flex;flex-direction:column;align-items:center;font-size:10px;line-height:1}
+.tdw i{display:block;width:9px;background:#c8392a;border-radius:2px 2px 0 0;margin-bottom:1px}.tdw b{font-weight:normal;opacity:.8}
+.tdmon{display:inline-flex;gap:4px;margin-left:8px;vertical-align:middle}.tdmon button{padding:2px 8px;font-size:12px}`;
+  document.head.appendChild(st);
+}
 // Castra Heroum — tower defence-meetpunten voor de klastest, geaggregeerd per klas/maand (castra-metrics.js).
 function tpRenderCastraTD(){
   const cont=el("tpCastraTD"); if(!cont) return;
   const klas=_tpCurrentClass;
   if(!klas || !initFirebase()){ cont.innerHTML=""; return; }
-  const month=new Date().toISOString().slice(0,7);
+  tpCastraTDCss();
+  const months=tpCastraTDMonths(), month=(_tpCastraTDMonth && months.indexOf(_tpCastraTDMonth)>=0) ? _tpCastraTDMonth : months[0];
+  const monTxt=m=>{ const [y,mm]=m.split("-"); return ["jan","feb","mrt","apr","mei","jun","jul","aug","sep","okt","nov","dec"][+mm-1]+" "+y; };
+  const monBtns=`<span class="tdmon">${months.map(m=>`<button class="chip ${m===month?"on":""}" style="${m===month?"border-color:#d4af37;color:#f4d27a":""}" onclick="tpCastraTDSetMonth('${m}')">${monTxt(m)}</button>`).join("")}</span>`;
   fbDB.ref("classAnalyticsCastraTD/"+klas+"/"+month).once("value").then(snap=>{
     const D=snap.val()||{}, g=(k,f)=>((D[k]||{})[f]||0);
     const mids=Object.keys(D).filter(k=>k.indexOf("m_")===0).map(k=>k.slice(2));
-    if(!mids.length){ cont.innerHTML=`<div class="panel"><h3>Castra Heroum — tower defence deze maand</h3><div class="note">Nog geen gegevens — speel een missie ingelogd met deze klascode.</div></div>`; return; }
+    if(!mids.length){ cont.innerHTML=`<div class="panel"><h3>Castra Heroum — tower defence per missie ${monBtns}</h3><div class="note">Nog geen gegevens in ${monTxt(month)} — speel een missie ingelogd met deze klascode.</div></div>`; return; }
     const pct=(a,b)=>b>0?Math.round(100*a/b)+"%":"–";
-    const nm=id=>{ if(id==="weekly") return "Wekelijkse uitdaging"; const m=(typeof CASTRA_P_MISSIONS!=="undefined")?CASTRA_P_MISSIONS.find(x=>x.id===id):null; return m?m.nm:id; };
-    const order=(typeof CASTRA_P_MISSIONS!=="undefined")?CASTRA_P_MISSIONS.map(m=>m.id):mids;
+    const nm=id=>{ if(/_h$/.test(id)) return nm(id.slice(0,-2))+" (zwaarder)"; if(id==="weekly") return "Wekelijkse uitdaging"; const m=(typeof CASTRA_P_MISSIONS!=="undefined")?CASTRA_P_MISSIONS.find(x=>x.id===id):null; return m?m.nm:id; };
+    const order=(typeof CASTRA_P_MISSIONS!=="undefined")?CASTRA_P_MISSIONS.map(m=>m.id).concat(["weekly"]):mids;
     const rows=mids.sort((a,b)=>order.indexOf(a)-order.indexOf(b)).map(id=>{
       const k="m_"+id, s=g(k,"s"), w=g(k,"w"), l=g(k,"l"), a=g(k,"a"), done=w+l, v=g(k,"v"), r=g(k,"r");
-      return `<tr><td>${esc(nm(id))}</td><td>${s}</td><td>${pct(w,done)}</td><td>${done?Math.round(g(k,"t")/done*0.05/6)/10+" min":"–"}</td><td>${pct(a,s)}</td><td>${pct(v,v+r)}</td><td>${s?(g(k,"c")/s).toFixed(1):"–"}</td></tr>`; }).join("");
+      return `<tr><td>${esc(nm(id))}</td><td>${s}</td><td>${pct(v,v+r)}</td><td>${s?(g(k,"c")/s).toFixed(1):"–"}</td></tr>`; }).join("");
     const grp=(pre,label,names)=>{ const ks=Object.keys(D).filter(k=>k.indexOf(pre)===0); if(!ks.length) return ""; return `<h4 style="margin:12px 0 4px">${label}</h4><table class="bm-tbl"><thead><tr><th>Naam</th><th>Gevechten</th><th>Gewonnen</th></tr></thead><tbody>${ks.map(k=>`<tr><td>${esc(names&&names[k.slice(pre.length)]||k.slice(pre.length))}</td><td>${g(k,"s")}</td><td>${pct(g(k,"w"),g(k,"s"))}</td></tr>`).join("")}</tbody></table>`; };
     const edNames={}; if(typeof CASTRA_EDICTA!=="undefined") Object.keys(CASTRA_EDICTA).forEach(i=>edNames[i]=CASTRA_EDICTA[i].la+" ("+CASTRA_EDICTA[i].nl+")");
     const roNames={}; if(typeof CASTRA_P_ROLES!=="undefined") Object.keys(CASTRA_P_ROLES).forEach(i=>roNames[i]=CASTRA_P_ROLES[i].la+" ("+CASTRA_P_ROLES[i].nl+")");
     const types=["inf","rng","cav","sup","myth"].filter(t=>g("ty_"+t,"n")), totT=types.reduce((a,t)=>a+g("ty_"+t,"n"),0);
     const syn=Object.keys(D).filter(k=>k.indexOf("y_")===0), cmd=Object.keys(D).filter(k=>k.indexOf("cmd_")===0);
     const days=Object.keys(D).filter(k=>k.indexOf("d_")===0).sort(), ret=["new","d1","d2_6","d7"].map(k=>[k,g("ret_"+k,"n")]);
-    cont.innerHTML=`<div class="panel"><h3>Castra Heroum — tower defence deze maand</h3>
-      <table class="bm-tbl"><thead><tr><th>Missie</th><th>Gestart</th><th>Gewonnen</th><th>Duur (gem.)</th><th>Afgebroken</th><th>Ander team dan vorige poging</th><th>Bevelen per gevecht</th></tr></thead><tbody>${rows}</tbody></table>
+    cont.innerHTML=`<div class="panel"><h3>Castra Heroum — tower defence per missie ${monBtns}</h3>
+      ${tpCastraTDOverview(D, nm, order)}
+      <details style="margin-top:10px"><summary style="cursor:pointer">Opstelling en bevelen per missie</summary>
+      <table class="bm-tbl"><thead><tr><th>Missie</th><th>Gestart</th><th>Ander team dan vorige poging</th><th>Bevelen per gevecht</th></tr></thead><tbody>${rows}</tbody></table></details>
       ${grp("e_","Missieregels",edNames)}${grp("r_","Vijandrollen",roNames)}
       ${(()=>{ const fbk=[["hard","te moeilijk"],["unclear","onduidelijk"],["setup","opstelling"],["long","te lang"],["other","anders"]], rowsFb=mids.filter(id=>fbk.some(f=>g("m_"+id,"fb_"+f[0]))); return rowsFb.length?`<h4 style="margin:12px 0 4px">Waarom een missie moeilijk was (optionele vraag na verlies)</h4><div class="note">${rowsFb.map(id=>esc(nm(id))+": "+fbk.filter(f=>g("m_"+id,"fb_"+f[0])).map(f=>f[1]+" "+g("m_"+id,"fb_"+f[0])).join(", ")).join("<br>")}</div>`:""; })()}
       ${(()=>{ const ks=Object.keys(D).filter(k=>/^cmd(hp|d|w)_/.test(k)).sort(); return ks.length?`<h4 style="margin:12px 0 4px">Wanneer worden bevelen gegeven?</h4><div class="note">${ks.map(k=>k.replace("cmdhp_","levens ").replace("cmdd_","afstand voorste vijand ").replace("cmdw_","golf ").replace(/_/g," ")+": "+g(k,"n")+"×").join(" · ")}</div>`:""; })()}

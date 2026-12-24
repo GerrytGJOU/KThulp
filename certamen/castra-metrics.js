@@ -6,7 +6,12 @@
    Pad: classAnalyticsCastraTD/{klas}/{YYYY-MM}/{sleutel}/{veld} = teller
      m_<missie>  s gestart (eerste golf begonnen), w gewonnen, l verloren, a afgebroken,
                  t ticks van afgeronde gevechten (50 ms), c gebruikte bevelen,
-                 v team anders dan de vorige poging, r zelfde team als de vorige poging
+                 v team anders dan de vorige poging, r zelfde team als de vorige poging,
+                 u spelers (eerste keer gestart), pw spelers die hem gewonnen hebben, fw daarvan in de eerste poging,
+                 aw som van het aantal pogingen tot de eerste overwinning, st1/st2/st3 sterren bij winst,
+                 hp som van % levenspunten van het fort bij winst (hpn = aantal), lw<N> verloren in golf N, xw<N> afgebroken in golf N,
+                 bs baas bereikt, bk baas verslagen, ec vroeg gestart, gu sluisdeur gebruikt, up soldaten verbeterd
+                 (m_<missie>_h = de zwaardere versie, apart geteld)
      e_<regel>   s, w   (gevechten met deze missieregel, waarvan gewonnen)
      r_<rol>     s, w   (gevechten met deze vijandrol)
      ty_<type>   n      (soldaten per type in de opstelling bij de eerste golf)
@@ -14,8 +19,8 @@
      cmd_<id>    n      (gegeven bevelen)
      d_<DD>      n      (spelers die die dag speelden; één keer per speler per dag)
      ret_<k>     n      (new = eerste speeldag, d1, d2_6, d7 = terugkeer na zoveel dagen)
-   Lokaal houdt CASTRA.tdMeta alleen de vorige opstelling per missie en de speeldagen bij
-   (nodig om "team veranderd" en terugkeer te bepalen). Laadt NA castra-roles.js.
+   Lokaal houdt CASTRA.tdMeta alleen de vorige opstelling per missie, de speeldagen en per missie het aantal pogingen
+   en of hij al gewonnen is bij (nodig om "team veranderd", terugkeer en "pogingen tot de eerste overwinning" te bepalen). Laadt NA castra-roles.js.
    ============================================================================ */
 
 function castraTDSync(u){
@@ -52,13 +57,18 @@ function castraTDSessFlush(){
 }
 document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="hidden") castraTDSessFlush(); });
 window.addEventListener("pagehide", castraTDSessFlush);
+function castraTDKey(m){ return "m_"+m.id+(m.heroic ? "_h" : ""); }   // de zwaardere versie apart (m_<missie>_h)
 function castraTDBegin(B){
-  const td = B.td, m = B.mission, M = castraTDMeta(), u = {};
+  const td = B.td, m = B.mission, M = castraTDMeta(), u = {}, K = castraTDKey(m);
   td.started = true;
+  // per speler (alleen lokaal): eerste keer gestart en het aantal pogingen tot de eerste overwinning
+  M.tries = M.tries || {}; M.won = M.won || {};
+  if(!M.tries[K]) u[K+"/u"] = 1;
+  M.tries[K] = (M.tries[K]||0) + 1;
   const sig = B.sim.towers.map(t=>t.sid||t.line).sort().join(",");
   const prev = M.last[m.id]; M.last[m.id] = sig;
-  u["m_"+m.id+"/s"] = 1; u["ctx_"+castraTDCtx()+"/n"] = 1; castraTDSessTouch(); CASTRA_TD_SESS.battles++;
-  if(prev!==undefined) u["m_"+m.id+(prev===sig ? "/r" : "/v")] = 1;
+  u[K+"/s"] = 1; u["ctx_"+castraTDCtx()+"/n"] = 1; castraTDSessTouch(); CASTRA_TD_SESS.battles++;
+  if(prev!==undefined) u[K+(prev===sig ? "/r" : "/v")] = 1;
   B.sim.towers.forEach(t=>{ const k = "ty_"+(t.type||"inf")+"/n"; u[k] = (u[k]||0)+1; });
   (m.edicta||[]).forEach(id=>{ u["e_"+id+"/s"] = 1; });
   const roles = {}; m.waves.forEach(w=>w.forEach(g=>{ if(g.role) roles[g.role] = 1; })); Object.keys(roles).forEach(r=>{ u["r_"+r+"/s"] = 1; });
@@ -75,8 +85,18 @@ function castraTDCmdMeta(B, u){
 }
 function castraTDEnd(B){
   const td = B.td; if(!td || !td.started || td.done) return; td.done = true;
-  const m = B.mission, win = B.sim.over==="win", u = {};
-  u["m_"+m.id+(win ? "/w" : "/l")] = 1; u["m_"+m.id+"/t"] = B.sim.tick; if(B.cmdUsed) u["m_"+m.id+"/c"] = B.cmdUsed;
+  const m = B.mission, s = B.sim, win = s.over==="win", u = {}, K = castraTDKey(m), M = castraTDMeta();
+  u[K+(win ? "/w" : "/l")] = 1; u[K+"/t"] = s.tick; if(B.cmdUsed) u[K+"/c"] = B.cmdUsed;
+  if(win){
+    if(typeof castraStarsFor==="function" && !m.weekly){ const n = castraStarsFor(s); if(n) u[K+"/st"+n] = 1; }
+    if(s.fortOn && s.fortMax){ u[K+"/hp"] = Math.round(100*Math.max(0, s.fortHp)/s.fortMax); u[K+"/hpn"] = 1; }
+    M.won = M.won || {}; M.tries = M.tries || {};
+    if(!M.won[K]){ M.won[K] = 1; u[K+"/pw"] = 1; u[K+"/aw"] = M.tries[K] || 1; if((M.tries[K]||1)===1) u[K+"/fw"] = 1; castraSave(); }
+  } else u[K+"/lw"+Math.min(9, Math.max(1, s.wave+1))] = 1;                       // in welke golf verloren
+  if(B.bossId){ u[K+"/bs"] = 1; if(B.bossDown) u[K+"/bk"] = 1; }                // een baas bereikt / verslagen (castra-tdboss.js)
+  if(s.stat.earlyN) u[K+"/ec"] = s.stat.earlyN;                                // vroeg gestart (castra-tdearly.js)
+  if(s.stat.clauN) u[K+"/gu"] = 1;                                             // sluisdeur gebruikt (castra-tdgate.js)
+  if(s.stat.up) u[K+"/up"] = s.stat.up;                                        // soldaten verbeterd (castra-tdup.js)
   if(win){ (m.edicta||[]).forEach(id=>{ u["e_"+id+"/w"] = 1; }); td.roles.forEach(r=>{ u["r_"+r+"/w"] = 1; }); }
   Object.keys(B.cmdIds||{}).forEach(id=>{ u["cmd_"+id+"/n"] = B.cmdIds[id]; });
   castraTDCmdMeta(B, u);
@@ -84,7 +104,7 @@ function castraTDEnd(B){
 }
 function castraTDAbort(B){
   const td = B.td; if(!td || !td.started || td.done) return; td.done = true;
-  const u = { ["m_"+B.mission.id+"/a"]:1 }; castraTDCmdMeta(B, u); castraTDSync(u);
+  const K = castraTDKey(B.mission), u = { [K+"/a"]:1, [K+"/xw"+Math.min(9, Math.max(1, B.sim.wave+1))]:1 }; castraTDCmdMeta(B, u); castraTDSync(u);
 }
 const _castraBStartTD0 = castraBStart;
 castraBStart = function(){
