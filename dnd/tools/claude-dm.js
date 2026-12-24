@@ -26,7 +26,7 @@
      new <titel> --setting=<id> --party=Speler=personagesleutel[,..] [--start="startsituatie"]   idem in een andere setting (en dus mogelijk een ander spelsysteem); canon en regelreferentie komen uit de setting
    Geen geheimen in dit bestand: alleen het (openbare) projectnummer. */
 "use strict";
-const { spawnSync } = require("child_process");
+const { spawnSync, spawn } = require("child_process");
 const fs = require("fs"), os = require("os"), path = require("path"), crypto = require("crypto");
 const PROJECT = "kthulp-certamen";
 const World = require("../world.js");
@@ -50,14 +50,55 @@ const Notities = require("../notities.js"); /* DM-notities in lagen voor de cont
 
 /* ---------- Firebase CLI ---------- */
 function fb(args) {
+  if (!/^database:get\b/.test(args)) READ_CACHE.clear(); /* na een schrijfactie is het geheugen verouderd */
+  const t0 = Date.now();
   const r = spawnSync("firebase " + args + " --project " + PROJECT, { shell: true, encoding: "utf8", maxBuffer: 1 << 28, env: require("./fb-cred.js").env() }); /* in de cloud: serviceaccount (fb-cred.js) */
+  if (process.env.DM_TIJD) console.error("[tijd] " + String(Math.round((Date.now() - t0) / 100) / 10).padStart(5) + " s  " + args.slice(0, 90));
   if (r.status !== 0) throw new Error("firebase " + args.split(" ")[0] + " faalde: " + (r.stderr || r.stdout || "").trim().slice(0, 400));
   return r.stdout;
 }
-function get(p, extra) {
-  const out = fb("database:get \"" + p + "\"" + (extra ? " " + extra : "")).trim();
+/* Eén firebase-aanroep kost seconden. Binnen één commando lezen we hetzelfde pad maar één keer (geheugen); elke schrijfactie leegt dat geheugen.
+   Controles vlak voor het schrijven (race met de app) lezen met get(pad, null, true), nooit uit het geheugen. */
+const READ_CACHE = new Map();
+function get(p, extra, fresh) {
+  const key = p + "\u0000" + (extra || "");
+  let out = !fresh && READ_CACHE.has(key) ? READ_CACHE.get(key) : null;
+  if (out === null && !fresh && !extra) out = fromParent(p);
+  if (out === null) { out = fb("database:get \"" + p + "\"" + (extra ? " " + extra : "")).trim(); READ_CACHE.set(key, out); }
   if (!out || out === "null") return null;
   try { return JSON.parse(out); } catch (e) { throw new Error("Geen JSON van " + p + ": " + out.slice(0, 200)); }
+}
+/* een pad dat al als deel van een eerder gelezen bovenliggend pad binnen is (bijv. campaignIndex/{cid}/presence uit campaignIndex/{cid}) */
+function fromParent(p) {
+  const seg = p.split("/").filter(Boolean);
+  for (let n = seg.length - 1; n >= 2; n--) {
+    const raw = READ_CACHE.get("/" + seg.slice(0, n).join("/") + "\u0000"); if (raw === undefined) continue;
+    let v; try { v = !raw || raw === "null" ? null : JSON.parse(raw); } catch (e) { return null; }
+    for (let i = n; i < seg.length && v != null; i++) v = typeof v === "object" ? v[seg[i]] : null;
+    return v == null ? "null" : JSON.stringify(v);
+  }
+  return null;
+}
+/* Alle firebase-aanroepen die een commando nodig heeft tegelijk starten (elke aanroep kost ±5 s opstarttijd, ongeacht de grootte); wat mislukt wordt later gewoon alsnog gelezen. */
+function prefetch(list, max) {
+  const queue = list.slice(), width = max || 8; /* niet alles tegelijk: elke firebase-aanroep is een eigen Node-proces */
+  const one = ([p, extra]) => new Promise(res => {
+    const key = p + "\u0000" + (extra || ""); if (READ_CACHE.has(key)) return res();
+    let buf = "", c;
+    try { c = spawn("firebase database:get \"" + p + "\"" + (extra ? " " + extra : "") + " --project " + PROJECT, { shell: true, env: require("./fb-cred.js").env() }); } catch (e) { return res(); }
+    c.stdout.on("data", d => { buf += d; }); c.on("error", () => res());
+    c.on("close", code => { if (code === 0) READ_CACHE.set(key, buf.trim()); res(); });
+  });
+  const worker = async () => { while (queue.length) await one(queue.shift()); };
+  return Promise.all(Array.from({ length: Math.min(width, queue.length) }, worker));
+}
+function prefetchFor(cmd, cid, flags) {
+  if (!cid || !/^(context|apply|state-patch)$/.test(cmd || "")) return null;
+  const c = "/dnd/campaigns/" + cid + "/", ix = "/dnd/campaignIndex/" + cid;
+  const l = [[ix], [c + "setting"], [c + "turn"], [c + "state"], [c + "pending"], [c + "dmnotes"], [c + "world"], [c + "players"], [c + "partyTable"], ["/dnd/characters"], ["/dnd/npcs"], [c + "npcs"]];
+  if (cmd === "context") l.push([c + "canon"], [c + "memories"], [c + "summaries"], [c + "log", "--order-by-key --limit-to-last 40"], [c + "messages", "--order-by-key --limit-to-last 24"]);
+  if (cmd === "apply") l.push([c + "scene"], [c + "map"], [c + "stands", "--order-by-key --limit-to-last 1"], ["/dnd/npcs", "--shallow"], ["/dnd/locations", "--shallow"], [c + "npcs", "--shallow"], [c + "locations", "--shallow"]);
+  return prefetch(l);
 }
 const Settings = require("../settings-all.js"); const Rulesets = require("../settings-rulesets.js"), GenSheet = require("../gensheet.js"), Sw = require("../sw.js"); /* regelsets en generiek blad (niet-D&D) */ /* setting per campagne (campaignIndex/{cid}/settingId); zonder id: Midden-aarde */
 let SETTING = Settings.get(Settings.DEFAULT_ID);
@@ -497,7 +538,7 @@ function cmdApply(cid, file, flags) {
   up[cp(cid, "turn")] = { handoff: hand, round: round + 1, status: "waiting", awaiting: aw, prompt: out.nextTurn.prompt, blind: out.nextTurn.blind, checks: out.nextTurn.checks || null, mode: out.nextTurn.awaiting.length > 1 ? "all" : "single" };
   if (flags.proef) { console.log("Proef gelukt: alle controles zijn gedaan en er is niets geschreven. Laat --proef weg om de beurt op te slaan."); return; }
   /* vlak voor het schrijven opnieuw kijken: heeft de app de beurt intussen overgenomen of is hij al verwerkt? */
-  { const nu = get("/dnd/" + cp(cid, "turn")); if (!nu || nu.round !== round || (!flags.force && nu.status !== "claude")) throw new Error("De beurt is intussen veranderd (ronde " + (nu && nu.round) + ", status " + (nu && nu.status) + "); niets is opgeslagen."); }
+  { const nu = get("/dnd/" + cp(cid, "turn"), null, true); if (!nu || nu.round !== round || (!flags.force && nu.status !== "claude")) throw new Error("De beurt is intussen veranderd (ronde " + (nu && nu.round) + ", status " + (nu && nu.status) + "); niets is opgeslagen."); }
   update(up);
   console.log("Beurt geschreven: ronde " + (round + 1) + ", aan zet: " + out.nextTurn.awaiting.join(", ") + " (" + out.nextTurn.prompt + ")");
   if ((round + 1) % 10 === 0) console.log("Tip: maak nu een samenvatting (summary-opdracht); er zijn 10 tot 15 rondes sinds de vorige.");
@@ -598,7 +639,7 @@ function cmdStatePatch(cid, file, flags) {
     g.warnings.concat(World.questCheck(get("/dnd/" + cp(cid, "world/quests")), JSON.parse(typeof stateStr === "string" ? stateStr : JSON.stringify(stateStr)), mergedState), World.deadCheck(get("/dnd/" + cp(cid, "world/npcs")), JSON.parse(typeof stateStr === "string" ? stateStr : JSON.stringify(stateStr)), mergedState)).forEach(w => console.log("let op (stand):", w)); }
   const kn = World.knowledgeNote(World.knowledgeCheck(mergedState));
   /* vlak voor het schrijven opnieuw kijken: is intussen een beurt weggeschreven, dan zou deze patch die overschrijven */
-  if ((get("/dnd/" + cp(cid, "state")) || "{}") !== stateStr) throw new Error("De Stand is intussen veranderd (waarschijnlijk is er net een beurt geschreven); niets is opgeslagen. Voer de opdracht opnieuw uit.");
+  if ((get("/dnd/" + cp(cid, "state"), null, true) || "{}") !== stateStr) throw new Error("De Stand is intussen veranderd (waarschijnlijk is er net een beurt geschreven); niets is opgeslagen. Voer de opdracht opnieuw uit.");
   const up = { [cp(cid, "state")]: merged, [cp(cid, "dmnotes/kenniscontrole")]: kn };
   if (kn) console.log("let op:", kn);
   const lastS = get("/dnd/" + cp(cid, "stands"), "--order-by-key --limit-to-last 1");
@@ -648,7 +689,7 @@ function cmdSw(name) {
 /* ---------- main ---------- */
 const argv = process.argv.slice(2), flags = {}, pos = [];
 for (const a of argv) { if (a.startsWith("--")) { const i = a.indexOf("="), k = i < 0 ? a.slice(2) : a.slice(2, i); flags[k] = i < 0 ? true : a.slice(i + 1); } else pos.push(a); } /* waarde = alles na het eerste = (ook --party=Gerben=sleutel) */
-try {
+function main() { try {
   const cmd = pos[0];
   if (cmd === "status") cmdStatus();
   else if (cmd === "context") cmdContext(pos[1], flags);
@@ -675,4 +716,5 @@ try {
   else if (cmd === "new") cmdNew(pos[1], flags);
   else if (cmd === "sw") cmdSw(pos.slice(1).join(" "));
   else console.log("Gebruik: status | context <cid> [--canon] | apply <cid> <json> [--force] | summary <cid> <totRonde> <bestand> | canon-put <cid> <id> <titel> <bestand> | memory-add <cid> <tekst>");
-} catch (e) { console.error("FOUT:", e.message); process.exit(1); }
+} catch (e) { console.error("FOUT:", e.message); process.exit(1); } }
+{ const pf = prefetchFor(pos[0], pos[1], flags); if (pf) pf.then(main, main); else main(); }

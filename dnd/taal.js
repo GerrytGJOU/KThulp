@@ -8,12 +8,21 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  /* [patroon, wat er mis is, voorstel] */
+  /* [patroon, wat er mis is, voorstel, (optioneel) bewaker(tekst, index) die false teruggeeft als het geen fout is] */
+  /* "wacht" kan ook het zelfstandig naamwoord zijn ("de wacht", "Jehans wacht voor de laatste dag"): alleen melden als er een onderwerp voor staat */
+  const DET = /^(de|het|een|zijn|haar|hun|onze|ons|mijn|jouw|uw|die|deze|dit|dat|elke|iedere|eerste|tweede|derde|laatste|volgende|nachtelijke|korte|lange|eigen)$/i;
+  const SUBJ = /^(hij|zij|ze|ik|jij|je|u|wij|we|jullie|men|er|het)$/i;
+  const verbWacht = (t, i) => {
+    if (!/^wacht\b/i.test(t.slice(i))) return true; /* wachtte, wachten, wachtend: altijd werkwoord */
+    const w = (/([\p{L}'’-]+)\s+$/u.exec(t.slice(Math.max(0, i - 30), i)) || [])[1]; if (!w) return true;
+    if (DET.test(w)) return false; if (SUBJ.test(w)) return true;
+    return /^\p{Lu}/u.test(w) && !/s$/i.test(w); /* een naam als onderwerp ("Haleth wacht voor"); "Jehans wacht" is genitief */
+  };
   const RULES = [
     [/\bmaakt?\s+(?:totaal\s+)?zin\b/iu, "letterlijk vertaald (\"makes sense\")", "klopt / is logisch"],
     [/\bnam(?:en)?\s+een\s+(?:diepe\s+)?ademhaling\b/iu, "letterlijk vertaald (\"took a breath\")", "haalde (diep) adem"],
     [/\bnam(?:en)?\s+(?:een\s+)?zitplaats\b/iu, "letterlijk vertaald (\"took a seat\")", "nam plaats / ging zitten"],
-    [/\bwacht(?:e|te|ten|en|t)?\s+voor\b/iu, "verkeerd voorzetsel", "wachten op"],
+    [/\bwacht(?:e|te|ten|en|t)?\s+voor\b/iu, "verkeerd voorzetsel", "wachten op", verbWacht],
     [/\bzoek(?:t|en)?\s+voor\b|\bzocht(?:en)?\s+voor\b/iu, "verkeerd voorzetsel", "zoeken naar"],
     [/\bbang(?:e)?\s+van\b/iu, "verkeerd voorzetsel", "bang voor"],
     [/\btrots(?:e)?\s+van\b/iu, "verkeerd voorzetsel", "trots op"],
@@ -44,7 +53,7 @@
       else if (open !== close) out.push("openend en sluitend aanhalingsteken kloppen niet (" + open + " tegen " + close + ") — “" + p.slice(0, 50).replace(/\s+/g, " ") + "…”");
       const en = ENGLISH.exec(p); if (en) out.push("Engels woord “" + en[1] + "” in de vertelling — “" + snip(p, en.index) + "”");
     });
-    RULES.forEach(([rx, why, fix]) => { const g = new RegExp(rx.source, rx.flags.replace("g", "") + "g"); re(g, x => out.push(why + ": “" + x[0] + "” → " + fix + " — “" + snip(t, x.index) + "”")); });
+    RULES.forEach(([rx, why, fix, guard]) => { const g = new RegExp(rx.source, rx.flags.replace("g", "") + "g"); re(g, x => { if (guard && !guard(t, x.index)) return; out.push(why + ": “" + x[0] + "” → " + fix + " — “" + snip(t, x.index) + "”"); }); });
     return out;
   }
 

@@ -29,5 +29,6 @@ t("bekende vertaalfouten", () => {
 t("goede varianten worden niet gemeld", () => { none("Ze wacht op hem. Hij zoekt naar zijn tas. Hij haalt diep adem. Ze is bang voor de hond."); });
 t("sprekermarkering telt niet mee", () => { none("{{Rúna}} \"Kom,\" zegt ze.\n\n{{-}} \"Ja.\""); });
 
+t("'wacht' als zelfstandig naamwoord wordt niet gemeld", () => { none("Jehans wacht voor de laatste dag is bijna om. De wacht voor de poort wisselt. Een lange wacht voor het huis."); has("Haleth wacht voor de deur.", /wachten op/); has("Hij wacht voor het huis.", /wachten op/); });
 console.log(fail ? "MISLUKT: " + fail + " van " + (pass + fail) : "OK: " + pass + " tests geslaagd");
 process.exit(fail ? 1 : 0);

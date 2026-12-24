@@ -99,5 +99,13 @@ t("notities: zoeken", () => {
 });
 t("notities: roundOf", () => { eq(N.roundOf("r268b"), 268); eq(N.roundOf("hinderlaag_r12"), 12); eq(N.roundOf("quest_beloningen"), null); });
 
+t("facts: alleen NPC's op de plek van een PC staan bij 'Hier'", () => {
+  const s = base(); s.pcs.Aldo.location = "Veldhoven, het marktplein"; s.pcs.Bea = { location: "Veldhoven, de molen" };
+  s.npcs.Marle.location = "Veldhoven, het marktplein"; s.npcs.Kees = { location: "Veldhoven, de molen", status: "maalt" }; s.npcs.Els = { location: "Veldhoven, de kerk", status: "bidt" }; s.npcs.Stads = { location: "Veldhoven", status: "wandelt" };
+  const f = C.facts(s, {});
+  ok(/Bij Aldo \(Veldhoven, het marktplein\): .*Marle/.test(f), f); ok(/Bij Bea \(Veldhoven, de molen\): .*Kees/.test(f), f);
+  ok(!/Bij [^\n]*Els/.test(f) && /Elders[^\n]*Els \(Veldhoven, de kerk\)/.test(f), "Els staat bij geen PC: " + f); ok(/Bij Aldo[^\n]*Stads/.test(f), "alleen de plaatsnaam telt als dichtbij: " + f);
+  ok(C.sameSpot("Bree, de markt", "Bree, het eikenbosje") === false && C.sameSpot("Bree", "Bree, de markt") === true, "sameSpot");
+});
 console.log(fail ? "MISLUKT: " + fail + " van " + (pass + fail) : "OK: " + pass + " tests geslaagd");
 process.exit(fail ? 1 : 0);

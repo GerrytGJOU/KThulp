@@ -33,6 +33,11 @@
   const scenePlaces = st => [obj(st.inGame).location, obj(st.inGame).area].filter(x => typeof x === "string" && x.trim());
   function inScene(place, st) { const sp = scenePlaces(st); if (!sp.length || !String(place || "").trim()) return null; return sp.some(x => samePlace(place, x)); }
 
+  /* strenger dan samePlace: alle delen van de NPC-plek moeten in de PC-plek voorkomen ("Bree" past bij "Bree, de markt", "Bree, de markt" niet bij "Bree, het eikenbosje") */
+  function sameSpot(a, b) {
+    const pa = parts(a), pb = parts(b); if (!pa.length || !pb.length) return null;
+    return pa.every(x => pb.some(y => x === y || y.includes(x) || x.includes(y)));
+  }
   function npcList(st) {
     const out = [];
     ["npcs", "companions"].forEach(kind => Object.entries(obj(st[kind])).forEach(([k, v]) => { if (v && typeof v === "object") out.push({ kind, key: k, name: String(v.name || k), v }); }));
@@ -43,15 +48,27 @@
   function facts(state, opts) {
     const st = obj(state), g = obj(st.inGame), list = npcList(st), lines = [];
     lines.push("Nu: " + [g.date, g.timeOfDay].filter(Boolean).join(", ") + (g.location ? " · party: " + g.location : "") + (g.area ? " · gebied: " + g.area : ""));
-    const here = list.filter(n => n.kind === "npcs" && !isDead(n.v) && !isPrisoner(n.v) && inScene(n.v.location, st) === true).map(n => n.name);
-    if (here.length) lines.push("Hier in de scène: " + here.join(", "));
+    /* zijn de plekken van de PC's bekend, dan telt alleen wie op (of binnen) de plek van een PC is; anders de plek van de party */
+    const pcAt = {}; Object.entries(obj(st.pcs)).forEach(([nm, p]) => { const loc = String(obj(p).location || "").trim(); if (loc) (pcAt[loc] = pcAt[loc] || []).push(nm); });
+    const pcPlaces = Object.keys(pcAt);
+    const live = list.filter(n => n.kind === "npcs" && !isDead(n.v) && !isPrisoner(n.v));
+    const nearPlace = n => pcPlaces.find(pl => sameSpot(n.v.location, pl) === true);
+    let here;
+    if (pcPlaces.length) {
+      const groups = {}; live.forEach(n => { const pl = nearPlace(n); if (pl) (groups[pl] = groups[pl] || []).push(n.name); });
+      here = Object.keys(groups).map(pl => "Bij " + pcAt[pl].join(" en ") + " (" + pl.slice(0, 45) + "): " + groups[pl].join(", "));
+      if (here.length) lines.push("Hier bij de PC's (alleen wie op dezelfde plek is; wie niet bij een PC staat, staat onder Elders):\n- " + here.join("\n- "));
+    } else {
+      here = live.filter(n => inScene(n.v.location, st) === true).map(n => n.name);
+      if (here.length) lines.push("Hier in de scène: " + here.join(", "));
+    }
     const pris = list.filter(n => isPrisoner(n.v)).map(n => n.name + " (" + (n.v.location || "plek onbekend") + (n.v.status ? "; " + String(n.v.status).slice(0, 50) : "") + ")");
     if (pris.length) lines.push("Gevangen of vastgehouden (mogen NIET elders optreden zolang hun vrijlating niet is vastgelegd): " + pris.join("; "));
     const dead = list.filter(n => isDead(n.v)).map(n => n.name);
     ((opts && opts.deadWorld) || []).forEach(x => { if (dead.indexOf(x) < 0) dead.push(x); });
     if (dead.length) lines.push("Overleden (spreken en handelen niet meer): " + dead.join(", "));
-    const away = list.filter(n => n.kind === "npcs" && !isDead(n.v) && !isPrisoner(n.v) && n.v.location && inScene(n.v.location, st) === false).map(n => n.name + " (" + String(n.v.location).slice(0, 40) + ")");
-    if (away.length) lines.push("Elders (niet in de scène): " + away.join("; "));
+    const away = live.filter(n => n.v.location && (pcPlaces.length ? !nearPlace(n) : inScene(n.v.location, st) === false)).map(n => n.name + " (" + String(n.v.location).slice(0, 40) + ")");
+    if (away.length) lines.push("Elders (niet bij een PC; ook elders in dezelfde plaats): " + away.join("; "));
     const comp = list.filter(n => n.kind === "companions").map(n => n.name + (n.v.status ? " (" + String(n.v.status).slice(0, 30) + ")" : ""));
     if (comp.length) lines.push("Metgezellen: " + comp.join(", "));
     return lines.join("\n");
@@ -116,5 +133,5 @@
     return { errors, warnings };
   }
 
-  return { isPrisoner, isDead, samePlace, inScene, facts, speakers, check, dateNo };
+  return { isPrisoner, isDead, samePlace, sameSpot, inScene, facts, speakers, check, dateNo };
 });
