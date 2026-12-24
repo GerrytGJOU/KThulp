@@ -151,8 +151,8 @@ function castraPBlockStep(sim){
   sim.enemies.slice().sort((a,b)=>b.prog-a.prog || a.id-b.id).forEach(e=>{
     if(e.hp<=0 || e.atFort || e.fly || e.blockedBy!=null || (e.unblock||0) > sim.tick) return;   // vliegers kun je niet tegenhouden
     const h = sim.hero;
-    if(h && h.tx==null && !(cnt.hero>=1)){ const dx=e.x-h.x, dy=e.y-h.y; if(dx*dx+dy*dy <= hr2){ e.blockedBy = "hero"; cnt.hero = 1; e.bh = B.every>>1; sim.stat.block = (sim.stat.block||0)+1; sim.events.push({ k:"block", e:e.id, t:"hero" }); return; } }
-    const t = blockers.find(t=>!t.downUntil && (cnt[t.id]||0) < castraPBlockCap(t) && ((e.x-t.cx)**2+(e.y-t.cy)**2) <= r2);
+    if(h && h.tx==null && !e.ship && !(cnt.hero>=1)){ const dx=e.x-h.x, dy=e.y-h.y; if(dx*dx+dy*dy <= hr2){ e.blockedBy = "hero"; cnt.hero = 1; e.bh = B.every>>1; sim.stat.block = (sim.stat.block||0)+1; sim.events.push({ k:"block", e:e.id, t:"hero" }); return; } }
+    const t = blockers.find(t=>!t.downUntil && (e.ship ? (t.onWater && t.naval) : !t.onWater) && (cnt[t.id]||0) < castraPBlockCap(t) && ((e.x-t.cx)**2+(e.y-t.cy)**2) <= r2);   // schepen houdt alleen de vloot op het water tegen
     if(t){ e.blockedBy = t.id; cnt[t.id] = (cnt[t.id]||0)+1; e.bh = B.every>>1; sim.stat.block = (sim.stat.block||0)+1; sim.events.push({ k:"block", e:e.id, t:t.id }); }
   });
   // geblokkeerde vijanden slaan op hun blokkeerder
@@ -257,7 +257,7 @@ function castraPAddTrap(sim, kind, x, y){
 function castraPTrapStep(sim){
   const at = {}; sim.traps.forEach(t=>{ at[t.x+","+t.y] = t; });
   sim.enemies.forEach(e=>{
-    if(e.hp<=0 || e.atFort || e.fly) return;   // vliegers gaan over de vallen heen
+    if(e.hp<=0 || e.atFort || e.fly || e.ship) return;   // vliegers en schepen gaan over de vallen heen
     const t = at[Math.floor(e.x/1000)+","+Math.floor(e.y/1000)]; if(!t) return;
     if(t.kind==="tribuli"){
       const hit = e.trapHit || (e.trapHit = {}); if(hit[t.id]) return; hit[t.id] = 1;
@@ -767,6 +767,7 @@ function castraPStep(sim){
       prog:0, speed: Math.round((CASTRA_P.speedBase + st.celeritas*CASTRA_P.speedPerCel) * ((sim.mods&&sim.mods.spd)||1) * (R?R.spd:1) * (fly ? CASTRA_P_FLY.spd/100 : 1)), x:0, y:0, fly,
       lane, role:q.role||null, red:R?R.red:0, prot:0, hc:0 });
     if(q.boss) castraPBossInit(sim, sim.enemies[sim.enemies.length-1], q);
+    if(sim.seaLanes && sim.seaLanes[lane]) sim.enemies[sim.enemies.length-1].ship = true;   // over zee: een schip (castra-tdmare.js)
     if(R){ sim.hasRoles = true; sim.events.push({ k:"newrole", role:q.role }); }
   }
   // bewegen
@@ -826,6 +827,7 @@ function castraPStep(sim){
     let bestR = 0, secondR = 0;
     sim.enemies.forEach(e=>{
       if(e.fly && CASTRA_P_FLY.cantHit.indexOf(t.type)>=0) return;   // voetvolk en ruiters kunnen niet bij vliegers
+      if(e.ship && !t.naval && CASTRA_P_FLY.cantHit.indexOf(t.type)>=0) return;   // en niet bij schepen, behalve de vloot
       const dx=e.x-t.cx, dy=e.y-t.cy;
       if(dx*dx+dy*dy <= rng2){
         const md = t.tgt;

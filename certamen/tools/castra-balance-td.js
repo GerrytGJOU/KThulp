@@ -22,8 +22,9 @@ window.CBAL = (function(){
     finally { CASTRA.seed = keep; }
   }
   function freeCells(m){
-    const cells = castraPPathCells(m.map), trees = {}; CASTRA_P_MAPS[m.map].trees.forEach(t=>{ trees[t[0]+","+t[1]] = 1; });
-    const out = []; for(let y=0;y<CASTRA_P.rows;y++) for(let x=0;x<CASTRA_P.cols;x++) if(!cells[x+","+y] && !trees[x+","+y]) out.push([x,y]);
+    const cells = castraPPathCells(m.map), trees = {}, water = CASTRA_P_MAPS[m.map].water || {}; CASTRA_P_MAPS[m.map].trees.forEach(t=>{ trees[t[0]+","+t[1]] = 1; });
+    // het referentieteam heeft geen vloot: op een zeekaart (castra-tdmare.js) alleen op het land
+    const out = []; for(let y=0;y<CASTRA_P.rows;y++) for(let x=0;x<CASTRA_P.cols;x++) if(!cells[x+","+y] && !trees[x+","+y] && !water[x+","+y]) out.push([x,y]);
     return out;
   }
   function samples(m){
