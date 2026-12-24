@@ -477,6 +477,14 @@ header>span{display:flex;align-items:center}
 .cover .ct{position:absolute;left:0;right:0;bottom:0;padding:26px 10px 7px;background:linear-gradient(transparent,rgba(8,6,4,.92));text-shadow:0 1px 3px #000}
 .cover .ct b{display:block;font-size:17px;color:#f3df9c;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.cover.hero .ct b{font-size:21px}
 .cover .ct small{color:var(--text)}
+.cover img.team{object-position:center 28%}
+.cover .tb{position:absolute;top:6px;left:6px;right:6px;display:flex;flex-wrap:wrap;gap:4px;pointer-events:none}
+.tbadge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:13px;font-weight:bold;background:rgba(14,10,7,.86);color:#e8dcc0;border:1px solid #5a4a36;text-shadow:none}
+.tbadge.tb-me{background:#d9a441;color:#1a1208;border-color:#f3df9c;animation:tbpulse 1.8s ease-in-out infinite}
+.tbadge.tb-claude{border-color:#8b7bd8;color:#d8d0ff}
+.tbadge.tb-claude.tb-act{background:#5b49b8;color:#fff;border-color:#b9acff;animation:tbpulse 1.8s ease-in-out infinite}
+.tbadge.tb-err{border-color:#c0392b;color:#ffb3a8}
+@keyframes tbpulse{50%{box-shadow:0 0 0 4px rgba(243,223,156,.35)}}
 .save .row{justify-content:space-between;flex-wrap:nowrap;align-items:flex-start;margin-top:6px}
 #savelist{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:0 10px;align-items:start}
 /* sturing.js: grenzen en feedback */
@@ -908,14 +916,36 @@ function partyLine(x){
 }
 /* omslag van een verhaal: het beeld van de plek waar het nu is; zonder beeld het embleem van de setting */
 const covers={}; /* verhaal -> {at, img, name} */
+const COVER_FALLBACK={'-P6QzdDuMRRFxhHi2-Oc':'assets/teamfoto.webp'}; /* De Stille Wegen: de teamfoto als er geen locatiebeeld is */
 function coverArt(i){
   const c=covers[i], x=index[i]||{};
   if(c&&c.img) return '<img src="'+c.img+'" alt="">';
+  if(COVER_FALLBACK[i]) return '<img class="team" src="'+COVER_FALLBACK[i]+'" alt="">';
   return '<span class="emblem">'+(window.DNDSettingIcons?DNDSettingIcons.svg(x.settingId||'middenaarde'):'')+'</span>';
 }
 function coverHtml(i,kind){
   const x=index[i], c=covers[i];
-  return '<button type="button" class="cover '+kind+'" data-open="'+i+'" data-cover="'+i+'" aria-label="Open '+esc(x.title)+'"><span class="art">'+coverArt(i)+'</span><span class="ct"><b>'+esc(x.title)+'</b><small>'+esc((c&&c.name)||'')+'</small></span></button>';
+  return '<button type="button" class="cover '+kind+'" data-open="'+i+'" data-cover="'+i+'" aria-label="Open '+esc(x.title)+'"><span class="art">'+coverArt(i)+'</span><span class="tb" data-tb="'+i+'">'+turnBadge(i)+'</span><span class="ct"><b>'+esc(x.title)+'</b><small>'+esc((c&&c.name)||'')+'</small></span></button>';
+}
+/* beurtstatus per verhaal op het hoofdscherm: wie moet nog invullen, of moet Claude de volgende beurt spelen (live meegelezen) */
+const turnLive={}, turnRefs={};
+function turnBadge(i){
+  const t=turnLive[i]; if(!t) return '';
+  const nm=me&&me.name, pill=(cls,txt)=>'<span class="tbadge '+cls+'">'+txt+'</span>';
+  if(t.status==='claude') return nm==='Gerben'?pill('tb-claude tb-act','🤖 Claude moet de beurt spelen'):pill('tb-claude','🤖 Wacht op de DM');
+  if(t.status==='resolving') return pill('','✍ De DM schrijft…');
+  if(t.status==='error') return pill('tb-err','⚠ Fout bij de beurt');
+  if(t.status==='waiting'){
+    const aw=Object.keys(t.awaiting||{}); if(!aw.length) return '';
+    const mineNow=nm&&aw.indexOf(nm)>=0, others=aw.filter(n=>n!==nm);
+    return (mineNow?pill('tb-me','🎲 Jij bent aan de beurt'):'')+(others.length?pill('','⏳ Wacht op '+others.map(esc).join(', ')):'');
+  }
+  return '';
+}
+function watchTurn(i){
+  if(turnRefs[i]) return;
+  const r=turnRefs[i]=db.ref(cp('turn',i));
+  r.on('value',s=>{ turnLive[i]=s.val()||null; document.querySelectorAll('[data-tb="'+i+'"]').forEach(el=>{el.innerHTML=turnBadge(i)}); },()=>{ delete turnRefs[i]; });
 }
 /* één keer per verhaal en laatste speelmoment ophalen; alleen de huidige plek en dat ene beeld */
 async function loadCover(i){
@@ -939,7 +969,7 @@ function renderIndex(){
     return '<div class="card save">'+(i===id?'':coverHtml(i,''))+'<div class="row"><div style="min-width:0">'+(i===id?'<b>'+esc(x.title)+'</b><br>':'')+'<small style="color:var(--mute)">ronde '+(x.round||0)+' · '+new Date(x.lastPlayed||0).toLocaleDateString('nl-NL')+'</small>'+partyLine(x)+'</div><button class="b sm" data-open="'+i+'">Open</button></div>'+
     '<details><summary>Beheer</summary><div class="row"><button class="b alt sm" data-ren="'+i+'">Hernoem</button><button class="b red sm" data-del="'+i+'">Wis</button></div></details></div>'}).join('')||'<small>Geen savegames.</small>';
   main.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>enterCampaign(b.dataset.open));
-  ids.forEach(loadCover);
+  ids.forEach(loadCover); ids.forEach(watchTurn);
   $('#savelist').querySelectorAll('[data-ren]').forEach(b=>b.onclick=()=>{const v=prompt('Nieuwe naam:',index[b.dataset.ren].title);if(v&&v.trim())db.ref('dnd/campaignIndex/'+b.dataset.ren+'/title').set(v.trim())});
   $('#savelist').querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
     const x=index[b.dataset.del];
