@@ -33,6 +33,6 @@ console.log("3. kaartje");
     CASTRA.seenTD = { "h:rom_eques":1 }; CASTRA_B.introQ = []; const c = castraBIntroHostis("rom_eques"); CASTRA_B.legio = true; const d = castraBIntroHostis("rom_princeps"); CASTRA_B = null; return [a, b, q, c, d]; })()`);
   ok(r[0] && r[2]===1, "nieuwe vijand komt één keer in de rij");
   ok(!r[3] && !r[4], "niet als al gezien, niet in de Legio");
-  ok(R(`String(castraBIntroShow).indexOf("castraHostisCard")>=0 && String(castraBInfo).indexOf("hostis")>=0`), "uitlegvenster en ⓘ-overzicht tonen het kaartje");
+  ok(R(`String(typeof _castraBIntroShowSnd0==="function" ? _castraBIntroShowSnd0 : castraBIntroShow).indexOf("castraHostisCard")>=0 && String(castraBInfo).indexOf("hostis")>=0`), "uitlegvenster en ⓘ-overzicht tonen het kaartje");
 }
 console.log(`\n${checks} controles, ${fails} fouten`); process.exit(fails ? 1 : 0);
