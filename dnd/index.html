@@ -2369,9 +2369,16 @@ function diaryQuestsHtml(S){
   const q=S.quests||{}, mine=myChar()&&myChar().name;
   const pcNames=(function(){const n=campChars().filter(c=>c.player&&!c.dead).map(c=>c.name); return n.length?n:Object.keys(S.pcs||{})})();
   const npcName=id=>{const n=(wNpcs&&wNpcs[id])||(S.npcs&&S.npcs[id]); return (n&&n.name)||id};
-  const ownerOf=(txt,explicit)=>{
-    const hay=String(explicit||'')+' '+String(txt||''), low=hay.toLowerCase(), toks=low.split(/[^a-zà-ž]+/).filter(t=>t.length>=4);
+  const ownerIn=s=>{
+    const low=String(s||'').toLowerCase(), toks=low.split(/[^a-zà-ž]+/).filter(t=>t.length>=4);
     return pcNames.find(n=>low.indexOf(n.toLowerCase())>=0)||pcNames.find(n=>toks.some(t=>n.toLowerCase().indexOf(t)===0))||null;
+  };
+  /* het veld for/owner heeft voorrang; pas als dat niets oplevert zoeken we de eigenaar in de tekst (eerste in de tekst genoemde personage telt, niet de eerste in de lijst) */
+  const ownerOf=(txt,explicit)=>{
+    const e=ownerIn(explicit); if(e) return e;
+    const low=String(txt||'').toLowerCase(); let best=null, bi=1e9;
+    pcNames.forEach(n=>{const i=low.indexOf(n.toLowerCase()); if(i>=0&&i<bi){bi=i;best=n;}});
+    return best||ownerIn(txt);
   };
   const catOf=k=>k==='main'?'main':k==='personal'?'personal':(k==='companion'||k==='npc')?'comp':'side';
   /* Een companion-quest telt pas als companion-quest als de NPC is gerekruteerd; tot die onthulling staat hij bij de side quests (aanwijzing Gerben, 2026-11-17). */
