@@ -9,13 +9,14 @@ const ok = (v, m) => { if (!v) throw new Error(m || "onwaar"); };
 const spot = s => { const r = L.spotOf("bree", s); return r ? (r.spot ? r.spot.name : "?") : null; };
 
 t("elke detailkaart hangt via parent aan Midden-aarde en opent vanaf een bestaande plaats", () => {
-  ok(L.mapIds.length === 11, L.mapIds.join());
+  ok(L.mapIds.length === 16, L.mapIds.join());
   L.mapIds.slice(1).forEach(k => { const m = L.maps[k]; ok(L.chain(k)[0] === "middenaarde", "keten " + k); ok(L.byId[m.at], "plaats " + m.at); ok(L.pos(L.byId[m.at], m.parent), k + ": " + m.at + " staat niet op " + m.parent); });
 });
 t("knoppen boven de kaart", () => {
   ok(L.navFor("bree").join() === "middenaarde,breeland,bree", L.navFor("bree").join());
   ok(L.navFor("trollshaws").join() === "middenaarde,trollshaws,rivendell", L.navFor("trollshaws").join());
-  ok(L.navFor("middenaarde").indexOf("rivendell") < 0 && L.navFor("middenaarde").length === 8);
+  ok(L.navFor("middenaarde").indexOf("rivendell") < 0 && L.navFor("middenaarde").length === 11);
+  ok(L.navFor("caras").join() === "middenaarde,lorien,caras"); ok(L.openFrom("middenaarde", "lorien").join() === "lorien,caras");
   ok(L.openFrom("middenaarde", "bree").join() === "breeland,bree"); ok(L.openFrom("breeland", "bree").join() === "bree"); ok(L.openFrom("bree", "bree").length === 0);
 });
 t("alle extra pins vallen binnen hun kaart", () => L.PLACES.forEach(p => Object.keys(p.also || {}).forEach(k => { const m = L.maps[k], a = p.also[k]; ok(m && a[0] > 0 && a[0] < m.w && a[1] > 0 && a[1] < m.h, p.id + " op " + k); })));
