@@ -87,8 +87,8 @@ function castraTDAbort(B){
   const u = { ["m_"+B.mission.id+"/a"]:1 }; castraTDCmdMeta(B, u); castraTDSync(u);
 }
 const _castraBStartTD0 = castraBStart;
-castraBStart = function(id){
-  _castraBStartTD0(id);
+castraBStart = function(){
+  _castraBStartTD0.apply(this, arguments);
   if(CASTRA_B && !CASTRA_B.legio && !CASTRA_B.endless){ CASTRA_B.td = { started:false, done:false, roles:[] }; castraTDDay(); }
 };
 const _castraBStartWaveTD0 = castraBStartWave;

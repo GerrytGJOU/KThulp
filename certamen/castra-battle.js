@@ -21,15 +21,15 @@ SCREENS.castraProelium = function(){
     const open = castraPMissionOpen(m), done = castraPMissionDone(m.id), sc = castraPScout(m);
     const head = m.region!==lastRegion ? (lastRegion = m.region, `<h3 style="margin:14px 2px 4px">${CASTRA_WORLDS[m.region].icon} ${esc(CASTRA_WORLDS[m.region].nm)}</h3>`) : "";
     return head + `<div class="panel" style="${open?"":"opacity:.5"}">
-      <h3>${done?"✔ ":open?"⚔️ ":"🔒 "}${castraLaHTML(m.nm, m.nl, "m_"+m.id)}${done && typeof castraStarsStr==="function" ? " "+castraStarsStr(castraStarsGet(m.id), 18) : ""}</h3>
+      <h3>${done?"✔ ":open?"⚔️ ":"🔒 "}${castraLaHTML(m.nm, m.nl, "m_"+m.id)}${done && typeof castraStarsStr==="function" ? " "+castraStarsStr(castraStarsGet(m.id), 18) : ""}${typeof castraHeroicMark==="function" ? castraHeroicMark(m) : ""}</h3>
       ${open?`<div style="font-size:15px;margin:4px 0 8px"><span style="opacity:.8">${castraLaText("explorator")}</span> ${castraLaHTML(sc.la, sc.nl, "scout_"+m.id)}</div>
         ${typeof castraEdictChips==="function" ? castraEdictChips(m) : ""}
-        <button class="btn btn-gold" onclick="castraBStart('${m.id}')">${castraLaText("proelium_ini")}</button>`
+        <button class="btn btn-gold" onclick="castraBStart('${m.id}')">${castraLaText("proelium_ini")}</button>${typeof castraHeroicBtn==="function" ? castraHeroicBtn(m) : ""}`
         : `<div class="note">${castraLa("clausum")}</div>`}
     </div>`;
   }).join("");
   H(brand(true)+`
-  <div class="scrhead"><button class="back" onclick="castraPLeave()">${iconSVG("shield",20,"currentColor")}</button><h2>⚔️ ${castraLa("proelium_titel")}</h2>${typeof castraStarsTotal==="function" ? `<div style="margin-left:auto;font-size:18px;color:#f4d27a" title="Sterren: ★★★ = het fort hield minstens 90% over, ★★ = minstens 50%">★ ${castraStarsTotal()} / ${CASTRA_P_MISSIONS.length*3}</div>` : ""}</div>
+  <div class="scrhead"><button class="back" onclick="castraPLeave()">${iconSVG("shield",20,"currentColor")}</button><h2>⚔️ ${castraLa("proelium_titel")}</h2>${typeof castraStarsTotal==="function" ? `<div style="margin-left:auto;font-size:18px;color:#f4d27a" title="Sterren: ★★★ = het fort hield minstens 90% over, ★★ = minstens 50%">★ ${castraStarsTotal()} / ${CASTRA_P_MISSIONS.length*3}${typeof castraHeroicTotal==="function" && castraHeroicTotal() ? ` · 🏅 ${castraHeroicTotal()}` : ""}</div>` : ""}</div>
   <button class="btn btn-gold" style="min-height:44px;margin:0 0 8px" onclick="castraPToCamp()">🏕️ Terug naar het kamp</button> <button class="btn" style="min-height:44px;margin:0 0 8px" onclick="castraFortOpen()">🏰 Het fort versterken</button>
   ${typeof castraColoCard==="function"?castraColoCard():""}${cards}${foot()}`);
 };
@@ -43,9 +43,10 @@ function castraBHealthy(){
   return list.length ? list : [ { id:"dux", dux:true, line:"rom_hastatus", lvl:1, name:"Dux" } ];
 }
 function castraBCap(){ if(CASTRA_B && CASTRA_B.endless) return CASTRA_COLO.cap[CASTRA_B.div] || 8; return Math.min(14, 4 + 2*castraLvl("praetorium"), (CASTRA_B && CASTRA_B.ed) ? CASTRA_B.ed.cap : 99) + ((CASTRA_B && CASTRA_B.capPlus) || 0); }   // capPlus: kaart Miles additus (castra-dona.js)
-function castraBStart(missionId){
-  const m = (missionId==="weekly" && typeof castraWeeklyMission==="function") ? castraWeeklyMission() : CASTRA_P_MISSIONS.find(x=>x.id===missionId);
+function castraBStart(missionId, opt){
+  let m = (missionId==="weekly" && typeof castraWeeklyMission==="function") ? castraWeeklyMission() : CASTRA_P_MISSIONS.find(x=>x.id===missionId);
   if(!m || (!m.weekly && !castraPMissionOpen(m))) return;
+  if(opt && opt.heroic && !m.weekly){ if(typeof castraHeroicMission!=="function" || !castraHeroicOpen(m)) return; m = castraHeroicMission(m); }   // zwaardere versie (castra-tdheroic.js)
   if(CASTRA_B){ clearInterval(CASTRA_B.timer); window.removeEventListener("resize", CASTRA_B.resizeFn); }
   const opts = (CASTRA.opts || (CASTRA.opts = {}));
   CASTRA_B = { mission:m, sim:castraPSim(m, []), sel:null, timer:null, speed:opts.speed||1, auto:!!opts.auto, units:{}, fx:[], placed:{}, lastDir:{}, finished:false,
@@ -356,7 +357,7 @@ function castraBFinish(){
   const hurt = castraBattleWounds(s, s.over==="lose");
   if(hurt.length) h += `<div class="note" style="margin-top:8px">🩹 ${castraLaHTML(hurt.length+" milites vulnerati sunt.", hurt.length+" soldaten zijn gewond geraakt.", "wounded_n")}</div>`;
   h += `<div style="display:flex;gap:10px;margin-top:14px"><button class="btn btn-gold" onclick="castraBExit()">${castraLaText("perge")}</button>
-    <button class="btn" onclick="castraBStart('${m.id}')">${castraLaText("iterum_pugna")}</button></div></div>`;
+    <button class="btn" onclick="castraBStart('${m.id}'${m.heroic?",{heroic:1}":""})">${castraLaText("iterum_pugna")}</button></div></div>`;
   box.innerHTML = h; box.scrollIntoView({ behavior:"smooth", block:"nearest" });
   el("cbCtl").innerHTML = "";
 }

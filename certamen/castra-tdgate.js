@@ -60,7 +60,7 @@ function castraGateDraw(force){
   if(b._sig===sig && !force) return; b._sig = sig;
   b.className = c.closed ? "shut" : ""; b.disabled = c.broken || wait || pend || !!B.paused;
   const la = c.closed ? ["Aperi portam!", "Doe de deur open!"] : ["Claude portam!", "Sluit de deur!"];
-  b.innerHTML = `🚪 <span><b>${castraLaHTML(la[0], la[1], c.closed ? "clau_aperi" : "clau_claude")}</b><small>${c.broken ? "Kapot: na deze golf weer heel" : c.closed ? "Dicht · "+c.hp+"/"+c.max : "Open"}</small></span>`;
+  b.innerHTML = `🚪 <span><b>${la[0]}</b><small>${la[1]} · ${c.broken ? "kapot: na deze golf weer heel" : c.closed ? "nu dicht · "+c.hp+"/"+c.max : "nu open"}</small></span>`;
 }
 // tik op de deur zelf
 const _castraBMapTapGate0 = castraBMapTap;

@@ -37,7 +37,7 @@ function castraEarlyRender(force){
   if(!b){ b = document.createElement("button"); b.id = "cbEarly"; b.onclick = castraEarlyCall; c.insertAdjacentElement("afterbegin", b); }
   b._sig = sig; b.disabled = !!s.earlyQ;
   b.title = "Start de volgende golf nu al. Je krijgt extra goud, maar slaat de pauze over.";
-  b.innerHTML = `⏭️ <span><b>${castraLaHTML("Voca alam proximam!", "Roep de volgende golf!", "early_voca")}</b> (${s.wave+2}/${s.mission.waves.length})<small>Nu starten: +🪙 ${bonus} extra</small></span>`;
+  b.innerHTML = `⏭️ <span><b>Voca alam proximam!</b> (${s.wave+2}/${s.mission.waves.length})<small>Roep de volgende golf: +🪙 ${bonus} extra</small></span>`;
 }
 function castraEarlyEvent(B, ev){
   const wrap = el("cbWrap"); castraEarlyCss();
