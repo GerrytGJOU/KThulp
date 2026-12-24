@@ -225,7 +225,8 @@ spelregels, features of het datamodel raakt:
 - Docentlijsten in Ludus/Agora: `latijn/ludus` en `grieks/agora` tonen voor een
   ingelogde leerling de gedeelde Certamen-woordenlijsten van de eigen klas
   (`klascodes/{KLAS}/wordlists`, lang la resp. el) als "Docent: …"-set; lokaal
-  gecachet per klas.
+  gecachet per klas. Castra Heroum doet hetzelfde in de goudvraag van de tower defence
+  (`certamen/castra-tdlijst.js`: ongeveer de helft van de vragen uit de nieuwste gedeelde Latijnse lijst).
 - `assets/site-auth.js` wordt in alle insluitende pagina's geladen met een
   `?v=`-cachebuster (sinds 2026-09-16, ontbrak daarvoor overal) — bij elke
   wijziging aan dat bestand ook deze versie ophogen, anders blijven
