@@ -8,9 +8,11 @@
    Start: castraBStart(id, { heroic:1 }) (castra-battle.js maakt dan een kopie met castraHeroicMission). Laadt NA castra-tdstars.js.
    ============================================================================ */
 /* Factor voor de levenspunten per missie: gezocht met tools/castra-balance-td.js (CBAL) zodat het referentieteam van 5 levels boven
-   de missie de zwaardere versie (met de extra golf) wint met ongeveer de helft van het fort; begrensd op 1 tot 2,5. Ontbreekt een missie, dan 1,4. */
+   de missie de zwaardere versie (met de extra golf) wint met ongeveer de helft van het fort; begrensd op 2,5. Ontbreekt een missie, dan 1,4.
+   De missies met een baas (CASTRA_P_BOSS.list) zijn opnieuw gezocht mét vliegers, poorten en baas (2026-12-24); daar kan de factor onder 1 liggen:
+   de extra golf en de baas maken het dan al zwaar genoeg. De baas zelf wordt in de zwaardere versie niet nog eens sterker (heroicF). */
 const CASTRA_HEROIC = { hp:1.4, extraN:1.3, extraLvl:2, reward:1.5, aesPerTier:30, gloria:5,
-  f:{ m1:2.5, m2:2.5, m3:2.5, ro1:2.5, ro2:2.5, ga1:2.5, ga2:2.5, gm1:2.5, gm2:2, g1:1.55, g2:2.1, la1:1, la2:1, t1:1.95, t2:1.75, th1:1.35, th2:2.15, pe1:1.55, pe2:2, ae1:2, ae2:1.3, af1:2, af2:1.15 } };
+  f:{ m1:2.5, m2:2.5, m3:2.5, ro1:2.5, ro2:2.5, ga1:2.5, ga2:2.5, gm1:2.5, gm2:1.45, g1:1.55, g2:1.7, la1:1, la2:0.8, t1:1.95, t2:1.2, th1:1.35, th2:1.25, pe1:1.55, pe2:1.25, ae1:2, ae2:0.9, af1:2, af2:0.65 } };
 function castraHeroicFactor(m){ const f = CASTRA_HEROIC.f[m.id]; return f==null ? CASTRA_HEROIC.hp : f; }
 function castraHeroicOpen(m){ return !!(m && !m.weekly && !m.heroic && typeof castraPMissionDone==="function" && castraPMissionDone(m.id)); }
 function castraHeroicDone(id){ return !!(CASTRA && CASTRA.proelium && CASTRA.proelium.heroic && CASTRA.proelium.heroic[id]); }
@@ -20,7 +22,7 @@ function castraHeroicMission(m){
   const H = CASTRA_HEROIC, last = m.waves[m.waves.length-1];
   const extra = last.map(g=>Object.assign({}, g, { n:Math.ceil(g.n*H.extraN), lvl:g.lvl + H.extraLvl }));
   const reward = {}; Object.keys(m.reward||{}).forEach(r=>{ reward[r] = Math.round(m.reward[r]*H.reward); });
-  const out = Object.assign({}, m, { heroic:true, hpMult:Math.round(m.hpMult*castraHeroicFactor(m)*100)/100, waves:m.waves.concat([extra]), reward });
+  const out = Object.assign({}, m, { heroic:true, heroicF:castraHeroicFactor(m), hpMult:Math.round(m.hpMult*castraHeroicFactor(m)*100)/100, waves:m.waves.concat([extra]), reward });
   if(m.gates) out.gates = m.gates.concat([m.gates[m.gates.length-1].slice()]);
   return out;
 }

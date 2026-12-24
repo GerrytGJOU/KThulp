@@ -113,7 +113,7 @@ function castraBIntroShow(items, mark, cur){
       <div style="font-size:15px;margin-top:6px">${esc(D.ex.nl)}</div>
       ${D.ex.tip?`<div style="font-size:14px;margin-top:6px;opacity:.9">${esc(D.ex.tip)}</div>`:""}</div>`;
   };
-  const kinds = {}; items.forEach(i=>{ kinds[i.k] = 1; }); const one = Object.keys(kinds).length===1 ? items[0].k : null;
+  const kinds = {}; items.forEach(i=>{ kinds[i.k] = 1; if(i.k==="via" && (i.id==="volans" || i.id==="dux")) kinds.nieuw = 1; }); const one = Object.keys(kinds).length===1 ? items[0].k : null;   // vliegers en bazen (castra-tdboss.js) zijn geen "wegen"
   const title = mark ? (one ? ({ role:"Nieuwe vijand!", hostis:"Hostis novus! · Nieuwe vijand", edict:"Nieuwe regel voor deze missie!", syn:"Nieuwe synergie!", cmd:"Bevelen!", via:"Nieuwe wegen!" })[one] : "Nieuw in dit gevecht") : "Vijanden, regels en synergieën";
   o.innerHTML = `<div style="max-width:520px;width:100%;max-height:90vh;overflow:auto;background:var(--parch,#f1e6c4);color:var(--parch-ink,#2b1d0e);border:3px solid var(--hi-dim,#8a6d2f);border-radius:14px;padding:16px 18px;box-shadow:0 8px 30px rgba(0,0,0,.6)">
     <div style="font-size:13px;letter-spacing:.06em;text-transform:uppercase;opacity:.7">${title}</div>${items.map(card).join("")}

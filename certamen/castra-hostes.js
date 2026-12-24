@@ -104,7 +104,8 @@ function castraHostisInfo(id){
   const c = castraHostisCounter(f.type), ct = c && CASTRA_TYPE_LA[c], fk = CASTRA_FOLKS[f.volk];
   const beats = CASTRA_TYPES[f.type] && CASTRA_TYPES[f.type].beats, bt = beats && CASTRA_TYPE_LA[beats];
   const tip = (ct ? "Tip: "+ct.nl_pl+" doen extra schade tegen "+t.nl_pl+"." : f.type==="myth" ? "Tip: mythische wezens zijn sterk en slaan hard op het fort. Versla ze vóór ze aankomen." : "Tip: hulptroepen helpen de andere vijanden. Versla ze eerst.")
-    + (bt ? " Pas op: zij doen zelf extra schade tegen jouw "+bt.nl_pl+"." : "");
+    + (bt ? " Pas op: zij doen zelf extra schade tegen jouw "+bt.nl_pl+"." : "")
+    + ((typeof CASTRA_P_FLY!=="undefined" && CASTRA_P_FLY.lines.indexOf(id)>=0) ? " 🪽 Vliegt: voetvolk en ruiters kunnen er niet bij, boogschutters, hulptroepen, mythische soldaten en het fort wel." : "");
   return { f, t, lore, tip, folk: fk ? fk.nm : "" };
 }
 // Het kaartje (in het uitlegvenster van castra-roles.js).

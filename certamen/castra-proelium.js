@@ -104,7 +104,7 @@ function castraPHeroStep(sim, hitOne){
     }
     else if(id==="fulmen"){
       let best = null; sim.enemies.forEach(e=>{ if(e.hp>0 && (!best || e.hp > best.hp || (e.hp===best.hp && e.id<best.id))) best = e; });
-      if(best){ const d = castraPApply(sim, h, best, Math.max(1, Math.floor(best.maxHp*35/100))); sim.events.push({ k:"hhit", e:best.id, dmg:d, big:true, bolt:true }); }
+      if(best){ const d = castraPApply(sim, h, best, Math.max(1, Math.floor(castraPHpRef(best)*35/100))); sim.events.push({ k:"hhit", e:best.id, dmg:d, big:true, bolt:true }); }
     }
   }
   // lopen
@@ -149,7 +149,7 @@ function castraPBlockStep(sim){
     if(!b || b.downUntil || (e.blockedBy==="hero" && (b.tx!=null || ((b.x-e.x)**2+(b.y-e.y)**2) > hr2*1.5))){ cnt[e.blockedBy]--; e.blockedBy = null; } });
   // nieuwe blokkades: de voorste vijanden eerst
   sim.enemies.slice().sort((a,b)=>b.prog-a.prog || a.id-b.id).forEach(e=>{
-    if(e.hp<=0 || e.atFort || e.blockedBy!=null || (e.unblock||0) > sim.tick) return;
+    if(e.hp<=0 || e.atFort || e.fly || e.blockedBy!=null || (e.unblock||0) > sim.tick) return;   // vliegers kun je niet tegenhouden
     const h = sim.hero;
     if(h && h.tx==null && !(cnt.hero>=1)){ const dx=e.x-h.x, dy=e.y-h.y; if(dx*dx+dy*dy <= hr2){ e.blockedBy = "hero"; cnt.hero = 1; e.bh = B.every>>1; sim.stat.block = (sim.stat.block||0)+1; sim.events.push({ k:"block", e:e.id, t:"hero" }); return; } }
     const t = blockers.find(t=>!t.downUntil && (cnt[t.id]||0) < castraPBlockCap(t) && ((e.x-t.cx)**2+(e.y-t.cy)**2) <= r2);
@@ -241,10 +241,10 @@ function castraPPowerStep(sim){
     const id = sim.pwQ.shift(); if(!(sim.pw[id] > 0)) continue;
     sim.pw[id]--; sim.events.push({ k:"pw", id });
     const live = sim.enemies.filter(e=>e.hp>0);
-    if(id==="fulmen") live.slice().sort((a,b)=>b.hp-a.hp || a.id-b.id).slice(0, P.fulmen.n).forEach(e=>hit(e, Math.floor(e.maxHp*P.fulmen.pm/1000)));
-    else if(id==="pluvia") live.forEach(e=>{ hit(e, Math.floor(e.maxHp*P.pluvia.pm/1000)); e.slowPct = Math.max(e.slowUntil>sim.tick ? (e.slowPct||0) : 0, P.pluvia.slow); e.slowUntil = Math.max(e.slowUntil||0, sim.tick+P.pluvia.ticks); });
+    if(id==="fulmen") live.slice().sort((a,b)=>b.hp-a.hp || a.id-b.id).slice(0, P.fulmen.n).forEach(e=>hit(e, Math.floor(castraPHpRef(e)*P.fulmen.pm/1000)));
+    else if(id==="pluvia") live.forEach(e=>{ hit(e, Math.floor(castraPHpRef(e)*P.pluvia.pm/1000)); e.slowPct = Math.max(e.slowUntil>sim.tick ? (e.slowPct||0) : 0, P.pluvia.slow); e.slowUntil = Math.max(e.slowUntil||0, sim.tick+P.pluvia.ticks); });
     else if(id==="aegis") sim.aegis = sim.tick + P.aegis.ticks;
-    else if(id==="ira"){ live.forEach(e=>hit(e, Math.floor(e.maxHp*P.ira.pm/1000)));
+    else if(id==="ira"){ live.forEach(e=>hit(e, Math.floor(castraPHpRef(e)*P.ira.pm/1000)));
       if(sim.fortOn && sim.fortHp!=null){ sim.fortHp = Math.min(sim.fortMax, sim.fortHp + Math.floor(sim.fortMax*P.ira.fort/100)); sim.baseHp = Math.ceil(sim.fortHp/CASTRA_P_FORT.perLife); sim._bh = sim.baseHp; } }
   }
 }
@@ -257,14 +257,14 @@ function castraPAddTrap(sim, kind, x, y){
 function castraPTrapStep(sim){
   const at = {}; sim.traps.forEach(t=>{ at[t.x+","+t.y] = t; });
   sim.enemies.forEach(e=>{
-    if(e.hp<=0 || e.atFort) return;
+    if(e.hp<=0 || e.atFort || e.fly) return;   // vliegers gaan over de vallen heen
     const t = at[Math.floor(e.x/1000)+","+Math.floor(e.y/1000)]; if(!t) return;
     if(t.kind==="tribuli"){
       const hit = e.trapHit || (e.trapHit = {}); if(hit[t.id]) return; hit[t.id] = 1;
-      const d = Math.max(1, Math.floor(e.maxHp*CASTRA_P_TRAP.tribuli.pm/1000)); e.hp -= d; sim.stat.trap = (sim.stat.trap||0) + d; sim.events.push({ k:"trap", e:e.id, dmg:d });
+      const d = Math.max(1, Math.floor(castraPHpRef(e)*CASTRA_P_TRAP.tribuli.pm/1000)); e.hp -= d; sim.stat.trap = (sim.stat.trap||0) + d; sim.events.push({ k:"trap", e:e.id, dmg:d });
     } else if(t.kind==="ignis"){
       if(sim.tick % CASTRA_P_TRAP.ignis.every) return;
-      const d = Math.max(1, Math.floor(e.maxHp*CASTRA_P_TRAP.ignis.pm/1000)); e.hp -= d; sim.stat.trap = (sim.stat.trap||0) + d; sim.events.push({ k:"trap", e:e.id, dmg:d, fire:true });
+      const d = Math.max(1, Math.floor(castraPHpRef(e)*CASTRA_P_TRAP.ignis.pm/1000)); e.hp -= d; sim.stat.trap = (sim.stat.trap||0) + d; sim.events.push({ k:"trap", e:e.id, dmg:d, fire:true });
     } else if(t.kind==="fossa"){ e.slowPct = Math.max(e.slowUntil>sim.tick ? (e.slowPct||0) : 0, CASTRA_P_TRAP.fossa.slow); e.slowUntil = Math.max(e.slowUntil||0, sim.tick+2); }
   });
 }
@@ -519,6 +519,71 @@ castraPLaneFor = function(sim, q){
   if(alt.length){ sim.stat.clauRe = (sim.stat.clauRe||0)+1; return alt[0]; }
   return L;
 };
+/* Vliegende vijanden (alleen solo, sim.flyOn; weergave castra-tdboss.js): ze vliegen in een rechte lijn van hun poort naar het fort,
+   over bochten, vallen, de sluisdeur en het voetvolk heen. Voetvolk en ruiters kunnen ze niet raken; boogschutters, hulptroepen,
+   mythische soldaten, de held en het fort wel. Ze vliegen langzamer dan ze zouden lopen (spd %), want hun weg is korter. */
+const CASTRA_P_FLY = { lines:["myt_harpyia","myt_gryps","myt_equusalatus","myt_draco","myt_draco2","myt_aquila","myt_aquilaiovis","myt_phoenix","myt_pullusalatus","myt_pullusgrypis"], spd:70, cantHit:["inf","cav"] };
+function castraPIsFlyer(sim, line){ return !!(sim.flyOn && CASTRA_P_FLY.lines.indexOf(line)>=0); }
+function castraPFlyLane(sim, L){
+  const fl = sim.flyLanes || (sim.flyLanes = {}); if(fl[L]!=null) return fl[L];
+  const P = sim.paths[L], a = P.pts[0], b = P.pts[P.pts.length-1], d = Math.abs(b[0]-a[0]) + Math.abs(b[1]-a[1]);
+  sim.paths.push({ pts:[a, b], seg:[{ a, b, d, start:0 }], len:d, fly:true });
+  return (fl[L] = sim.paths.length-1);
+}
+/* Bazen met fases (alleen solo, sim.bossOn): in de laatste golf van de tweede missie van elke regio komt na de andere vijanden een
+   aanvoerder (CASTRA_P_BOSS.list). Veel levenspunten, slaat het fort vier keer zo hard. Fase 1 bij 66%: hij roept hulp (vocat:
+   een paar soldaten verschijnen vlak achter hem). Fase 2 bij 33%: hij wordt woest (furit: sneller en met pantser). */
+const CASTRA_P_BOSS = { hp:12, lvlPlus:2, fortMul:4, pctDiv:5, gap:40, phases:[ { at:66, k:"vocat", n:3 }, { at:33, k:"furit", spd:35, red:35 } ],
+  list:{
+    m3: { line:"rom_optio",            hp:12, la:"Turnus",          nl:"de koning van de Rutuliërs" },
+    ro2:{ line:"gla_primuspalus",      hp:16, la:"Spartacus",       nl:"de opstandige gladiator" },
+    ga2:{ line:"gal_soldurius",        hp:6, la:"Vercingetorix",   nl:"de koning van de Galliërs" },
+    gm2:{ line:"ger_comes",            hp:16, la:"Arminius",        nl:"de aanvoerder van de Germanen" },
+    g2: { line:"myt_cyclopspastor",    hp:16, la:"Polyphemus",      nl:"de cycloop" },
+    la2:{ line:"spa_polemarchus",      hp:6, la:"Leonidas",        nl:"de koning van Sparta" },
+    t2: { line:"tro_custospergami",    hp:14, la:"Hector",          nl:"de held van Troje" },
+    th2:{ line:"ama_securifera",       hp:16, la:"Hippolyte",       nl:"de koningin van de Amazones" },
+    pe2:{ line:"per_melophorus",       hp:16, la:"Xerxes",          nl:"de koning van de Perzen" },
+    ae2:{ line:"myt_mumia",            hp:10, la:"Mumia regis",     nl:"de mummie van de koning" },
+    af2:{ line:"car_elephantusturrit", hp:16, la:"Hannibal",        nl:"de veldheer van Carthago" },
+  } };
+// Effecten die een percentage van de levenspunten afhalen (fort, held, kaarten, vallen) doen bij een baas maar een deel (pctDiv).
+function castraPHpRef(e){ return e.boss ? Math.floor(e.maxHp/CASTRA_P_BOSS.pctDiv) : e.maxHp; }
+function castraPBossOf(mission){ return (mission && CASTRA_P_BOSS.list[mission.id]) || null; }
+// de soldaten die de baas te hulp roept: de eerste gewone (niet vliegende, zonder rol) soort uit de laatste golf
+function castraPBossCallLine(mission){ const last = mission.waves[mission.waves.length-1], g = last.find(x=>!x.role && CASTRA_P_FLY.lines.indexOf(x.line)<0) || last[0]; return g; }
+// Na de laatste golf de baas in de rij zetten (door dezelfde poort als de laatste vijand).
+const _castraPStartWaveBoss0 = castraPStartWave;
+castraPStartWave = function(sim){
+  const ok = _castraPStartWaveBoss0.apply(this, arguments);
+  const D = sim.bossOn && castraPBossOf(sim.mission);
+  if(ok && D && sim.wave === sim.mission.waves.length-1){
+    let lvl = 1; sim.mission.waves.forEach(w=>w.forEach(g=>{ lvl = Math.max(lvl, g.lvl); }));
+    const lastQ = sim.queue.reduce((a,q)=>!a || q.at > a.at ? q : a, null);
+    const q = { at:(lastQ ? lastQ.at : sim.tick) + CASTRA_P_BOSS.gap, line:D.line, lvl:lvl + CASTRA_P_BOSS.lvlPlus, hp:Math.round(100*(D.hp || CASTRA_P_BOSS.hp)/(sim.mission.heroicF||1))/100, role:null, boss:sim.mission.id };
+    if(lastQ && lastQ.gate!=null){ q.gate = lastQ.gate; q.w = lastQ.w; }
+    sim.queue.push(q); sim.queue.sort((a,b)=>a.at-b.at);
+  }
+  return ok;
+};
+function castraPBossInit(sim, e, q){ e.boss = { id:q.boss, ph:0 }; sim.events.push({ k:"boss", e:e.id, id:q.boss }); }
+function castraPBossStep(sim){
+  sim.enemies.forEach(e=>{
+    if(!e.boss || e.hp<=0) return; const P = CASTRA_P_BOSS.phases[e.boss.ph]; if(!P || e.hp*100 > P.at*e.maxHp) return;
+    e.boss.ph++;
+    if(P.k==="vocat"){
+      const g = castraPBossCallLine(sim.mission), R = g.role ? CASTRA_P_ROLES[g.role] : null;
+      for(let i=0;i<P.n;i++){
+        const st = castraPEnemyStats(g.line, g.lvl, sim.rng, sim.mission.hpMult*CASTRA_P.enemyHpMult*(g.hp||1));
+        const p = Math.max(0, e.prog - 500*(i+1)), pos = castraPPos(sim.paths[e.lane||0], p);
+        sim.enemies.push({ id:sim.nextId++, line:g.line, type:castraLine(g.line).type, lvl:g.lvl, st, hp:st.vita, maxHp:st.vita, prog:p,
+          speed: Math.round((CASTRA_P.speedBase + st.celeritas*CASTRA_P.speedPerCel) * ((sim.mods&&sim.mods.spd)||1)), x:pos[0], y:pos[1], fly:false,
+          lane:e.lane, role:null, red:0, prot:0, hc:0, called:true });
+      }
+    } else if(P.k==="furit"){ e.speed = Math.round(e.speed*(100+P.spd)/100); e.red = Math.max(e.red||0, P.red); e.furor = true; }
+    sim.stat.bossPh = (sim.stat.bossPh||0)+1; sim.events.push({ k:"bossPhase", e:e.id, ph:e.boss.ph, kind:P.k });
+  });
+}
 // Bewegen met de deur: maximaal tot vlak voor de deur; wie daar staat, hakt erop in.
 function castraPClauMove(sim, e, sp){
   const c = sim.clau;
@@ -697,10 +762,11 @@ function castraPStep(sim){
   while(sim.queue.length && sim.queue[0].at <= sim.tick){
     const q = sim.queue.shift(), R = q.role ? CASTRA_P_ROLES[q.role] : null;
     const st = castraPEnemyStats(q.line, q.lvl, sim.rng, sim.mission.hpMult*CASTRA_P.enemyHpMult*(q.hp||1)*(R?R.hp:1));
-    const lane = castraPLaneFor(sim, q); sim.spawnN++;
+    let lane = castraPLaneFor(sim, q); sim.spawnN++; const fly = castraPIsFlyer(sim, q.line); if(fly) lane = castraPFlyLane(sim, lane);   // vliegers: rechte lijn naar het fort
     sim.enemies.push({ id:sim.nextId++, line:q.line, type:castraLine(q.line).type, lvl:q.lvl, st, hp:st.vita, maxHp:st.vita,
-      prog:0, speed: Math.round((CASTRA_P.speedBase + st.celeritas*CASTRA_P.speedPerCel) * ((sim.mods&&sim.mods.spd)||1) * (R?R.spd:1)), x:0, y:0,
+      prog:0, speed: Math.round((CASTRA_P.speedBase + st.celeritas*CASTRA_P.speedPerCel) * ((sim.mods&&sim.mods.spd)||1) * (R?R.spd:1) * (fly ? CASTRA_P_FLY.spd/100 : 1)), x:0, y:0, fly,
       lane, role:q.role||null, red:R?R.red:0, prot:0, hc:0 });
+    if(q.boss) castraPBossInit(sim, sim.enemies[sim.enemies.length-1], q);
     if(R){ sim.hasRoles = true; sim.events.push({ k:"newrole", role:q.role }); }
   }
   // bewegen
@@ -759,6 +825,7 @@ function castraPStep(sim){
     const trr = t.synAcies ? t.range*rr*CASTRA_P_SYN.aciesPct/100 : t.range*rr, rng2 = trr*trr;
     let bestR = 0, secondR = 0;
     sim.enemies.forEach(e=>{
+      if(e.fly && CASTRA_P_FLY.cantHit.indexOf(t.type)>=0) return;   // voetvolk en ruiters kunnen niet bij vliegers
       const dx=e.x-t.cx, dy=e.y-t.cy;
       if(dx*dx+dy*dy <= rng2){
         const md = t.tgt;
@@ -806,7 +873,7 @@ function castraPStep(sim){
         cand.sort((a,b)=>b.prog-a.prog || a.id-b.id);                         // de vijand die het dichtst bij het fort is eerst
         cand.slice(0, Math.max(1, sim.fortMulti||1)).forEach(tgt=>{
           sim.fortShots++;
-          let d = Math.max(1, Math.floor(tgt.maxHp*sim.fortPm/1000)), big = false;
+          let d = Math.max(1, Math.floor(castraPHpRef(tgt)*sim.fortPm/1000)), big = false;   // een baas: maar een deel (castraPHpRef)
           if(sim.fortBallista && sim.fortShots % sim.fortBallista === 0){ d *= 3; big = true; }           // de ballista: een zware bout
           tgt.hp -= d; sim.stat.fort = (sim.stat.fort||0) + d; sim.events.push({ k:"fort", e:tgt.id, dmg:d, big });
         });
@@ -814,6 +881,7 @@ function castraPStep(sim){
       }
     }
   }
+  if(sim.bossOn) castraPBossStep(sim);   // bazen: fases bij 66% en 33%
   // doden en doorbraken
   const alive = [];
   sim.enemies.forEach(e=>{
@@ -822,8 +890,8 @@ function castraPStep(sim){
       // bij het fort: blijven staan en inhakken tot hij verslagen is
       const F = CASTRA_P_FORT;
       if(!e.atFort){ e.atFort = true; e.prog = sim.paths[e.lane||0].len-1-F.stop; { const p = castraPPos(sim.paths[e.lane||0], e.prog); e.x = p[0]; e.y = p[1]; } e.fh = F.hitEvery>>1; sim.leaked++; sim.stat.leaks.push({ role:e.role||null, type:e.type, wave:sim.wave }); sim.events.push({ k:"atFort", e:e.id }); }
-      if(--e.fh <= 0){ e.fh = F.hitEvery; const d = sim.aegis > sim.tick ? 0 : F.hit*(e.type==="myth"?F.mythMul:1) + (e.role ? CASTRA_P_ROLES[e.role].leak*F.roleHit : 0); sim.fortHp -= d; sim.events.push({ k:d ? "fortHit" : "aegisHit", e:e.id, dmg:d });
-        if(sim.fortBurnPm){ const b = Math.max(1, Math.floor(e.maxHp*sim.fortBurnPm/1000)); e.hp -= b; sim.stat.fort = (sim.stat.fort||0) + b; sim.events.push({ k:"burn", e:e.id, dmg:b }); } }   // kokende olie van de muur
+      if(--e.fh <= 0){ e.fh = F.hitEvery; const d = sim.aegis > sim.tick ? 0 : (F.hit*(e.type==="myth"?F.mythMul:1) + (e.role ? CASTRA_P_ROLES[e.role].leak*F.roleHit : 0)) * (e.boss ? CASTRA_P_BOSS.fortMul : 1); sim.fortHp -= d; sim.events.push({ k:d ? "fortHit" : "aegisHit", e:e.id, dmg:d });
+        if(sim.fortBurnPm){ const b = Math.max(1, Math.floor(castraPHpRef(e)*sim.fortBurnPm/1000)); e.hp -= b; sim.stat.fort = (sim.stat.fort||0) + b; sim.events.push({ k:"burn", e:e.id, dmg:b }); } }   // kokende olie van de muur
       alive.push(e);
     }
     else if(e.prog >= sim.paths[e.lane||0].len-1){ sim.baseHp -= (e.type==="myth"?2:1) + (e.role ? CASTRA_P_ROLES[e.role].leak : 0); sim.leaked++; sim.stat.leaks.push({ role:e.role||null, type:e.type, wave:sim.wave }); sim.events.push({ k:"leak", e:e.id }); }

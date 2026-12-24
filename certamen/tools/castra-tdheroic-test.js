@@ -7,6 +7,7 @@ let fails = 0, checks = 0; const ok = (c, m)=>{ checks++; if(!c){ fails++; conso
 run(`CASTRA = castraNewState(); CASTRA.dev = true; function msn(id){ return CASTRA_P_MISSIONS.find(m=>m.id===id); }`);
 
 console.log("1. de zwaardere kopie");
+const BOSS = R(`Object.keys(CASTRA_P_BOSS.list)`);
 { const r = R(`(function(){ const out = []; CASTRA_P_MISSIONS.forEach(m=>{ const before = JSON.stringify(m), H = castraHeroicMission(m), f = castraHeroicFactor(m);
     const last = m.waves[m.waves.length-1], ex = H.waves[H.waves.length-1];
     out.push({ id:m.id, same:JSON.stringify(m)===before, heroic:H.heroic===true, sameId:H.id===m.id, waves:[m.waves.length, H.waves.length], f, hp:[m.hpMult, H.hpMult],
@@ -15,7 +16,8 @@ console.log("1. de zwaardere kopie");
   ok(r.every(x=>x.heroic && x.sameId), "kopie met heroic:true en dezelfde id (sterren tellen mee)");
   ok(r.every(x=>x.waves[1]===x.waves[0]+1), "één extra golf");
   ok(r.every(x=>x.more), "extra golf = de laatste, meer vijanden, 2 levels hoger");
-  ok(r.every(x=>x.f>=1 && x.hp[1] >= x.hp[0]), "vijanden zijn minstens even sterk ("+r.map(x=>x.id+" ×"+x.f).join(", ")+")");
+  ok(r.every(x=>x.f>=1 || BOSS.indexOf(x.id)>=0), "vijanden zijn minstens even sterk, behalve waar een baas de missie al zwaarder maakt ("+r.map(x=>x.id+" ×"+x.f).join(", ")+")");
+  ok(r.every(x=>x.f>0.5 && x.f<=2.5), "factor tussen 0,5 en 2,5");
   ok(r.every(x=>x.rw), "beloning ×1,5");
 }
 console.log("2. pas na een gewonnen missie");
