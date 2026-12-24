@@ -10,12 +10,22 @@
   const MAP = { file: "assets/middle-earth-map.jpg", w: 2000, h: 1091 };
   /* id, naam, [x, y], regio, aliassen (kleine letters, deelstring-match), optioneel: fictional (campagne-eigen plaats) */
   const P = (id, name, x, y, region, alias, extra) => Object.assign({ id: id, name: name, x: x, y: y, region: region, alias: alias || [] }, extra || {});
-  /* Detailkaarten om in te zoomen: Midden-aarde -> Breeland -> Bree. De afbeeldingen zijn niet van ons en staan daarom niet in de openbare repo,
+  /* Detailkaarten om in te zoomen: Midden-aarde -> streek (Breeland, Trollshaws, ...) -> plek (Bree, Rivendell, ...). De afbeeldingen zijn niet van ons en staan daarom niet in de openbare repo,
      maar in de database (dnd/maps/{db}/img, alleen voor ingelogde spelers). parent + at: de knop "Open kaart" staat bij die plaats op de bovenliggende kaart.
      spots (alleen op de Bree-kaart): plekken waarop de PC's worden aangewezen op basis van hun locatie in de Stand; gate: de locatie moet in dit dorp liggen. */
   const S = (name, x, y, alias) => ({ name: name, x: x, y: y, alias: alias });
   const DETAIL = {
+    shire: { name: "De Shire", w: 1024, h: 768, parent: "middenaarde", at: "hobbiton", db: "shire" },
     breeland: { name: "Breeland", w: 1280, h: 1024, parent: "middenaarde", at: "bree", db: "breeland" },
+    northdowns: { name: "North Downs", w: 1024, h: 768, parent: "middenaarde", at: "fornost", db: "northdowns" },
+    lonelands: { name: "Lone-lands", w: 1024, h: 768, parent: "middenaarde", at: "weathertop", db: "lonelands" },
+    trollshaws: { name: "Trollshaws", w: 1024, h: 768, parent: "middenaarde", at: "trollshaws", db: "trollshaws" },
+    misty: { name: "Misty Mountains", w: 1024, h: 768, parent: "middenaarde", at: "hoge_pas", db: "misty" },
+    anduin: { name: "Vales of Anduin", w: 1024, h: 768, parent: "middenaarde", at: "anduin_vales", db: "anduin" },
+    rivendell: { name: "Rivendell", w: 1434, h: 1080, parent: "trollshaws", at: "rivendell", db: "rivendell", gate: ["rivendell", "imladris"], spots: [
+      S("Het Laatste Gastvrije Huis", 996, 638, ["rivendell", "imladris"])
+    ] },
+    meadhollow: { name: "Grimbeorns huis", w: 1024, h: 768, parent: "anduin", at: "carrock", db: "meadhollow" },
     bree: { name: "Bree", w: 1280, h: 1280, parent: "breeland", at: "bree", db: "bree", gate: ["bree", "prancing pony"], spots: [
       S("The Prancing Pony", 510, 540, ["prancing pony", "dansende pony", "gelagkamer"]),
       S("Wolfskuil", 566, 80, ["wolfskuil", "wolf pit"]),
@@ -37,29 +47,29 @@
     ] }
   };
   const PLACES = [
-    P("rivendell", "Rivendell (Imladris)", 974, 293, "REG-RIVENDELL", ["rivendell", "imladris", "last homely house", "gastvrije huis", "laatste gastvrije"]),
+    P("rivendell", "Rivendell (Imladris)", 974, 293, "REG-RIVENDELL", ["rivendell", "imladris", "last homely house", "gastvrije huis", "laatste gastvrije"], { also: { trollshaws: [850, 195], rivendell: [995, 640], misty: [285, 610] } }),
     P("bree", "Bree", 736, 312, "REG-ERIADOR", ["bree", "prancing pony", "dansende pony"], { also: { breeland: [625, 590] } }),
-    P("hobbiton", "De Shire (Hobbiton)", 655, 330, "REG-SHIRE", ["shire", "hobbiton", "bag end", "hobbitstee", "bij de waterkant"]),
+    P("hobbiton", "De Shire (Hobbiton)", 655, 330, "REG-SHIRE", ["shire", "hobbiton", "bag end", "hobbitstee", "bij de waterkant"], { also: { shire: [486, 428] } }),
     P("grey_havens", "Grey Havens (Mithlond)", 530, 293, "REG-ERIADOR", ["grey havens", "mithlond", "grijze havens"]),
-    P("weathertop", "Weathertop (Amon Sûl)", 858, 286, "REG-ERIADOR", ["weathertop", "amon sul", "amon sûl", "windbergen"]),
-    P("weather_hills", "De Weather Hills", 800, 285, "REG-ERIADOR", ["weather hills", "weerheuvels"]),
-    P("last_bridge", "De Last Bridge (Hoarwell)", 892, 292, "REG-ERIADOR", ["last bridge", "laatste brug", "hoarwell", "mitheithel"]),
-    P("ford_bruinen", "De Ford van Bruinen", 960, 302, "REG-RIVENDELL", ["ford of bruinen", "ford van bruinen", "bruinen", "loudwater", "doorwaadbare plaats"]),
-    P("fornost", "Fornost", 735, 232, "REG-ERIADOR", ["fornost", "norbury"]),
+    P("weathertop", "Weathertop (Amon Sûl)", 858, 286, "REG-ERIADOR", ["weathertop", "amon sul", "amon sûl", "windbergen"], { also: { lonelands: [320, 332] } }),
+    P("weather_hills", "De Weather Hills", 800, 285, "REG-ERIADOR", ["weather hills", "weerheuvels"], { also: { lonelands: [385, 243] } }),
+    P("last_bridge", "De Last Bridge (Hoarwell)", 892, 292, "REG-ERIADOR", ["last bridge", "laatste brug", "hoarwell", "mitheithel"], { also: { lonelands: [956, 438], trollshaws: [300, 320] } }),
+    P("ford_bruinen", "De Ford van Bruinen", 960, 302, "REG-RIVENDELL", ["ford of bruinen", "ford van bruinen", "bruinen", "loudwater", "doorwaadbare plaats"], { also: { trollshaws: [660, 318] } }),
+    P("fornost", "Fornost", 735, 232, "REG-ERIADOR", ["fornost", "norbury"], { also: { northdowns: [215, 165] } }),
     P("tharbad", "Tharbad", 770, 445, "REG-ERIADOR", ["tharbad"]),
-    P("midgewater", "Midgewater-moeras", 778, 293, "REG-ERIADOR", ["midgewater", "muggenmoeras"]),
-    P("trollshaws", "De Trollshaws", 940, 290, "REG-ERIADOR", ["trollshaws", "trollenbossen", "east bridge"]),
-    P("drie_elzen", "Huis van de Drie Elzen", 895, 309, "REG-ERIADOR", ["drie elzen", "three elms", "huis van de drie"], { fictional: true }),
-    P("oude_brug", "De oude brug en de holle wilg", 913, 317, "REG-ERIADOR", ["de oude brug", "oude brug", "holle wilg"], { fictional: true }),
-    P("schaapskooi", "De oude schaapskooi", 929, 309, "REG-ERIADOR", ["schaapskooi"], { fictional: true }),
-    P("wachttoren", "De gebroken wachttoren", 943, 318, "REG-ERIADOR", ["gebroken wachttoren"], { fictional: true }),
-    P("hoge_pas", "De Hoge Pas", 1050, 268, "REG-MISTY", ["hoge pas", "high pass", "bergpas"]),
+    P("midgewater", "Midgewater-moeras", 778, 293, "REG-ERIADOR", ["midgewater", "muggenmoeras"], { also: { breeland: [955, 665] } }),
+    P("trollshaws", "De Trollshaws", 940, 290, "REG-ERIADOR", ["trollshaws", "trollenbossen", "east bridge"], { also: { trollshaws: [420, 255] } }),
+    P("drie_elzen", "Huis van de Drie Elzen", 895, 309, "REG-ERIADOR", ["drie elzen", "three elms", "huis van de drie"], { fictional: true , also: { trollshaws: [335, 362] } }),
+    P("oude_brug", "De oude brug en de holle wilg", 913, 317, "REG-ERIADOR", ["de oude brug", "oude brug", "holle wilg"], { fictional: true , also: { trollshaws: [420, 392] } }),
+    P("schaapskooi", "De oude schaapskooi", 929, 309, "REG-ERIADOR", ["schaapskooi"], { fictional: true , also: { trollshaws: [498, 362] } }),
+    P("wachttoren", "De gebroken wachttoren", 943, 318, "REG-ERIADOR", ["gebroken wachttoren"], { fictional: true , also: { trollshaws: [568, 396] } }),
+    P("hoge_pas", "De Hoge Pas", 1050, 268, "REG-MISTY", ["hoge pas", "high pass", "bergpas"], { also: { misty: [800, 480] } }),
     P("gundabad", "Mount Gundabad", 1000, 128, "REG-MISTY", ["gundabad"]),
     P("moria", "Moria (Khazad-dûm)", 925, 432, "REG-MISTY", ["moria", "khazad", "dimrill", "nimrodel"]),
     P("dimrill", "Dimrill Dale", 1030, 415, "REG-MISTY", ["dimrill dale", "azanulbizar"]),
-    P("carrock", "De Carrock", 1095, 258, "REG-ANDUIN", ["carrock", "beorns", "beorn"]),
-    P("anduin_vales", "De Vales van Anduin", 1068, 340, "REG-ANDUIN", ["vales of anduin", "vales van anduin", "anduin", "oude voorde", "old ford", "overtocht"]),
-    P("gladden", "Gladden Fields", 1122, 372, "REG-ANDUIN", ["gladden", "loeg ningloron", "irisbloem"]),
+    P("carrock", "De Carrock", 1095, 258, "REG-ANDUIN", ["carrock", "beorns", "beorn"], { also: { anduin: [575, 131] } }),
+    P("anduin_vales", "De Vales van Anduin", 1068, 340, "REG-ANDUIN", ["vales of anduin", "vales van anduin", "anduin", "oude voorde", "old ford", "overtocht"], { also: { anduin: [665, 375] } }),
+    P("gladden", "Gladden Fields", 1122, 372, "REG-ANDUIN", ["gladden", "loeg ningloron", "irisbloem"], { also: { anduin: [515, 432] } }),
     P("lorien", "Lothlórien", 1028, 490, "REG-ANDUIN", ["lorien", "lórien", "lothlorien", "lothlórien", "caras galadhon"]),
     P("mirkwood", "Mirkwood (Greenwood the Great)", 1180, 262, "REG-MIRKWOOD", ["mirkwood", "greenwood", "demsterwoud", "boswachters van", "woudland"]),
     P("dol_guldur", "Dol Guldur", 1152, 458, "REG-MIRKWOOD", ["dol guldur", "emyn duir", "necromancer", "buitenpost"]),

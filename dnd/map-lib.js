@@ -75,10 +75,16 @@
       m.spots.forEach(sp => sp.alias.forEach(a => { a = lc(a); if (a.length > bl && t.indexOf(a) >= 0) { best = sp; bl = a.length; } }));
       return { spot: best };
     }
+    /* de keten van de hoofdkaart naar deze kaart (via parent) */
+    function chain(mapId) { const out = []; for (let k = mapId; k && maps[k] && out.indexOf(k) < 0; k = maps[k].parent) out.unshift(k); return out; }
+    /* de knoppen boven de kaart: de keten naar de huidige kaart plus de kaarten die daar direct onder hangen */
+    function navFor(mapId) { return chain(mapId).concat(mapIds.filter(k => maps[k].parent === mapId)); }
+    /* welke detailkaarten je vanaf een plaats kunt openen (niet de huidige kaart of een kaart erboven) */
+    function openFrom(mapId, placeId) { const up = chain(mapId); return mapIds.filter(k => maps[k].at === placeId && up.indexOf(k) < 0); }
     /* de kaart waarop een plaats (of regiopunt) het eerst te zien is */
     const mapOf = p => (p && p.map) || start;
     return { def: def, maps: maps, mapIds: mapIds, start: start, MAP: maps[start], PLACES: PLACES, REGIONS: REGIONS, byId: byId, ids: PLACES.map(p => p.id),
-      pos: pos, spotOf: spotOf, placesOn: placesOn, norm: norm, mapOf: mapOf, resolvePlace: resolvePlace, determinePlace: determinePlace, planVisit: planVisit };
+      pos: pos, spotOf: spotOf, chain: chain, navFor: navFor, openFrom: openFrom, placesOn: placesOn, norm: norm, mapOf: mapOf, resolvePlace: resolvePlace, determinePlace: determinePlace, planVisit: planVisit };
   }
 
   /* Midden-aarde: de bestaande gegevens van map-data.js (één kaart) als definitie */
