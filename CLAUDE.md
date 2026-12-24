@@ -222,6 +222,9 @@ spelregels, features of het datamodel raakt:
   (`{p,k,c}`, geen leerlingnamen; geschreven door `castraHelpSync()` in
   `certamen/castra-latin.js`, getoond door `tpRenderCastraAnalytics()` in
   `certamen/games.js`). Zelfde afweging als de rest: wereld-schrijfbaar zonder auth.
+  De weekranglijst van Obsidio (eindeloze belegering, `certamen/castra-tdobsidio.js`, live sinds 2026-12-24) staat in
+  `castraObsidio/{KLAS}/{week}/{leerlingcode} = {n, w, k, t}`: per klas leesbaar, alleen een betere run mag een oude
+  overschrijven, wissen kan niet (rules in `certamen/database.rules.json`, test `certamen/tools/castra-obsidio-rules-test.js`).
 - Docentlijsten in Ludus/Agora: `latijn/ludus` en `grieks/agora` tonen voor een
   ingelogde leerling de gedeelde Certamen-woordenlijsten van de eigen klas
   (`klascodes/{KLAS}/wordlists`, lang la resp. el) als "Docent: …"-set; lokaal

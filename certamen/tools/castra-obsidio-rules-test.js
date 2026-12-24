@@ -1,10 +1,9 @@
-/* Test van de Obsidio-regels (castraObsidio) in certamen/database.rules.proposed.json, met dezelfde kleine regel-interpreter als
+/* Test van de Obsidio-regels (castraObsidio) in certamen/database.rules.json, met dezelfde kleine regel-interpreter als
    tools/castra-colo-rules-test.js (geen Firebase-emulator). node tools/castra-obsidio-rules-test.js
    Controleer na het publiceren ook in de Console -> Realtime Database -> Regels -> Simulator. */
 String.prototype.matches = function(re){ return re.test(String(this)); };   // Firebase-stringmethode
 const fs = require("fs"), path = require("path");
-// Leest het VOORSTEL (database.rules.proposed.json) zolang de Obsidio-regels nog niet live staan; daarna dezelfde inhoud als database.rules.json.
-const RULES = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "database.rules.proposed.json"), "utf8")).rules;
+const RULES = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "database.rules.json"), "utf8")).rules;   // live sinds 2026-12-24
 
 class Snap {
   constructor(root, p){ this.root = root; this.p = p; }
