@@ -540,7 +540,7 @@ function castraPSim(mission, towerSoldiers){
   const paths = castraPPaths(mission.map), path = paths[0];
   const sim = {
     mission, path, paths, gates: castraPViaInfo(mission.map), gateSched:null, viaOn:false, spawnN:0, tick:0, rng: castraRng(mission.seed), baseHp: CASTRA_P.baseHp, wave:-1, waveActive:false,
-    queue:[], enemies:[], towers:[], hero:null, traps:[], upOn:false, aurum:0, upQ:[], standards:[], pw:{}, pwQ:[], aegis:0, blockOn:false, nextId:1, kills:0, leaked:0, over:null, events:[],
+    queue:[], enemies:[], towers:[], hero:null, traps:[], upOn:false, aurum:0, upQ:[], earlyQ:false, standards:[], pw:{}, pwQ:[], aegis:0, blockOn:false, nextId:1, kills:0, leaked:0, over:null, events:[],
     stat:{ dmg:{}, prev:0, heal:0, pers:0, imp:0, muri:0, leaks:[] },      // gevechtsstatistiek voor het rapport (geen invloed op de uitkomst)
     cmdOn:false, energy:0, cmd:{ impete:0, state:0 }, cmdQ:[], cmdLog:[],      // bevelen (alleen aan in solo-gevechten, zie castraBStart)
     fortOn: !mission.endless && mission.id!=="legio" && mission.fort!==false, fortHp:null, fortMax:0, fortPm:CASTRA_P_FORT.pm, fortCd:0,
@@ -649,6 +649,7 @@ function castraPStep(sim){
   while(sim.upQ.length){ const q = sim.upQ.shift(), t = sim.towers.find(x=>x.id===q.t), c = t && castraPUpCost(t);
     if(t && c!=null && sim.aurum >= c){ sim.aurum -= c; t.up = (t.up||0)+1; t.upSpent = (t.upSpent||0)+c; if(q.spec && t.up===CASTRA_P_UP.max) t.spec = q.spec; castraPUpApply(t); sim.stat.up = (sim.stat.up||0)+1; sim.events.push({ k:"up", t:t.id, lvl:t.up, spec:t.spec||null }); } }
   if(sim.pwQ.length) castraPPowerStep(sim);
+  if(sim.earlyQ){ sim.earlyQ = false; castraPEarlyDo(sim); }
   { const aw = sim.mission.autoWaves; if(aw && sim.wave+1 < sim.mission.waves.length && sim.tick >= aw.first + (sim.wave+1)*aw.interval) castraPAutoWave(sim); }
   // spawns
   while(sim.queue.length && sim.queue[0].at <= sim.tick){
@@ -789,6 +790,29 @@ function castraPStep(sim){
   if(sim.baseHp<=0){ sim.baseHp = 0; sim.over = "lose"; return; }
   if(sim.waveActive && !sim.queue.length && !sim.enemies.length){
     sim.waveActive = false;
+    castraPWaveRewards(sim);
+    if(sim.wave >= sim.mission.waves.length-1) sim.over = "win";
+  }
+}
+/* Vroeg starten (zoals "call early" in Kingdom Rush): zodra alle vijanden van de golf op het veld staan, mag je de volgende
+   golf al roepen. Je krijgt de beloningen van de overgeslagen pauze meteen, plus extra goud: hoe meer vijanden er nog lopen,
+   hoe meer. Alleen in solo-missies met goud (sim.upOn). De pauze zelf (bouwen, kaart, Latijnse vraag) sla je wel over. */
+const CASTRA_P_EARLY = { base:5, per:2, max:25 };
+function castraPEarlyOk(sim){ return !!(sim.upOn && !sim.over && sim.waveActive && !sim.queue.length && sim.enemies.length && sim.wave+1 < sim.mission.waves.length && !sim.mission.autoWaves); }
+function castraPEarlyBonus(sim){ return Math.min(CASTRA_P_EARLY.max, CASTRA_P_EARLY.base + CASTRA_P_EARLY.per*sim.enemies.length); }
+function castraPCallEarly(sim){ if(!castraPEarlyOk(sim) || sim.earlyQ) return false; sim.earlyQ = true; return true; }
+function castraPEarlyDo(sim){
+  if(!castraPEarlyOk(sim)) return false;
+  const b = castraPEarlyBonus(sim), w = sim.wave;
+  sim.aurum += b; sim.stat.early = (sim.stat.early||0) + b; sim.stat.earlyN = (sim.stat.earlyN||0) + 1;
+  castraPWaveRewards(sim);
+  sim.waveActive = false; castraPStartWave(sim);
+  sim.events.push({ k:"early", bonus:b, from:w, wave:sim.wave });
+  return true;
+}
+// Beloningen aan het eind van een golf (goud, bevel-energie, herstel van het fort).
+function castraPWaveRewards(sim){
+  {
     if(sim.upOn) sim.aurum += CASTRA_P_UP.wave;
     if(sim.cmdOn) sim.energy = Math.min(CASTRA_P_CMD.energyMax, sim.energy + CASTRA_P_CMD.perWave);
     let rg = 0; sim.towers.forEach(t=>{ if(t.sk) rg += t.sk.regen; });
@@ -797,7 +821,6 @@ function castraPStep(sim){
     if(sim.fortOn && sim.fortRegenPm && sim.fortHp < sim.fortMax){ sim.fortHp = Math.min(sim.fortMax, sim.fortHp + Math.floor(sim.fortMax*sim.fortRegenPm/1000)); sim.baseHp = Math.ceil(sim.fortHp/CASTRA_P_FORT.perLife); sim._bh = sim.baseHp; }   // herstel na een golf
     if(rg && sim.fortOn){ sim.fortHp = Math.min(sim.fortMax, sim.fortHp + rg*CASTRA_P_FORT.perLife); sim.baseHp = Math.ceil(sim.fortHp/CASTRA_P_FORT.perLife); sim._bh = sim.baseHp; }
     else if(rg && sim.baseHp < CASTRA_P.baseHp) sim.baseHp = Math.min(CASTRA_P.baseHp, sim.baseHp + rg);
-    if(sim.wave >= sim.mission.waves.length-1) sim.over = "win";
   }
 }
 // Voor tests: laat de hele missie lopen met vaste torenplaatsing.
