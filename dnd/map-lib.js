@@ -81,10 +81,18 @@
     function navFor(mapId) { return chain(mapId).concat(mapIds.filter(k => maps[k].parent === mapId)); }
     /* welke detailkaarten je vanaf een plaats kunt openen (niet de huidige kaart of een kaart erboven) */
     function openFrom(mapId, placeId) { const up = chain(mapId); return mapIds.filter(k => maps[k].at === placeId && up.indexOf(k) < 0); }
+    /* mag deze kaart getoond worden? Zonder unlock altijd; anders pas als een van die plaatsen bezocht is (seen = {plaats-id: ...}),
+       een PC er nu is (locs = locatieteksten), of een kaart eronder open is */
+    function unlocked(mapId, seen, locs) {
+      const m = maps[mapId]; if (!m) return false; if (!m.unlock) return true;
+      if (m.unlock.some(id => seen && seen[id])) return true;
+      if (m.gate && (locs || []).some(l => spotOf(mapId, l))) return true;
+      return mapIds.some(k => maps[k].parent === mapId && maps[k].unlock && unlocked(k, seen, locs));
+    }
     /* de kaart waarop een plaats (of regiopunt) het eerst te zien is */
     const mapOf = p => (p && p.map) || start;
     return { def: def, maps: maps, mapIds: mapIds, start: start, MAP: maps[start], PLACES: PLACES, REGIONS: REGIONS, byId: byId, ids: PLACES.map(p => p.id),
-      pos: pos, spotOf: spotOf, chain: chain, navFor: navFor, openFrom: openFrom, placesOn: placesOn, norm: norm, mapOf: mapOf, resolvePlace: resolvePlace, determinePlace: determinePlace, planVisit: planVisit };
+      pos: pos, spotOf: spotOf, unlocked: unlocked, chain: chain, navFor: navFor, openFrom: openFrom, placesOn: placesOn, norm: norm, mapOf: mapOf, resolvePlace: resolvePlace, determinePlace: determinePlace, planVisit: planVisit };
   }
 
   /* Midden-aarde: de bestaande gegevens van map-data.js (één kaart) als definitie */

@@ -509,7 +509,7 @@ header>span{display:flex;align-items:center}
 <script src="sprekers.js?v=1"></script>
 <script src="items.js?v=8"></script>
 <script src="voorraad.js?v=2"></script>
-<script src="map-data.js?v=6"></script>
+<script src="map-data.js?v=7"></script>
 <script src="settings-canon.js?v=2"></script>
 <script src="settings-factory.js?v=1"></script>
 <script src="settings-spec.js?v=1"></script>
@@ -535,7 +535,7 @@ header>span{display:flex;align-items:center}
 <script src="settings-swtor.js?v=2"></script>
 <script src="settings-avatar.js?v=3"></script>
 <script src="settings-harrypotter.js?v=1"></script>
-<script src="map-lib.js?v=3"></script>
+<script src="map-lib.js?v=4"></script>
 <script src="settings-maps.js?v=3"></script>
 <script src="settings-editor.js?v=2"></script>
 <script src="settings-icons.js?v=1"></script>
@@ -2282,9 +2282,15 @@ function mapPcHtml(spot,pcs){
   const g=pcs.list.find(x=>x.spot.name===spot); if(!g) return mapLooseHtml(pcs);
   return '<h3>📍 '+esc(spot)+'</h3>'+g.pcs.map(p=>'<div class="card ppl">'+avatar(p.name)+'<div><b>'+esc(p.name)+'</b><br><small>'+esc(p.loc)+'</small></div></div>').join('')+mapLooseHtml(pcs);
 }
+/* detailkaarten zijn pas te zien als de groep er geweest is */
+function mapOpen(id){
+  const L=MapL(); if(!L||!L.unlocked) return true;
+  const seen=Object.assign({},(mapData&&mapData.visited)||{}), c=mapData&&mapData.current&&mapData.current.id; if(c) seen[c]=true;
+  return L.unlocked(id,seen,Object.values(getState().pcs||{}).map(p=>p&&p.location));
+}
 /* de kaart die nu getoond wordt (eigen keuze, anders die van de huidige plek, anders de beginkaart) */
 function mapCurId(){
-  const L=MapL(); if(!L) return null; if(mapView.map&&L.maps[mapView.map]) return mapView.map;
+  const L=MapL(); if(!L) return null; if(mapView.map&&L.maps[mapView.map]&&mapOpen(mapView.map)) return mapView.map;
   const c=mapData&&mapData.current&&mapPlaceOf(mapData.current.id); return c?L.mapOf(c):L.start;
 }
 function mapInfoHtml(id){
@@ -2292,7 +2298,7 @@ function mapInfoHtml(id){
   const vis=(mapData&&mapData.visited&&mapData.visited[id])||null;
   let h='<h3>📍 '+esc(pl.name)+'</h3><small style="color:var(--mute)">'+(vis?'bezocht'+(vis.n>1?' ('+vis.n+'×)':'')+(vis.first?' · eerste keer '+esc(fmtD(vis.first)):''):'nog niet bezocht')+'</small>';
   if(pl.zoom&&L&&L.maps[pl.zoom]&&pl.zoom!==mapCurId()) h+='<div class="row" style="margin:6px 0"><button class="b alt sm" data-mapgo="'+esc(pl.zoom)+'" data-mapfocus="'+esc(pl.id)+'" type="button">🔍 Open kaart: '+esc(L.maps[pl.zoom].name)+'</button></div>';
-  L.openFrom(mapCurId(),id).forEach(k=>{h+='<div class="row" style="margin:6px 0"><button class="b alt sm" data-mapgo="'+esc(k)+'" type="button">🔍 Open kaart: '+esc(L.maps[k].name)+'</button></div>'});
+  L.openFrom(mapCurId(),id).filter(mapOpen).forEach(k=>{h+='<div class="row" style="margin:6px 0"><button class="b alt sm" data-mapgo="'+esc(k)+'" type="button">🔍 Open kaart: '+esc(L.maps[k].name)+'</button></div>'});
   const here=Object.entries(locs).filter(([k,l])=>l&&((vis&&vis.locs&&vis.locs[k])||((L.resolvePlace({name:l.name})||{}).id===id))).slice(0,6);
   here.forEach(([k,l])=>{h+=(l.img?'<img class="locimg" src="'+l.img+'" data-zoom="loc:'+k+'" alt="">':'')+'<div style="font-size:14px"><b>'+esc(l.name)+'</b>'+(l.desc?'<br>'+esc(l.desc):'')+'</div>'});
   const ppl=Object.values(wNpcs).filter(n=>n&&n.introduced===true&&n.status!=='deceased'&&((mapNpcPlace(n)||{}).id===id));
@@ -2372,12 +2378,12 @@ function mapDrawPins(){
     const id='pc:'+g.spot.name, who=g.pcs.map(p=>firstName(p.name)).join(' · ');
     return '<button class="pin pinpc'+(id===mapSel?' sel':'')+'" data-pid="'+esc(id)+'" style="left:'+(g.spot.x/m.w*100)+'%;top:'+(g.spot.y/m.h*100)+'%" title="'+esc(g.spot.name)+': '+esc(who)+'"><i></i><b>'+esc(who)+'</b></button>';
   }).join('');
-  const nav=$('#mapnav'); if(nav) nav.innerHTML=L.mapIds.length>1?(L.maps[mid].parent!==undefined||L.mapIds.some(k=>L.maps[k].parent)?L.navFor(mid):L.mapIds).map(k=>'<button class="b alt sm'+(k===mid?' on':'')+'" data-mapgo="'+esc(k)+'" type="button">'+esc(L.maps[k].name)+'</button>').join(''):'';
+  const nav=$('#mapnav'), tabs=(L.mapIds.some(k=>L.maps[k].parent)?L.navFor(mid):L.mapIds).filter(mapOpen); if(nav) nav.innerHTML=tabs.length>1?tabs.map(k=>'<button class="b alt sm'+(k===mid?' on':'')+'" data-mapgo="'+esc(k)+'" type="button">'+esc(L.maps[k].name)+'</button>').join(''):'';
   const inf=$('#mapinfo'); if(inf) inf.innerHTML=String(mapSel||'').indexOf('pc:')===0?mapPcHtml(mapSel.slice(3),pcs):mapInfoHtml(mapSel)+mapLooseHtml(pcs);
 }
 /* naar een andere kaart van de setting; eventueel gecentreerd op een plaats */
 function mapSwitch(id,focus){
-  const L=MapL(); if(!L||!L.maps[id]) return; mapView.map=id; mapView.init=false;
+  const L=MapL(); if(!L||!L.maps[id]||!mapOpen(id)) return; mapView.map=id; mapView.init=false;
   const img=$('#mapimg'); if(img) img.src=mapSrc(id); mapDrawPins();
   const go=()=>{ mapStart(); mapView.party=mapPartyId(); mapView.init=true; if(focus&&mapPlaceOf(focus)&&L.pos(mapPlaceOf(focus),id)) mapCenter(focus,mapPartyScale()); };
   if(img&&!img.complete) img.onload=go; else go();

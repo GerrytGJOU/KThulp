@@ -16,10 +16,19 @@ t("knoppen boven de kaart", () => {
   ok(L.navFor("bree").join() === "middenaarde,breeland,bree", L.navFor("bree").join());
   ok(L.navFor("trollshaws").join() === "middenaarde,trollshaws,rivendell", L.navFor("trollshaws").join());
   ok(L.navFor("middenaarde").indexOf("rivendell") < 0 && L.navFor("middenaarde").length === 11);
-  ok(L.navFor("caras").join() === "middenaarde,lorien,caras"); ok(L.openFrom("middenaarde", "lorien").join() === "lorien,caras");
+  ok(L.navFor("caras").join() === "middenaarde,lorien,caras"); ok(L.openFrom("middenaarde", "lorien").join() === "lorien");
   ok(L.openFrom("middenaarde", "bree").join() === "breeland,bree"); ok(L.openFrom("breeland", "bree").join() === "bree"); ok(L.openFrom("bree", "bree").length === 0);
 });
 t("alle extra pins vallen binnen hun kaart", () => L.PLACES.forEach(p => Object.keys(p.also || {}).forEach(k => { const m = L.maps[k], a = p.also[k]; ok(m && a[0] > 0 && a[0] < m.w && a[1] > 0 && a[1] < m.h, p.id + " op " + k); })));
+t("kaarten pas zichtbaar na een bezoek", () => {
+  const open = (seen, locs) => L.mapIds.filter(k => L.unlocked(k, seen, locs));
+  ok(open({}, []).join() === "middenaarde", open({}, []).join());
+  ok(open({ bree: 1, rivendell: 1, drie_elzen: 1 }, []).sort().join() === "bree,breeland,middenaarde,rivendell,trollshaws", open({ bree: 1, rivendell: 1, drie_elzen: 1 }, []).join());
+  ok(open({ rivendell: 1 }, []).indexOf("misty") < 0, "een buurkaart gaat niet mee open");
+  ok(open({ caras_galadhon: 1 }, []).sort().join() === "caras,lorien,middenaarde");
+  ok(open({}, ["Bree, de markt"]).sort().join() === "bree,breeland,middenaarde", "PC ter plaatse opent de kaart");
+  L.mapIds.slice(1).forEach(k => L.maps[k].unlock.forEach(id => ok(L.byId[id], k + ": onbekende plaats " + id)));
+});
 t("Rivendell wijst elke PC daar aan", () => { ok(L.spotOf("rivendell", "Rivendell, de stallen").spot); ok(L.spotOf("rivendell", "Bree, de stal") === null); });
 t("Bree staat op Midden-aarde en op Breeland", () => { const b = L.byId.bree; ok(L.pos(b, "middenaarde") && L.pos(b, "breeland")); ok(!L.pos(b, "bree")); });
 t("locaties in het dorp", () => {

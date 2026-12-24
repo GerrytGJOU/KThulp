@@ -12,28 +12,28 @@
   const P = (id, name, x, y, region, alias, extra) => Object.assign({ id: id, name: name, x: x, y: y, region: region, alias: alias || [] }, extra || {});
   /* Detailkaarten om in te zoomen: Midden-aarde -> streek (Breeland, Trollshaws, ...) -> plek (Bree, Rivendell, ...). De afbeeldingen zijn niet van ons en staan daarom niet in de openbare repo,
      maar in de database (dnd/maps/{db}/img, alleen voor ingelogde spelers). parent + at: de knop "Open kaart" staat bij die plaats op de bovenliggende kaart.
-     spots (alleen op de Bree-kaart): plekken waarop de PC's worden aangewezen op basis van hun locatie in de Stand; gate: de locatie moet in dit dorp liggen. */
+     unlock: de kaart is pas zichtbaar als een van deze plaatsen bezocht is (of een kaart eronder). spots: plekken waarop de PC's worden aangewezen op basis van hun locatie in de Stand; gate: de locatie moet in dit dorp liggen. */
   const S = (name, x, y, alias) => ({ name: name, x: x, y: y, alias: alias });
   const DETAIL = {
-    shire: { name: "De Shire", w: 1024, h: 768, parent: "middenaarde", at: "hobbiton", db: "shire" },
-    breeland: { name: "Breeland", w: 1280, h: 1024, parent: "middenaarde", at: "bree", db: "breeland" },
-    northdowns: { name: "North Downs", w: 1024, h: 768, parent: "middenaarde", at: "fornost", db: "northdowns" },
-    lonelands: { name: "Lone-lands", w: 1024, h: 768, parent: "middenaarde", at: "weathertop", db: "lonelands" },
-    trollshaws: { name: "Trollshaws", w: 1024, h: 768, parent: "middenaarde", at: "trollshaws", db: "trollshaws" },
-    misty: { name: "Misty Mountains", w: 1024, h: 768, parent: "middenaarde", at: "hoge_pas", db: "misty" },
-    anduin: { name: "Vales of Anduin", w: 1024, h: 768, parent: "middenaarde", at: "anduin_vales", db: "anduin" },
-    lorien: { name: "Lothlórien", w: 1024, h: 768, parent: "middenaarde", at: "lorien", db: "lorien" },
-    mirkwood: { name: "Mirkwood", w: 1024, h: 768, parent: "middenaarde", at: "mirkwood", db: "mirkwood" },
-    ironhills: { name: "Iron Hills", w: 1024, h: 768, parent: "middenaarde", at: "iron_hills", db: "ironhills" },
-    caras: { name: "Caras Galadhon", w: 1024, h: 768, parent: "lorien", at: "lorien", db: "caras", gate: ["caras galadhon"], spots: [
+    shire: { name: "De Shire", w: 1024, h: 768, parent: "middenaarde", at: "hobbiton", db: "shire", unlock: ["hobbiton"] },
+    breeland: { name: "Breeland", w: 1280, h: 1024, parent: "middenaarde", at: "bree", db: "breeland", unlock: ["bree", "midgewater"] },
+    northdowns: { name: "North Downs", w: 1024, h: 768, parent: "middenaarde", at: "fornost", db: "northdowns", unlock: ["fornost"] },
+    lonelands: { name: "Lone-lands", w: 1024, h: 768, parent: "middenaarde", at: "weathertop", db: "lonelands", unlock: ["weathertop", "weather_hills", "last_bridge"] },
+    trollshaws: { name: "Trollshaws", w: 1024, h: 768, parent: "middenaarde", at: "trollshaws", db: "trollshaws", unlock: ["trollshaws", "drie_elzen", "oude_brug", "schaapskooi", "wachttoren", "last_bridge", "ford_bruinen"] },
+    misty: { name: "Misty Mountains", w: 1024, h: 768, parent: "middenaarde", at: "hoge_pas", db: "misty", unlock: ["hoge_pas"] },
+    anduin: { name: "Vales of Anduin", w: 1024, h: 768, parent: "middenaarde", at: "anduin_vales", db: "anduin", unlock: ["anduin_vales", "carrock", "gladden", "grimbeorn"] },
+    lorien: { name: "Lothlórien", w: 1024, h: 768, parent: "middenaarde", at: "lorien", db: "lorien", unlock: ["lorien", "dimrill", "caras_galadhon"] },
+    mirkwood: { name: "Mirkwood", w: 1024, h: 768, parent: "middenaarde", at: "mirkwood", db: "mirkwood", unlock: ["mirkwood", "dol_guldur", "eryn_thurin"] },
+    ironhills: { name: "Iron Hills", w: 1024, h: 768, parent: "middenaarde", at: "iron_hills", db: "ironhills", unlock: ["iron_hills"] },
+    caras: { name: "Caras Galadhon", w: 1024, h: 768, parent: "lorien", at: "caras_galadhon", db: "caras", unlock: ["caras_galadhon"], gate: ["caras galadhon"], spots: [
       S("Caras Galadhon", 530, 455, ["caras galadhon"])
     ] },
-    dolguldur: { name: "Dol Guldur", w: 1024, h: 768, parent: "mirkwood", at: "dol_guldur", db: "dolguldur" },
-    rivendell: { name: "Rivendell", w: 1434, h: 1080, parent: "trollshaws", at: "rivendell", db: "rivendell", gate: ["rivendell", "imladris"], spots: [
+    dolguldur: { name: "Dol Guldur", w: 1024, h: 768, parent: "mirkwood", at: "dol_guldur", db: "dolguldur", unlock: ["dol_guldur"] },
+    rivendell: { name: "Rivendell", w: 1434, h: 1080, parent: "trollshaws", at: "rivendell", db: "rivendell", unlock: ["rivendell"], gate: ["rivendell", "imladris"], spots: [
       S("Het Laatste Gastvrije Huis", 996, 638, ["rivendell", "imladris"])
     ] },
-    meadhollow: { name: "Grimbeorns huis", w: 1024, h: 768, parent: "anduin", at: "carrock", db: "meadhollow" },
-    bree: { name: "Bree", w: 1280, h: 1280, parent: "breeland", at: "bree", db: "bree", gate: ["bree", "prancing pony"], spots: [
+    meadhollow: { name: "Grimbeorns huis", w: 1024, h: 768, parent: "anduin", at: "grimbeorn", db: "meadhollow", unlock: ["grimbeorn"] },
+    bree: { name: "Bree", w: 1280, h: 1280, parent: "breeland", at: "bree", db: "bree", unlock: ["bree"], gate: ["bree", "prancing pony"], spots: [
       S("The Prancing Pony", 510, 540, ["prancing pony", "dansende pony", "gelagkamer"]),
       S("Wolfskuil", 566, 80, ["wolfskuil", "wolf pit"]),
       S("Noordpoort", 442, 222, ["noordpoort", "north gate"]),
@@ -74,10 +74,12 @@
     P("gundabad", "Mount Gundabad", 1000, 128, "REG-MISTY", ["gundabad"]),
     P("moria", "Moria (Khazad-dûm)", 925, 432, "REG-MISTY", ["moria", "khazad", "dimrill", "nimrodel"], { also: { lorien: [115, 368] } }),
     P("dimrill", "Dimrill Dale", 1030, 415, "REG-MISTY", ["dimrill dale", "azanulbizar"], { also: { lorien: [215, 432] } }),
+    P("grimbeorn", "Grimbeorns huis", 1106, 250, "REG-ANDUIN", ["grimbeorns huis", "huis van grimbeorn", "grimbeorn's house", "bij grimbeorn", "meadhollow"], { also: { anduin: [690, 62], meadhollow: [632, 418] } }),
     P("carrock", "De Carrock", 1095, 258, "REG-ANDUIN", ["carrock", "beorns", "beorn"], { also: { anduin: [575, 131] } }),
     P("anduin_vales", "De Vales van Anduin", 1068, 340, "REG-ANDUIN", ["vales of anduin", "vales van anduin", "anduin", "oude voorde", "old ford", "overtocht"], { also: { anduin: [665, 375] } }),
     P("gladden", "Gladden Fields", 1122, 372, "REG-ANDUIN", ["gladden", "loeg ningloron", "irisbloem"], { also: { anduin: [515, 432] } }),
-    P("lorien", "Lothlórien", 1028, 490, "REG-ANDUIN", ["lorien", "lórien", "lothlorien", "lothlórien", "caras galadhon"], { also: { lorien: [672, 495], caras: [530, 455] } }),
+    P("caras_galadhon", "Caras Galadhon", 1040, 492, "REG-ANDUIN", ["caras galadhon"], { also: { lorien: [672, 495], caras: [530, 455] } }),
+    P("lorien", "Lothlórien", 1028, 490, "REG-ANDUIN", ["lorien", "lórien", "lothlorien", "lothlórien"], { also: { lorien: [640, 320] } }),
     P("mirkwood", "Mirkwood (Greenwood the Great)", 1180, 262, "REG-MIRKWOOD", ["mirkwood", "greenwood", "demsterwoud", "boswachters van", "woudland"], { also: { mirkwood: [520, 390] } }),
     P("dol_guldur", "Dol Guldur", 1152, 458, "REG-MIRKWOOD", ["dol guldur", "emyn duir", "necromancer", "buitenpost"], { also: { mirkwood: [905, 415], dolguldur: [700, 345] } }),
     P("eryn_thurin", "Eryn Thurin (Silvan-gemeenschap)", 1112, 440, "REG-MIRKWOOD", ["eryn thurin", "tawarwaith"], { fictional: true, also: { mirkwood: [420, 448] } }),
