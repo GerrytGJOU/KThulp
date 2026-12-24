@@ -135,11 +135,11 @@ function castraPHeroStep(sim, hitOne){
    Een soldaat houdt 1 vijand tegen, 2 vanaf verbeterniveau II. De held op het veld blokkeert ook 1 vijand (hij raakt niet op).
    Alleen in solo-missies en de wekelijkse uitdaging (sim.blockOn, gezet door castraBStart via castra-tdblock.js). */
 const CASTRA_P_BLOCK = { r:1150, staminaMul:3, every:20, down:100, heroR:900 };
-function castraPBlockCap(t){ return t.hero ? 1 : t.spec==="murus" ? CASTRA_P_SPEC.inf[0].block : 1 + ((t.up||0) >= 2 ? 1 : 0); }
+function castraPBlockCap(t){ return (t.hero ? 1 : t.spec==="murus" ? CASTRA_P_SPEC.inf[0].block : 1 + ((t.up||0) >= 2 ? 1 : 0)) + (t.resBlock||0); }   // resBlock: onderzoek (castra-fabrica.js)
 function castraPBlockStep(sim){
   const B = CASTRA_P_BLOCK, r2 = B.r*B.r, hr2 = B.heroR*B.heroR;
   const blockers = sim.towers.filter(t=>t.type==="inf");
-  blockers.forEach(t=>{ const want = Math.max(10, (t.st.vita||20)*B.staminaMul) * (t.spec==="murus" ? CASTRA_P_SPEC.inf[0].stamina : 1);
+  blockers.forEach(t=>{ const want = Math.max(10, (t.st.vita||20)*B.staminaMul) * (t.spec==="murus" ? CASTRA_P_SPEC.inf[0].stamina : 1) * (100+(t.resSta||0))/100;
     if(t.stamina==null){ t.staminaMax = want; t.stamina = t.staminaMax; t.blk = 0; }
     else if(t.staminaMax!==want){ t.stamina = Math.max(0, t.stamina + want - t.staminaMax); t.staminaMax = want; }   // Schildmuur (specialisatie)
     if(t.downUntil && t.downUntil <= sim.tick){ t.downUntil = 0; t.stamina = t.staminaMax; sim.events.push({ k:"rise", t:t.id }); } });
@@ -738,7 +738,7 @@ function castraPStep(sim){
   const mods = sim.mods || null, rr = mods && mods.rng ? Math.round(1000*mods.rng)/1000 : 1;
   const hitOne = (t, e, mult)=>{
     const m = castraPTypeMul(t.type, e.type), sk = t.sk;
-    let dmg = Math.floor(t.st.impetus*m[0]/m[1]) - Math.floor(e.st.tutela*2/5*(100-sk.pierce)/100);
+    let dmg = Math.floor(t.st.impetus*m[0]/m[1]) - Math.floor(e.st.tutela*2/5*Math.max(0, 100-sk.pierce-(t.resPierce||0))/100);
     dmg = Math.max(1, dmg);
     if(t.buffed) dmg = Math.max(1, Math.floor(dmg*(100+CASTRA_P.buffPct)/100));
     const pct = sk.dmg + t.aura + gsum + (mods && mods.type ? (mods.type[t.type]||0) : 0); if(pct) dmg = Math.max(1, Math.floor(dmg*(100+pct)/100));
@@ -747,6 +747,7 @@ function castraPStep(sim){
     if(sim.cmd.impete>sim.tick){ const b1 = dmg; dmg = Math.max(1, Math.floor(dmg*CASTRA_P_CMD.impeteDmg/100)); sim.stat.imp += dmg-b1; }                                          // Impete!
     if(t.up) dmg = Math.max(1, Math.floor(dmg*(100+CASTRA_P_UP.dmg*t.up)/100));                                                                                                 // verbeterd (castraPUpgrade)
     if(t.spec){ const S = castraPSpecOf(t); if(S && S.dmg) dmg = Math.max(1, Math.floor(dmg*(100+S.dmg)/100)); }                                                                 // specialisatie
+    if(t.resDmg) dmg = Math.max(1, Math.floor(dmg*(100+t.resDmg)/100));                                                                                                         // onderzoek (castra-fabrica.js)
     return Math.max(1, Math.floor(dmg*(mult||1)));
   };
   sim.towers.forEach(t=>{

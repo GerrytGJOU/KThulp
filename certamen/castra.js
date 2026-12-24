@@ -198,6 +198,9 @@ function castraUpgradeBenefit(id, lvl){
     if(1+Math.floor((n-1)/2) > 1+Math.floor((lvl-1)/2)) out.push(`Rekruten met een betere aanleg (de beste van meerdere worpen)`);
     if(n===CASTRA_MED.tier2.dilectus) out.push(`Ook sterkere rekruten (tier 2) in het aanbod — vanaf Praetorium ${CASTRA_MED.tier2.prae}`);
     if(n===CASTRA_MED.tier3.dilectus) out.push(`Ook topbekwame rekruten (tier 3) in het aanbod — vanaf Praetorium ${CASTRA_MED.tier3.prae}`);
+  } else if(id==="fabrica"){
+    out.push(`Onderzoek tot niveau ${Math.min(5, n)} (van de 5)`);
+    if(typeof CASTRA_FAB!=="undefined" && n===CASTRA_FAB.spec.fab) out.push(`Bijzonder onderzoek per soort soldaat (met ${CASTRA_FAB.spec.stars} sterren)`);
   } else if(id==="stabula" || id==="navalia"){
     const info = (typeof castraNeedsInfo==="function") ? castraNeedsInfo(id) : {};
     if(info[n] && info[n].length) out.push(`Ontgrendelt in de troepenbomen: ${esc(info[n].slice(0,5).join(", "))}${info[n].length>5 ? " en "+(info[n].length-5)+" andere" : ""}`);
@@ -549,6 +552,7 @@ function castraOpen(id){
   }
   if(id==="horreum") extra += `<div class="note">${castraLaText("capacitas")}: ${castraWalletCap()}</div>`;
   if(id==="praetorium" && typeof castraFortOpen==="function") extra += `<button class="btn btn-gold" style="min-height:44px;margin:4px 0 6px" onclick="castraFortOpen()">🏰 Het fort versterken</button> `;
+  if(id==="fabrica" && typeof castraFabOpen==="function") extra += lvl>0 ? `<button class="btn btn-gold" style="min-height:44px;margin:4px 0 6px" onclick="castraFabOpen()">⚒️ Onderzoek</button> ` : `<div class="note">Bouw de Fabrica op niveau 1; dan kun je onderzoek doen.</div>`;
   if(id==="contubernia"){
     const list = CASTRA.soldiers.map(s=>{
       const st = castraStats(s), ing = CASTRA_INGENIA.find(i=>i.id===s.ingenium);

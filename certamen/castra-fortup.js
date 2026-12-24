@@ -95,8 +95,8 @@ function castraFortCard(n){
       <div class="cfnl">${esc(n.nl)}</div>${pips}
       <div class="cfeff">Nu: <b>${esc(n.eff(L))}</b>${!done && n.max>1 ? ` · daarna: ${esc(n.eff(L+1))}` : ""}</div>${btn}</div></div>`;
 }
-SCREENS.castraFort = function(){
-  if(!CASTRA) castraLoad();
+// stijl van het fortscherm (ook gebruikt door de Fabrica, castra-fabrica.js)
+function castraFortCss(){
   if(!document.getElementById("castraFortCss")){ const st = document.createElement("style"); st.id = "castraFortCss"; st.textContent = `
 .cfhero{display:flex;gap:14px;align-items:center;padding:12px;border:2px solid var(--hi,#c9a24a);border-radius:12px;background:linear-gradient(#2a2016,#1b150e);margin-bottom:12px}
 .cfhero img{height:120px;filter:drop-shadow(0 4px 6px rgba(0,0,0,.6))}
@@ -118,6 +118,10 @@ SCREENS.castraFort = function(){
 .cfpips{display:flex;gap:3px;margin:2px 0}.cfpips i{flex:1;height:6px;border-radius:3px;background:#1b150e;box-shadow:inset 0 0 0 1px #6b5630}.cfpips i.on{background:linear-gradient(#f4d27a,#c99a1e)}
 .cfwhy{font-size:12px;margin-top:4px;color:#e8a090}
 .cfdone{font-size:14px;color:#7fe08a;font-weight:bold}`; document.head.appendChild(st); }
+}
+SCREENS.castraFort = function(){
+  if(!CASTRA) castraLoad();
+  castraFortCss();
   const S = castraFortStats(), prae = castraLvl("praetorium");
   const res = ["aes","lignum","gloria"].map(r=>`${castraRes(r).icon} ${CASTRA.res[r]||0}`).join("  ·  ");
   const col = (br, title)=>`<div class="cfcol"><h3>${title}</h3>${CASTRA_FORT_NODES.filter(n=>n.br===br).map(castraFortCard).join("")}</div>`;

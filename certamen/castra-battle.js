@@ -30,7 +30,7 @@ SCREENS.castraProelium = function(){
   }).join("");
   H(brand(true)+`
   <div class="scrhead"><button class="back" onclick="castraPLeave()">${iconSVG("shield",20,"currentColor")}</button><h2>⚔️ ${castraLa("proelium_titel")}</h2>${typeof castraStarsTotal==="function" ? `<div style="margin-left:auto;font-size:18px;color:#f4d27a" title="Sterren: ★★★ = het fort hield minstens 90% over, ★★ = minstens 50%">★ ${castraStarsTotal()} / ${CASTRA_P_MISSIONS.length*3}${typeof castraHeroicTotal==="function" && castraHeroicTotal() ? ` · 🏅 ${castraHeroicTotal()}` : ""}</div>` : ""}</div>
-  <button class="btn btn-gold" style="min-height:44px;margin:0 0 8px" onclick="castraPToCamp()">🏕️ Terug naar het kamp</button> <button class="btn" style="min-height:44px;margin:0 0 8px" onclick="castraFortOpen()">🏰 Het fort versterken</button>
+  <button class="btn btn-gold" style="min-height:44px;margin:0 0 8px" onclick="castraPToCamp()">🏕️ Terug naar het kamp</button> <button class="btn" style="min-height:44px;margin:0 0 8px" onclick="castraFortOpen()">🏰 Het fort versterken</button>${typeof castraFabOpen==="function" ? ` <button class="btn" style="min-height:44px;margin:0 0 8px" onclick="castraFabOpen()">⚒️ Onderzoek (Fabrica)</button>` : ""}
   ${typeof castraColoCard==="function"?castraColoCard():""}${cards}${foot()}`);
 };
 function castraPToCamp(){ CASTRA.pos = { x:14, y:5 }; castraSave(); go("castraHome"); }

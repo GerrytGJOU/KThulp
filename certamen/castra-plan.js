@@ -13,7 +13,7 @@
 
 const CASTRA_CAMP_SIZES = [ { lvl:1, cols:16, rows:15 }, { lvl:4, cols:22, rows:18 }, { lvl:7, cols:28, rows:22 }, { lvl:10, cols:32, rows:26 } ];
 // Vanaf welk Castra-niveau een nog niet geplaatst gebouw in de bouwlijst staat (wat niet genoemd is: meteen).
-const CASTRA_BUILD_NEED = { horreum:2, campus:2, dilectus:2, heroum:3, stabula:5, navalia:6 };
+const CASTRA_BUILD_NEED = { horreum:2, campus:2, dilectus:2, heroum:3, stabula:5, fabrica:5, navalia:6 };
 // De gebouwen die de tutorial je laat neerzetten, in deze volgorde (na het Praetorium).
 const CASTRA_TUT_BUILDINGS = ["lignatio","metallum","valetudinarium","contubernia"];
 const CASTRA_PLAN = { on:false, id:null, x:null, y:null, move:false, pick:false, tut:false, list:false };

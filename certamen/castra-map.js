@@ -138,6 +138,7 @@ const CASTRA_BUILDING_ART = {
   stabula:     { fw:2, fh:2, pieces:[ {o:"fence",dx:0,dy:0}, {o:"fence",dx:1,dy:0}, {o:"crate_c",dx:0,dy:1}, {o:"barrel",dx:1,dy:1} ] },
   navalia:     { fw:2, fh:2, pieces:[ {o:"logs",dx:0,dy:0}, {o:"logs",dx:1,dy:0}, {o:"barrel",dx:0,dy:1}, {o:"bucket",dx:1,dy:1} ] },
   principia:   { fw:2, fh:2, pieces:[ {o:"sign",dx:0,dy:0}, {o:"pot",dx:1,dy:0}, {o:"well",dx:0,dy:1}, {o:"barrel",dx:1,dy:1} ] },
+  fabrica:     { fw:2, fh:2, pieces:[ {o:"rock_grey",dx:0,dy:0}, {o:"barrel",dx:1,dy:0}, {o:"logs",dx:0,dy:1}, {o:"crate_b",dx:1,dy:1} ] },
 };
 
 /* ---- gebouwen groeien mee: vanaf niveau 4 en 7 een ander uiterlijk (zelfde voetafdruk en plek) ----
@@ -160,6 +161,7 @@ const CASTRA_TIER_LOOK = {
   dilectus:     [["blue","planks"],    ["blue","tan"]],
   stabula:      [["orange2","dark"],   ["moss","logs"]],
   navalia:      [["blue","logs"],      ["teal","stone"]],
+  fabrica:      [["orange","dark"],    ["orange2","cobble"]],
 };
 function castraBuildingTier(b){
   const L = (typeof CASTRA!=="undefined" && CASTRA && CASTRA.b && CASTRA.b[b.id]) ? (CASTRA.b[b.id].lvl||0) : 0;
