@@ -496,6 +496,45 @@ function castraPLaneFor(sim, q){
   if(!main.length) return G.lanes[0];
   return main[(G.n++) % main.length];
 }
+/* Sluisdeur (cataracta) die je zelf dichtdoet: M.claustra = { lane, at:[x,y] } (alleen solo; sim.clau wordt gezet in castra-tdgate.js).
+   Dicht: vijanden op die baan blijven vóór de deur staan en hakken erop in (zoals bij het fort: 8 per slag); nieuwe vijanden van
+   dezelfde poort nemen, als die er is, de andere weg. Breekt de deur, dan blijft hij open tot het eind van de golf; na elke golf
+   is hij weer heel. Openen en sluiten kan altijd, met een korte wachttijd (cd). */
+const CASTRA_P_CLAU = { hp:400, cd:40, stand:450, gap:300, front:3 };
+function castraPClauMake(sim){
+  const M = CASTRA_P_MAPS[sim.mission.map], C = M && M.claustra; if(!C || !sim.paths[C.lane]) return null;
+  const P = sim.paths[C.lane], cx = C.at[0]*1000+500, cy = C.at[1]*1000+500, inR = (v,a,b)=>v>=Math.min(a,b) && v<=Math.max(a,b);
+  const s = P.seg.find(s=>(s.a[0]===s.b[0] && cx===s.a[0] && inR(cy, s.a[1], s.b[1])) || (s.a[1]===s.b[1] && cy===s.a[1] && inR(cx, s.a[0], s.b[0])));
+  if(!s) return null;
+  return { lane:C.lane, at:C.at.slice(), prog:s.start + Math.abs(cx-s.a[0]) + Math.abs(cy-s.a[1]), hp:CASTRA_P_CLAU.hp, max:CASTRA_P_CLAU.hp, closed:false, broken:false, cdUntil:0 };
+}
+function castraPClauToggle(sim){ const c = sim.clau; if(!c || sim.over || c.broken || sim.clauQ || c.cdUntil > sim.tick) return false; sim.clauQ = true; return true; }
+// Met een dichte deur: een andere weg van dezelfde poort, als die er is.
+const _castraPLaneForClau0 = castraPLaneFor;
+castraPLaneFor = function(sim, q){
+  const L = _castraPLaneForClau0(sim, q), c = sim.clau;
+  if(!c || !c.closed || L!==c.lane || q.gate==null || !sim.gates[q.gate]) return L;
+  const G = sim.gates[q.gate], w = q.w==null ? sim.wave : q.w;
+  const alt = G.lanes.concat(G.cav!=null ? [G.cav] : []).filter(l=>l!==L && castraPLaneOpen(sim.mission, l, w));
+  if(alt.length){ sim.stat.clauRe = (sim.stat.clauRe||0)+1; return alt[0]; }
+  return L;
+};
+// Bewegen met de deur: maximaal tot vlak voor de deur; wie daar staat, hakt erop in.
+function castraPClauMove(sim, e, sp){
+  const c = sim.clau;
+  if(!c || !c.closed || e.lane!==c.lane || e.prog > c.prog - CASTRA_P_CLAU.stand){ e.atGate = false; e.prog += sp; return; }
+  // in een rij voor de deur: de eerste vooraan, elke volgende 0,3 tegel verder terug
+  const cap = Math.max(0, c.prog - CASTRA_P_CLAU.stand - CASTRA_P_CLAU.gap*(c.q||0));
+  e.prog = Math.max(e.prog, Math.min(e.prog + sp, cap)); e.atGate = e.prog >= cap;
+  if(!e.atGate) return; const rank = c.q||0; c.q = rank+1;
+  sim.stat.clauT = (sim.stat.clauT||0)+1;
+  if(rank >= CASTRA_P_CLAU.front) return;      // alleen de voorste drie kunnen bij de deur
+  const F = CASTRA_P_FORT; if(e.gh==null) e.gh = F.hitEvery>>1;
+  if(--e.gh > 0) return; e.gh = F.hitEvery;
+  const d = F.hit*(e.type==="myth"?F.mythMul:1) + (e.role ? CASTRA_P_ROLES[e.role].leak*F.roleHit : 0);
+  c.hp -= d; sim.events.push({ k:"clauHit", e:e.id, dmg:d });
+  if(c.hp<=0){ c.hp = 0; c.closed = false; c.broken = true; sim.stat.clauBreak = (sim.stat.clauBreak||0)+1; sim.events.push({ k:"clauBreak" }); sim.enemies.forEach(o=>{ o.atGate = false; o.gh = null; }); }
+}
 function castraPPos(path, prog){
   const p = Math.min(prog, path.len-1);
   const s = path.seg.find(x=>p < x.start + x.d) || path.seg[path.seg.length-1];
@@ -540,7 +579,7 @@ function castraPSim(mission, towerSoldiers){
   const paths = castraPPaths(mission.map), path = paths[0];
   const sim = {
     mission, path, paths, gates: castraPViaInfo(mission.map), gateSched:null, viaOn:false, spawnN:0, tick:0, rng: castraRng(mission.seed), baseHp: CASTRA_P.baseHp, wave:-1, waveActive:false,
-    queue:[], enemies:[], towers:[], hero:null, traps:[], upOn:false, aurum:0, upQ:[], earlyQ:false, standards:[], pw:{}, pwQ:[], aegis:0, blockOn:false, nextId:1, kills:0, leaked:0, over:null, events:[],
+    queue:[], enemies:[], towers:[], hero:null, traps:[], upOn:false, aurum:0, upQ:[], earlyQ:false, clau:null, clauQ:false, standards:[], pw:{}, pwQ:[], aegis:0, blockOn:false, nextId:1, kills:0, leaked:0, over:null, events:[],
     stat:{ dmg:{}, prev:0, heal:0, pers:0, imp:0, muri:0, leaks:[] },      // gevechtsstatistiek voor het rapport (geen invloed op de uitkomst)
     cmdOn:false, energy:0, cmd:{ impete:0, state:0 }, cmdQ:[], cmdLog:[],      // bevelen (alleen aan in solo-gevechten, zie castraBStart)
     fortOn: !mission.endless && mission.id!=="legio" && mission.fort!==false, fortHp:null, fortMax:0, fortPm:CASTRA_P_FORT.pm, fortCd:0,
@@ -650,6 +689,9 @@ function castraPStep(sim){
     if(t && c!=null && sim.aurum >= c){ sim.aurum -= c; t.up = (t.up||0)+1; t.upSpent = (t.upSpent||0)+c; if(q.spec && t.up===CASTRA_P_UP.max) t.spec = q.spec; castraPUpApply(t); sim.stat.up = (sim.stat.up||0)+1; sim.events.push({ k:"up", t:t.id, lvl:t.up, spec:t.spec||null }); } }
   if(sim.pwQ.length) castraPPowerStep(sim);
   if(sim.earlyQ){ sim.earlyQ = false; castraPEarlyDo(sim); }
+  if(sim.clauQ){ sim.clauQ = false; const c = sim.clau;
+    if(c && !c.broken && c.cdUntil <= sim.tick){ c.closed = !c.closed; c.cdUntil = sim.tick + CASTRA_P_CLAU.cd; sim.stat.clauN = (sim.stat.clauN||0)+1; sim.events.push({ k:"clau", closed:c.closed });
+      if(!c.closed) sim.enemies.forEach(o=>{ o.atGate = false; o.gh = null; }); } }
   { const aw = sim.mission.autoWaves; if(aw && sim.wave+1 < sim.mission.waves.length && sim.tick >= aw.first + (sim.wave+1)*aw.interval) castraPAutoWave(sim); }
   // spawns
   while(sim.queue.length && sim.queue[0].at <= sim.tick){
@@ -663,7 +705,8 @@ function castraPStep(sim){
   }
   // bewegen
   if(sim.blockOn) castraPBlockStep(sim);
-  sim.enemies.forEach(e=>{ if(e.atFort || e.blockedBy!=null) return; let sp = (e.slowUntil>sim.tick ? Math.round(e.speed*(100-e.slowPct)/100) : e.speed); if(sim.cmd.state>sim.tick) sp = Math.round(sp*CASTRA_P_CMD.stateSpd/100); e.prog += sp; const p = castraPPos(sim.paths[e.lane||0], e.prog); e.x = p[0]; e.y = p[1]; });
+  if(sim.clau) sim.clau.q = 0;
+  sim.enemies.forEach(e=>{ if(e.atFort || e.blockedBy!=null) return; let sp = (e.slowUntil>sim.tick ? Math.round(e.speed*(100-e.slowPct)/100) : e.speed); if(sim.cmd.state>sim.tick) sp = Math.round(sp*CASTRA_P_CMD.stateSpd/100); if(sim.clau) castraPClauMove(sim, e, sp); else e.prog += sp; const p = castraPPos(sim.paths[e.lane||0], e.prog); e.x = p[0]; e.y = p[1]; });
   if(sim.traps.length) castraPTrapStep(sim);
   if(sim.hasRoles) castraPRoles(sim);
   // support-buff (sup-type verhoogt de schade van torens in de buurt)
@@ -814,6 +857,7 @@ function castraPEarlyDo(sim){
 function castraPWaveRewards(sim){
   {
     if(sim.upOn) sim.aurum += CASTRA_P_UP.wave;
+    if(sim.clau && (sim.clau.broken || sim.clau.hp < sim.clau.max)){ const fx = sim.clau.broken; sim.clau.hp = sim.clau.max; sim.clau.broken = false; sim.events.push({ k:"clauFix", broken:fx }); }   // de sluisdeur is na elke golf weer heel
     if(sim.cmdOn) sim.energy = Math.min(CASTRA_P_CMD.energyMax, sim.energy + CASTRA_P_CMD.perWave);
     let rg = 0; sim.towers.forEach(t=>{ if(t.sk) rg += t.sk.regen; });
     if(sim.fortOn){ const pm = sim.towers.filter(t=>t.spec==="medicus").length * CASTRA_P_SPEC.sup[1].fortPm;   // Veldarts: het fort herstelt na een golf

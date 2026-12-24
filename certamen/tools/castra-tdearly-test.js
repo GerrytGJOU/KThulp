@@ -43,8 +43,8 @@ console.log("4. deterministisch");
   const a = R(play), b = R(play); ok(J(a)===J(b), "twee keer hetzelfde: "+J(a));
 }
 console.log("5. weergave: knop, doorgeschoven kaart");
-{ const r = R(`(function(){ const src = String(castraBOfer) + String(castraPStep) + String(castraBDrawUnits);
-    return [typeof castraEarlyRender, typeof castraEarlyEvent, src.indexOf("donaDebt")>=0, src.indexOf("castraEarlyRender")>=0]; })()`);
+{ const r = R(`(function(){ const src = String(castraBOfer) + String(_castraBDrawUnitsEarly0 && castraEarlyRender);
+    return [typeof castraEarlyRender, typeof castraEarlyEvent, src.indexOf("donaDebt")>=0, typeof _castraBDrawUnitsEarly0==="function"]; })()`);
   ok(r[0]==="function" && r[1]==="function", "castra-tdearly.js geladen");
   ok(r[2] && r[3], "wrappers op castraBOfer en castraBDrawUnits");
 }

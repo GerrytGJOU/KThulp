@@ -147,6 +147,9 @@ const CASTRA_P_VIAINFO = {
 CASTRA_P_VIAINFO.mutatio = { icon:"🧱", la:"Via mutatur", nl:"De weg verandert",
   ex:{ la:"In hac pugna via mutari potest.", nl:"In deze missie verandert de weg halverwege: een muur stort in of er gaat een nieuwe poort open. Waar nu nog een 🧱 of 🚧 staat, kunnen straks vijanden lopen. Na die golf zie je het meteen op de kaart.",
        tip:"Tip: houd een paar soldaten of wat goud achter de hand, zodat je na de verandering snel kunt bijplaatsen." } };
+CASTRA_P_VIAINFO.claustra = { icon:"🚪", la:"Cataracta", nl:"De sluisdeur",
+  ex:{ la:"Tu portam claudere et aperire potes.", nl:"Op deze kaart staat een zware sluisdeur (🚪) op een van de wegen. Tik op de deur of op de knop om hem dicht of open te doen. Is hij dicht, dan blijven de vijanden op die weg in een rij ervoor staan en hakken de voorsten erop in. Nieuwe vijanden nemen dan, als dat kan, een andere weg. Breekt de deur, dan staat hij open tot het eind van de golf. Na elke golf is hij weer heel.",
+       tip:"Tip: zet soldaten rond de deur. Zo vecht je tegen vijanden die stilstaan." } };
 // Welke uitleg past bij deze missie (alleen solo, als de poorten aan staan).
 function castraViaIntroIds(B){
   if(!B || !B.sim || !B.sim.viaOn) return [];
@@ -154,6 +157,7 @@ function castraViaIntroIds(B){
   if(g.length>1) out.push("porta");
   if(g.some(x=>x.cav!=null)) out.push("furca");
   if(typeof castraPChange==="function" && castraPChange(B.mission)) out.push("mutatio");
+  if(CASTRA_P_MAPS[B.mission.map] && CASTRA_P_MAPS[B.mission.map].claustra) out.push("claustra");
   return out;
 }
 
@@ -254,9 +258,9 @@ function castraPGenTrees(lanes, seed, n){
     g: { lanes:[ [[0,2],[12,2],[12,8],[3,8],[3,5],[9,5]] ], seed:3304 },                                             // S-bocht
     h: { lanes:[ [[0,3],[6,3],[6,7],[15,7]], [[0,10],[10,10],[10,7],[15,7]] ], seed:3305 },                          // twee banen, samenkomend
     // poorten en splitsingen (castra-tdvia.js): cav = de brede omweg voor ruiters en snelle vijanden
-    i: { lanes:[ [[0,5],[3,5],[3,7],[9,7],[9,5],[15,5]], [[0,5],[3,5],[3,1],[12,1],[12,5],[15,5]] ], cav:[1], seed:3306 },       // één poort, splitsing
-    j: { lanes:[ [[0,3],[5,3],[5,6],[15,6]], [[0,3],[2,3],[2,9],[11,9],[11,6],[15,6]], [[13,0],[13,1],[7,1],[7,4],[10,4],[10,6],[15,6]] ], cav:[1], seed:3307 }, // twee poorten, één met splitsing
-    k: { lanes:[ [[0,5],[4,5],[4,7],[9,7],[9,5],[15,5]], [[3,0],[3,2],[11,2],[11,5],[15,5]], [[1,10],[1,9],[13,9],[13,5],[15,5]] ], seed:3308 },          // drie poorten
+    i: { lanes:[ [[0,5],[3,5],[3,7],[9,7],[9,5],[15,5]], [[0,5],[3,5],[3,1],[12,1],[12,5],[15,5]] ], cav:[1], seed:3306, claustra:{ lane:1, at:[7,1] } },       // één poort, splitsing; sluis op de omweg
+    j: { lanes:[ [[0,3],[5,3],[5,6],[15,6]], [[0,3],[2,3],[2,9],[11,9],[11,6],[15,6]], [[13,0],[13,1],[7,1],[7,4],[10,4],[10,6],[15,6]] ], cav:[1], seed:3307, claustra:{ lane:0, at:[8,6] } }, // twee poorten, één met splitsing; sluis op de korte weg
+    k: { lanes:[ [[0,5],[4,5],[4,7],[9,7],[9,5],[15,5]], [[3,0],[3,2],[11,2],[11,5],[15,5]], [[1,10],[1,9],[13,9],[13,5],[15,5]] ], seed:3308, claustra:{ lane:1, at:[7,2] } },          // drie poorten; sluis op de bovenste weg
     // pad verandert halverwege (castra-tdvia.js): vanaf golf `wave` (0 = eerste) gaan de banen in open open en die in close dicht
     l: { lanes:[ [[0,5],[4,5],[4,3],[11,3],[11,5],[15,5]], [[0,5],[2,5],[2,9],[13,9],[13,5],[15,5]] ], seed:3309,                                  // de muur stort in: korte weg
          change:{ wave:2, open:[0], close:[1], icon:"🧱", la:"Murus ruit! Hostes nunc per viam brevem veniunt.", nl:"De muur stort in! De vijanden nemen nu de korte weg." } },
@@ -269,6 +273,7 @@ function castraPGenTrees(lanes, seed, n){
     if(lanes) CASTRA_P_MAPS[id].lanes = lanes;
     if(d.cav) CASTRA_P_MAPS[id].cav = d.cav.slice();
     if(d.change) CASTRA_P_MAPS[id].change = d.change;
+    if(d.claustra) CASTRA_P_MAPS[id].claustra = Object.assign({}, d.claustra);
   });
 })();
 
