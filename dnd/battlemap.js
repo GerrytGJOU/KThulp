@@ -11,7 +11,7 @@
   const MAXW = 30, MAXH = 24;
 
   /* ---------- afbeeldingen (gesneden door tools/slice-battle-sheets.py) ---------- */
-  const ART = "assets/battle/", ARTV = "?v=2";
+  const ART = "assets/battle/", ARTV = "?v=3";
   const art = f => ART + f + ".webp" + ARTV;
   /* battle.floor = ondergrond onder "." en onder voorwerpen */
   const FLOORS = { gras: "gras", bos: "bos", aarde: "aarde", keien: "keien", plavuis: "plavuis", grot: "grot", planken: "planken", sneeuw: "sneeuw", zand: "zand", moeras: "moeras", puin: "puingrond" };
@@ -28,12 +28,12 @@
   /* standaardvoorwerp per terreinteken */
   const THING = { T: ["loofboom", "den"], R: ["rots", "rots", "rotsblokken"], b: ["struik", "struik", "varens", "doornstruik"], x: ["kratten", "ton", "kist"], C: ["kampvuur"] };
   /* portret voor een niet-speler zonder eigen portret, op naam; eerste treffer telt */
-  const FOES = [[/warg.*(ruiter|rider|berijder)|(ruiter|rider).*warg/, "wargruiter"], [/\bwarg/, "warg"], [/\b(wolf|wolven)\b/, "wolf"], [/goblin|snaga/, "goblin"],
+  const FOES = [[/nazg|ringwraith|ringgeest|\bschim\b|zwarte ruiter|black rider/, "schim"], [/balrog|vuurdemon/, "vuurdemon"], [/vliegbeest|fell beast|gevleugeld|\bdraak\b|wyvern/, "vliegbeest"], [/adelaar|eagle/, "adelaar"], [/warg.*(ruiter|rider|berijder)|(ruiter|rider).*warg/, "wargruiter"], [/\bwarg/, "warg"], [/\b(wolf|wolven)\b/, "wolf"], [/goblin|snaga/, "goblin"],
     [/\bor[ck].*(boog|schutter|archer)/, "orkboog"], [/\bor[ck].*(hoofd|aanvoerder|kapitein|captain|leider)/, "orkhoofd"], [/\buruk|\bor[ck].*(zwaar|grote?\b|gepantserd)|(zware|grote) or[ck]/, "orkzwaar"], [/\b(orcs?|ork(s|en)?)\b/, "ork"],
     [/\btroll?(en)?\b/, "trol"], [/\b(reuzen)?spin(nen)?\b|spider/, "spin"], [/grafgeest|wight|wraith/, "grafgeest"], [/skelet|skeleton/, "skelet"], [/rover|bandiet|bandit/, "rover"],
     [/oosterling|easterling|haradrim|southron/, "oosterling"], [/vleermui[sz]|\bbats\b/, "vleermuizen"], [/gestalte|onbekende/, "gestalte"],
-    [/\b(bruine )?(beer|beren)\b/, "beer"], [/pony|\bezel|muildier|lastdier/, "pony"], [/paard|hengst|merrie/, "paard"], [/\b(hert|ree)\b/, "hert"], [/heuvelman|dunlending/, "heuvelman"], [/huurling/, "huurling"], [/wachter|schildwacht|\bwacht\b|soldaat/, "wachter"],
-    [/dorpeling|\bboer(in)?\b|herbergier|\bwaard(in)?\b|koopman|handelaar|boogmaker/, "dorpeling"], [/reiziger|pelgrim|koerier|boodschapper|\bbode\b/, "reiziger"], [/ruiter|rider/, "ruiter"], [/jager|boogschutter/, "jager"], [/\bsmid\b/, "smid"], [/\b(raaf|raven|kraai)\b|crebain/, "raaf"], [/zwijn/, "zwijn"], [/slang|\badder\b/, "slang"], [/hond/, "hond"]];
+    [/\b(bruine )?(beer|beren)\b/, "beer"], [/pony|\bezel|muildier|lastdier/, "pony"], [/paard|hengst|merrie/, "paard"], [/\b(hert|ree)\b/, "hert"], [/heuvelman|dunlending/, "heuvelman"], [/huurling/, "huurling"], [/wachter|schildwacht|\bwacht\b/, "wachter"], [/soldaat/, "soldaat"],
+    [/hobbit(vrouw|meisje)/, "hobbitvrouw"], [/hobbit|halfling/, "hobbit"], [/elfenvrouw|\belfin\b/, "elfin"], [/\belf\b/, "elf"], [/\bdwerg|\bdwarf/, "dwerg"], [/dorpsvrouw|\bboerin\b|\bwaardin\b/, "vrouw"], [/herbergier|\bwaard\b/, "waard"], [/koopman|handelaar/, "koopman"], [/dorpeling|\bboer\b|boogmaker/, "dorpeling"], [/koerier|boodschapper|\bbode\b/, "bode"], [/reiziger|pelgrim/, "reiziger"], [/ruiter|rider/, "ruiter"], [/jager|boogschutter/, "jager"], [/\bsmid\b/, "smid"], [/\b(raaf|raven|kraai)\b|crebain/, "raaf"], [/zwijn/, "zwijn"], [/slang|\badder\b/, "slang"], [/hond/, "hond"], [/grijsaard|oude man/, "grijsaard"], [/\bkind\b|jongetje|meisje/, "kind"], [/\bvrouw\b/, "vrouw"]];
   const foeArt = name => { const f = FOES.find(x => x[0].test(String(name).toLowerCase())); return f ? art("v-" + f[1]) : ""; };
 
   /* ---------- vakjes ---------- */
