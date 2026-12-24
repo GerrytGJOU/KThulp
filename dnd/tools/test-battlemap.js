@@ -73,6 +73,7 @@ t("vijandportret op naam", () => {
   ["Orc 1", "Skelet", "Grafgeest", "Oosterling", "Vleermuizen", "Gestalte"].forEach(n => ok(has(B.foeArt(n)), n));
   eq(["Bruine beer", "Pakpony", "Rijpaard", "Poortwachter 2", "Ruiter", "Jager", "Everzwijn", "Zwarte hond", "Heuvelman", "Dorpeling"].map(f), ["beer", "pony", "paard", "wachter", "ruiter", "jager", "zwijn", "hond", "heuvelman", "dorpeling"]);
   ["Beer", "Pony", "Paard", "Hert", "Heuvelman", "Huurling", "Wachter", "Dorpeling", "Reiziger", "Ruiter", "Jager", "Smid", "Raaf", "Zwijn", "Slang", "Hond"].forEach(n => ok(f(n) && has(B.foeArt(n)), n));
+  eq(["De waard", "De oude koerier", "De boogmaker", "Koopman", "Soldaat 2", "Crebain (zwerm)"].map(f), ["dorpeling", "reiziger", "dorpeling", "dorpeling", "wachter", "raaf"]);
   eq(["Wulfgrim", "Tharon", "Mereth", "Spinner", "Beorn"].map(f), ["", "", "", "", ""]);
 });
 t("tekstkaart voor de DM", () => { const a = B.ascii(stand(), { Wulfgrim: 30 }); ok(/ABCDEFGHIJ/.test(a) && /1 = Wulfgrim \[pc\] B2/.test(a) && /Orc 1 20 ft/.test(a), a); });

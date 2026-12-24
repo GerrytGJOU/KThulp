@@ -18,11 +18,13 @@ NAMES = {
     "bouwwerken": "brugsteen brughout brugkapot - haag - - trap - - vlot roeiboot steiger - - -",
     "grot-en-wildernis": "- - - kei - steenkring - botten spinnenweb nest hulst - - - sneeuwhoop bron",
     "figuren": "beer paard pony hert heuvelman huurling wachter dorpeling reiziger ruiter jager smid raaf zwijn slang hond",
+    # blad 9: dnd/tools/PROMPT_KAARTTOKENS_3.md
+    "figuren-2": "elf elfin dwerg hobbit hobbitvrouw vrouw kind grijsaard koopman waard bode soldaat schim vliegbeest vuurdemon adelaar",
     "correctie-1": "stoel boekenkast haard toonbank kandelaar aambeeld wapenrek zakken bijenkorf palissade stapelmuur hek poort opendeur wegwijzer standbeeld",
     # tafel t/m vuurkorf vervangen de schuine versies van blad 2 (volgorde hierboven: later wint)
     "correctie-2": "rondezuil stalagmieten grotopening afgrond staandesteen grafsteen els eik sneeuwden tafel kist ton kratten vuurkorf bank hooibaal",
 }
-PORTRAITS = {"vijanden", "figuren"}
+PORTRAITS = {"vijanden", "figuren", "figuren-2"}
 # stukken die van rand tot rand op elkaar aansluiten (op de kaart precies 1 vak breed)
 SEGMENTS = {"palissade", "stapelmuur", "hek", "haag", "poort", "opendeur"}
 # brugdekken vullen het hele vak, ook in de hoogte
@@ -84,7 +86,11 @@ def seamless(im):
 def main():
     os.makedirs(OUT, exist_ok=True)
     for sheet, names in NAMES.items():
-        im = Image.open(os.path.join(SRC, sheet + ".png")).convert("RGB")
+        path = os.path.join(SRC, sheet + ".png")
+        if not os.path.exists(path):
+            print("blad ontbreekt, overgeslagen:", sheet)
+            continue
+        im = Image.open(path).convert("RGB")
         for i, name in enumerate(names.split()):
             if name == "-":
                 continue

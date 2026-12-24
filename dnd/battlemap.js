@@ -32,8 +32,8 @@
     [/\bor[ck].*(boog|schutter|archer)/, "orkboog"], [/\bor[ck].*(hoofd|aanvoerder|kapitein|captain|leider)/, "orkhoofd"], [/\buruk|\bor[ck].*(zwaar|grote?\b|gepantserd)|(zware|grote) or[ck]/, "orkzwaar"], [/\b(orcs?|ork(s|en)?)\b/, "ork"],
     [/\btroll?(en)?\b/, "trol"], [/\b(reuzen)?spin(nen)?\b|spider/, "spin"], [/grafgeest|wight|wraith/, "grafgeest"], [/skelet|skeleton/, "skelet"], [/rover|bandiet|bandit/, "rover"],
     [/oosterling|easterling|haradrim|southron/, "oosterling"], [/vleermui[sz]|\bbats\b/, "vleermuizen"], [/gestalte|onbekende/, "gestalte"],
-    [/\b(bruine )?(beer|beren)\b/, "beer"], [/pony|\bezel|muildier|lastdier/, "pony"], [/paard|hengst|merrie/, "paard"], [/\b(hert|ree)\b/, "hert"], [/heuvelman|dunlending/, "heuvelman"], [/huurling/, "huurling"], [/wachter|schildwacht|\bwacht\b/, "wachter"],
-    [/dorpeling|\bboer(in)?\b|herbergier/, "dorpeling"], [/reiziger|pelgrim/, "reiziger"], [/ruiter|rider/, "ruiter"], [/jager|boogschutter/, "jager"], [/\bsmid\b/, "smid"], [/\b(raaf|raven|kraai)\b/, "raaf"], [/zwijn/, "zwijn"], [/slang|\badder\b/, "slang"], [/hond/, "hond"]];
+    [/\b(bruine )?(beer|beren)\b/, "beer"], [/pony|\bezel|muildier|lastdier/, "pony"], [/paard|hengst|merrie/, "paard"], [/\b(hert|ree)\b/, "hert"], [/heuvelman|dunlending/, "heuvelman"], [/huurling/, "huurling"], [/wachter|schildwacht|\bwacht\b|soldaat/, "wachter"],
+    [/dorpeling|\bboer(in)?\b|herbergier|\bwaard(in)?\b|koopman|handelaar|boogmaker/, "dorpeling"], [/reiziger|pelgrim|koerier|boodschapper|\bbode\b/, "reiziger"], [/ruiter|rider/, "ruiter"], [/jager|boogschutter/, "jager"], [/\bsmid\b/, "smid"], [/\b(raaf|raven|kraai)\b|crebain/, "raaf"], [/zwijn/, "zwijn"], [/slang|\badder\b/, "slang"], [/hond/, "hond"]];
   const foeArt = name => { const f = FOES.find(x => x[0].test(String(name).toLowerCase())); return f ? art("v-" + f[1]) : ""; };
 
   /* ---------- vakjes ---------- */
