@@ -2014,6 +2014,7 @@ function tpRenderCastraTD(){
     cont.innerHTML=`<div class="panel"><h3>Castra Heroum — tower defence per missie ${monBtns}</h3>
       ${tpCastraTDOverview(D, nm, order)}
       ${(g("exp","ok")+g("exp","bad")+g("exp","skip")) ? `<div class="note" style="margin-top:6px">🔭 <b>Verkenner</b> (de volgende golf in het Latijn lezen, met aantallen): ${g("exp","ok")} goed, ${g("exp","bad")} fout, ${g("exp","skip")} overgeslagen${g("exp","ok")+g("exp","bad") ? " · "+pct(g("exp","ok"), g("exp","ok")+g("exp","bad"))+" goed" : ""}.</div>` : ""}
+      ${(g("bossla","ok")+g("bossla","bad")+g("bossla","miss")) ? `<div class="note" style="margin-top:4px">👑 <b>De baas verstaan</b> (een Latijnse uitspraak tijdens het gevecht): ${g("bossla","ok")} goed, ${g("bossla","bad")} fout, ${g("bossla","miss")} niet beantwoord${g("bossla","ok")+g("bossla","bad") ? " · "+pct(g("bossla","ok"), g("bossla","ok")+g("bossla","bad"))+" goed" : ""}.</div>` : ""}
       <details style="margin-top:10px"><summary style="cursor:pointer">Opstelling en bevelen per missie</summary>
       <table class="bm-tbl"><thead><tr><th>Missie</th><th>Gestart</th><th>Ander team dan vorige poging</th><th>Bevelen per gevecht</th></tr></thead><tbody>${rows}</tbody></table></details>
       ${grp("e_","Missieregels",edNames)}${grp("r_","Vijandrollen",roNames)}

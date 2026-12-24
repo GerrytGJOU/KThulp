@@ -177,6 +177,7 @@ Bovenaan kies je de maand (deze en de twee vorige) en staat een samenvatting: aa
 | Verloren in golf (balkjes) | In welke golf het misgaat (verloren of afgebroken) | Een hoge laatste balk = de laatste golf of de baas is te zwaar |
 | Extra: 👑 baas verslagen / bereikt, ⏭️ vroeg gestart, 🚪 sluisdeur, ⬆️ verbeteringen | Of ze de nieuwe onderdelen gebruiken | Per gevecht gemiddeld |
 | 🔭 Verkenner: goed, fout, overgeslagen | Of ze een Latijnse zin met telwoorden en soorten kunnen lezen | Woordhulp mag; alleen de hele vertaling is niet te zien |
+| 👑 De baas verstaan: goed, fout, niet beantwoord | Of ze een korte Latijnse uitspraak onder tijdsdruk begrijpen | Het gevecht loopt door: "niet beantwoord" kan ook drukte zijn |
 | Duur (gem.) | Past een gevecht in de les? | Alleen het gemiddelde; uitschieters ontbreken |
 | Ander team dan vorige poging | Of ze experimenteren | Veel wissels kan nieuwsgierigheid of wanhoop zijn |
 | Waarom een missie moeilijk was | Optionele vraag na een verlies (te moeilijk, onduidelijk, opstelling, te lang, anders) | Alleen wie antwoordt telt mee |
