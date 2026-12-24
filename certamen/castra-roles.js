@@ -77,7 +77,7 @@ function castraEdictChips(m){
 
 /* ---------- uitleg bij eerste verschijning (pauzeert het gevecht) ---------- */
 function castraTDSeen(){ return CASTRA.seenTD || (CASTRA.seenTD = {}); }
-function castraIntroData(it){ return it.k==="role" ? CASTRA_P_ROLES[it.id] : it.k==="edict" ? CASTRA_EDICTA[it.id] : it.k==="syn" ? CASTRA_P_SYNINFO[it.id] : it.k==="via" ? CASTRA_P_VIAINFO[it.id] : CASTRA_P_CMDINFO[it.id]; }
+function castraIntroData(it){ return it.k==="hostis" ? { icon:"⚔️", la:it.id, nl:"", ex:{ la:"", nl:"" } } : it.k==="role" ? CASTRA_P_ROLES[it.id] : it.k==="edict" ? CASTRA_EDICTA[it.id] : it.k==="syn" ? CASTRA_P_SYNINFO[it.id] : it.k==="via" ? CASTRA_P_VIAINFO[it.id] : CASTRA_P_CMDINFO[it.id]; }
 function castraBIntroStart(){
   const B = CASTRA_B; if(!B || B.legio || B.endless) return;
   B.introQ = B.introQ || [];
@@ -104,6 +104,7 @@ function castraBIntroShow(items, mark, cur){
   o = document.createElement("div"); o.id = "cbIntro";
   o.style.cssText = "position:fixed;left:0;top:0;right:0;bottom:0;z-index:100000;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:16px";
   const card = it=>{
+    if(it.k==="hostis" && typeof castraHostisCard==="function") return castraHostisCard(it, items.length>1);   // vijandkaartje (castra-hostes.js)
     const D = castraIntroData(it);
     if(it.k==="role" && mark && typeof castraClueCard==="function"){ const c = castraClueCard(it, D, items.length===1); if(c) return c; }   // Latijn eerst, dan vraag, dan uitleg (castra-clue.js)
     return `<div style="margin:8px 0;padding-bottom:6px;${items.length>1?"border-bottom:1px solid rgba(138,109,47,.4)":""}">
@@ -113,7 +114,7 @@ function castraBIntroShow(items, mark, cur){
       ${D.ex.tip?`<div style="font-size:14px;margin-top:6px;opacity:.9">${esc(D.ex.tip)}</div>`:""}</div>`;
   };
   const kinds = {}; items.forEach(i=>{ kinds[i.k] = 1; }); const one = Object.keys(kinds).length===1 ? items[0].k : null;
-  const title = mark ? (one ? ({ role:"Nieuwe vijand!", edict:"Nieuwe regel voor deze missie!", syn:"Nieuwe synergie!", cmd:"Bevelen!", via:"Nieuwe wegen!" })[one] : "Nieuw in dit gevecht") : "Vijanden, regels en synergieën";
+  const title = mark ? (one ? ({ role:"Nieuwe vijand!", hostis:"Hostis novus! · Nieuwe vijand", edict:"Nieuwe regel voor deze missie!", syn:"Nieuwe synergie!", cmd:"Bevelen!", via:"Nieuwe wegen!" })[one] : "Nieuw in dit gevecht") : "Vijanden, regels en synergieën";
   o.innerHTML = `<div style="max-width:520px;width:100%;max-height:90vh;overflow:auto;background:var(--parch,#f1e6c4);color:var(--parch-ink,#2b1d0e);border:3px solid var(--hi-dim,#8a6d2f);border-radius:14px;padding:16px 18px;box-shadow:0 8px 30px rgba(0,0,0,.6)">
     <div style="font-size:13px;letter-spacing:.06em;text-transform:uppercase;opacity:.7">${title}</div>${items.map(card).join("")}
     <button class="btn btn-gold" style="min-height:48px;margin-top:8px;width:100%;font-size:18px" onclick="castraBIntroClose(${mark?"true":"false"})">Intellexi <small>(begrepen)</small></button></div>`;
@@ -123,14 +124,15 @@ function castraBIntroShow(items, mark, cur){
 function castraBIntroClose(mark){
   const o = document.getElementById("cbIntro"), cur = o && o._cur;
   if(o) o.remove();
-  if(mark && cur){ (Array.isArray(cur)?cur:[cur]).forEach(it=>{ castraTDSeen()[({ role:"r:", edict:"e:", syn:"s:", cmd:"c:", via:"v:" })[it.k]+it.id] = 1; }); castraSave(); }
+  if(mark && cur){ (Array.isArray(cur)?cur:[cur]).forEach(it=>{ castraTDSeen()[({ role:"r:", hostis:"h:", edict:"e:", syn:"s:", cmd:"c:", via:"v:" })[it.k]+it.id] = 1; }); castraSave(); }
   if(mark) castraBIntroNext();
 }
 // Overzicht van alle rollen en regels in de lopende missie (knop ⓘ).
 function castraBInfo(){
   const B = CASTRA_B; if(!B) return;
   const roles = {}; B.mission.waves.forEach(w=>w.forEach(g=>{ if(g.role) roles[g.role] = 1; }));
-  const items = Object.keys(roles).map(id=>({ k:"role", id })).concat((B.mission.edicta||[]).map(id=>({ k:"edict", id })))
+  const lines = {}; B.mission.waves.forEach(w=>w.forEach(g=>{ lines[g.line] = 1; }));
+  const items = (typeof castraHostisCard==="function" ? Object.keys(lines).map(id=>({ k:"hostis", id })) : []).concat(Object.keys(roles).map(id=>({ k:"role", id }))).concat((B.mission.edicta||[]).map(id=>({ k:"edict", id })))
     .concat(Object.keys(CASTRA_P_SYNINFO).map(id=>({ k:"syn", id }))).concat(B.sim.cmdOn ? [ { k:"cmd", id:"cmd" } ] : []).concat(castraViaIntroIds(B).map(id=>({ k:"via", id })));
   castraBIntroShow(items, false, null);
 }
