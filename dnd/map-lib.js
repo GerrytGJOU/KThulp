@@ -66,15 +66,25 @@
       if (locSlug && !(ex && ex.locs && ex.locs[locSlug])) put(base + "locs/" + locSlug, true);
       return out;
     }
+    /* de plek op een detailkaart die bij een locatietekst hoort ("Bree, de stal achter The Prancing Pony"): null = buiten dit dorp,
+       { spot: null } = in het dorp maar niet op de kaart aan te wijzen. De langste alias wint. */
+    function spotOf(mapId, locText) {
+      const m = maps[mapId], t = lc(locText); if (!m || !m.spots || !t) return null;
+      if (m.gate && !m.gate.some(g => t.indexOf(g) >= 0)) return null;
+      let best = null, bl = 0;
+      m.spots.forEach(sp => sp.alias.forEach(a => { a = lc(a); if (a.length > bl && t.indexOf(a) >= 0) { best = sp; bl = a.length; } }));
+      return { spot: best };
+    }
     /* de kaart waarop een plaats (of regiopunt) het eerst te zien is */
     const mapOf = p => (p && p.map) || start;
     return { def: def, maps: maps, mapIds: mapIds, start: start, MAP: maps[start], PLACES: PLACES, REGIONS: REGIONS, byId: byId, ids: PLACES.map(p => p.id),
-      pos: pos, placesOn: placesOn, norm: norm, mapOf: mapOf, resolvePlace: resolvePlace, determinePlace: determinePlace, planVisit: planVisit };
+      pos: pos, spotOf: spotOf, placesOn: placesOn, norm: norm, mapOf: mapOf, resolvePlace: resolvePlace, determinePlace: determinePlace, planVisit: planVisit };
   }
 
   /* Midden-aarde: de bestaande gegevens van map-data.js (één kaart) als definitie */
   function fromLegacy(MD) {
     const id = "middenaarde", maps = {}; maps[id] = { name: "Midden-aarde", file: MD.MAP.file, w: MD.MAP.w, h: MD.MAP.h };
+    Object.keys(MD.DETAIL || {}).forEach(k => { maps[k] = Object.assign({ file: "" }, MD.DETAIL[k]); });
     const regions = {}; Object.keys(MD.REGIONS).forEach(k => { regions[k] = Object.assign({ map: id }, MD.REGIONS[k]); });
     return { enabled: true, start: id, maps: maps, regions: regions, places: MD.PLACES.map(p => Object.assign({}, p, { map: id })) };
   }

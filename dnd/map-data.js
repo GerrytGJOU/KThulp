@@ -10,9 +10,35 @@
   const MAP = { file: "assets/middle-earth-map.jpg", w: 2000, h: 1091 };
   /* id, naam, [x, y], regio, aliassen (kleine letters, deelstring-match), optioneel: fictional (campagne-eigen plaats) */
   const P = (id, name, x, y, region, alias, extra) => Object.assign({ id: id, name: name, x: x, y: y, region: region, alias: alias || [] }, extra || {});
+  /* Detailkaarten om in te zoomen: Midden-aarde -> Breeland -> Bree. De afbeeldingen zijn niet van ons en staan daarom niet in de openbare repo,
+     maar in de database (dnd/maps/{db}/img, alleen voor ingelogde spelers). parent + at: de knop "Open kaart" staat bij die plaats op de bovenliggende kaart.
+     spots (alleen op de Bree-kaart): plekken waarop de PC's worden aangewezen op basis van hun locatie in de Stand; gate: de locatie moet in dit dorp liggen. */
+  const S = (name, x, y, alias) => ({ name: name, x: x, y: y, alias: alias });
+  const DETAIL = {
+    breeland: { name: "Breeland", w: 1280, h: 1024, parent: "middenaarde", at: "bree", db: "breeland" },
+    bree: { name: "Bree", w: 1280, h: 1280, parent: "breeland", at: "bree", db: "bree", gate: ["bree", "prancing pony"], spots: [
+      S("The Prancing Pony", 510, 540, ["prancing pony", "dansende pony", "gelagkamer"]),
+      S("Wolfskuil", 566, 80, ["wolfskuil", "wolf pit"]),
+      S("Noordpoort", 442, 222, ["noordpoort", "north gate"]),
+      S("Hobbitnederzetting", 1068, 98, ["hobbitnederzetting", "hobbit settlement"]),
+      S("Boomgaardboerderij", 325, 312, ["boomgaard", "orchard", "lavendel", "eikenbosje"]),
+      S("Stadhuis", 808, 258, ["stadhuis", "town hall"]),
+      S("Graanschuur", 978, 312, ["graanschuur", "granary"]),
+      S("Westpoort", 107, 522, ["westpoort", "west gate"]),
+      S("Oud huisje", 741, 486, ["oud huisje", "oude huisje", "old cabin"]),
+      S("Gevangenis", 944, 500, ["gevangenis", "prison"]),
+      S("Markt", 1192, 522, ["markt", "market"]),
+      S("Kleine boerderij", 470, 682, ["kleine boerderij", "small farm"]),
+      S("Groene Oog", 355, 872, ["groene oog", "green eye"]),
+      S("Verlaten houtzagerij", 92, 902, ["houtzagerij", "sawmill"]),
+      S("Grote boerderij", 485, 1015, ["grote boerderij", "big farm"]),
+      S("Zuidpoort", 1003, 1036, ["zuidpoort", "south gate", "greenway", "zuidkant", "ferny"]),
+      S("Cardolan-ruïnes", 170, 1128, ["cardolan"])
+    ] }
+  };
   const PLACES = [
     P("rivendell", "Rivendell (Imladris)", 974, 293, "REG-RIVENDELL", ["rivendell", "imladris", "last homely house", "gastvrije huis", "laatste gastvrije"]),
-    P("bree", "Bree", 736, 312, "REG-ERIADOR", ["bree", "prancing pony", "dansende pony"]),
+    P("bree", "Bree", 736, 312, "REG-ERIADOR", ["bree", "prancing pony", "dansende pony"], { also: { breeland: [625, 590] } }),
     P("hobbiton", "De Shire (Hobbiton)", 655, 330, "REG-SHIRE", ["shire", "hobbiton", "bag end", "hobbitstee", "bij de waterkant"]),
     P("grey_havens", "Grey Havens (Mithlond)", 530, 293, "REG-ERIADOR", ["grey havens", "mithlond", "grijze havens"]),
     P("weathertop", "Weathertop (Amon Sûl)", 858, 286, "REG-ERIADOR", ["weathertop", "amon sul", "amon sûl", "windbergen"]),
@@ -100,5 +126,5 @@
     return out;
   }
   const norm = p => ({ x: p.x / MAP.w, y: p.y / MAP.h });
-  return { MAP: MAP, PLACES: PLACES, REGIONS: REGIONS, byId: byId, resolvePlace: resolvePlace, determinePlace: determinePlace, planVisit: planVisit, norm: norm, ids: PLACES.map(p => p.id) };
+  return { MAP: MAP, DETAIL: DETAIL, PLACES: PLACES, REGIONS: REGIONS, byId: byId, resolvePlace: resolvePlace, determinePlace: determinePlace, planVisit: planVisit, norm: norm, ids: PLACES.map(p => p.id) };
 });

@@ -118,9 +118,10 @@ h2{color:var(--gold);font-size:17px;margin:14px 0 6px}
 .pin{position:absolute;transform:translate(-50%,-100%);background:none;border:0;padding:0;cursor:pointer;z-index:2}
 .pin i{display:block;width:22px;height:22px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--gold);border:2px solid #2b2012;box-shadow:0 2px 5px rgba(0,0,0,.6)}
 .pin.cur i{background:var(--red);border-color:#fff3d6}
+.pin.pinpc i{background:#2f6fb3;border-color:#fff3d6}
 .pin.sel i{outline:3px solid #fff3d6}
 .pin b{position:absolute;left:50%;top:-4px;transform:translate(-50%,-100%);white-space:nowrap;font-size:12px;font-weight:normal;color:#2b2012;background:rgba(243,233,210,.95);border:1px solid #6a5a44;border-radius:4px;padding:1px 6px;display:none}
-#mapstage.lab .pin b,.pin.sel b,.pin.cur b{display:block}
+#mapstage.lab .pin b,.pin.pinpc b,.pin.sel b,.pin.cur b{display:block}
 /* pulseren met box-shadow: een transform-animatie maakt van de pin een aparte laag, die bij het inzoomen wazig wordt */
 .pin.cur i{animation:pinp 1.8s ease-out infinite}
 @keyframes pinp{0%{box-shadow:0 0 0 0 rgba(168,67,47,.9)}100%{box-shadow:0 0 0 16px rgba(168,67,47,0)}}
@@ -507,7 +508,7 @@ header>span{display:flex;align-items:center}
 <script src="sprekers.js?v=1"></script>
 <script src="items.js?v=8"></script>
 <script src="voorraad.js?v=2"></script>
-<script src="map-data.js?v=3"></script>
+<script src="map-data.js?v=4"></script>
 <script src="settings-canon.js?v=2"></script>
 <script src="settings-factory.js?v=1"></script>
 <script src="settings-spec.js?v=1"></script>
@@ -533,7 +534,7 @@ header>span{display:flex;align-items:center}
 <script src="settings-swtor.js?v=2"></script>
 <script src="settings-avatar.js?v=3"></script>
 <script src="settings-harrypotter.js?v=1"></script>
-<script src="map-lib.js?v=1"></script>
+<script src="map-lib.js?v=2"></script>
 <script src="settings-maps.js?v=3"></script>
 <script src="settings-editor.js?v=2"></script>
 <script src="settings-icons.js?v=1"></script>
@@ -1129,7 +1130,7 @@ function enterCampaign(id){
   $('#oocin').onkeydown=e=>{if(e.key==='Enter')sendOoc()};
   on(db.ref(cp('stands')).limitToLast(1),'value',s=>{undoRound=null; s.forEach(c=>{const v=c.val(); if(v&&v.undo) undoRound=v.round}); renderGame()});
   on(db.ref(cp('turn')),'value',s=>{const old=turn; turn=s.val(); if(turnSeen) maybePing(old,turn); turnSeen=true; renderGame(); if(tab==='more'&&!(document.activeElement&&document.activeElement.id==='dmsel')) renderMore()});
-  on(db.ref(cp('state')),'value',s=>{stateStr=s.val()||"{}";if(tab==='stand')renderStand();if(tab==='diary')renderDiary();if(tab==='stats')renderStats();renderGame()});
+  on(db.ref(cp('state')),'value',s=>{stateStr=s.val()||"{}";if(tab==='stand')renderStand();if(tab==='diary')renderDiary();if(tab==='stats')renderStats();renderGame();if(tab==='map')renderMap(true)});
   on(db.ref(cp('world/quests')),'value',s=>{wQuests=s.val()||{};if(tab==='diary')renderDiary()});
   on(db.ref(cp('world/backstories')),'value',s=>{wBack=s.val()||{};if(tab==='diary')renderDiary()});
   on(db.ref(cp('setting')),'value',s=>{ try{campSet=s.exists()?JSON.parse(s.val()):null}catch(e){campSet=null} ctxChanged(); if(screen==='camp') renderGame() });
@@ -2273,6 +2274,13 @@ function mapNpcPlace(n){
   if(String(loc).indexOf('LOC-')===0){ const lo=wLocs[loc]; return lo?L.determinePlace({id:lo.place,locName:lo.name,region:lo.region}):null }
   const R=L.REGIONS[loc]; return R?L.byId[R.primary]:null;
 }
+function mapLooseHtml(pcs){
+  return pcs.loose.length?'<h2>Ook in het dorp</h2>'+pcs.loose.map(p=>'<div class="card ppl">'+avatar(p.name)+'<div><b>'+esc(p.name)+'</b><br><small>'+esc(p.loc)+'</small></div></div>').join(''):'';
+}
+function mapPcHtml(spot,pcs){
+  const g=pcs.list.find(x=>x.spot.name===spot); if(!g) return mapLooseHtml(pcs);
+  return '<h3>📍 '+esc(spot)+'</h3>'+g.pcs.map(p=>'<div class="card ppl">'+avatar(p.name)+'<div><b>'+esc(p.name)+'</b><br><small>'+esc(p.loc)+'</small></div></div>').join('')+mapLooseHtml(pcs);
+}
 /* de kaart die nu getoond wordt (eigen keuze, anders die van de huidige plek, anders de beginkaart) */
 function mapCurId(){
   const L=MapL(); if(!L) return null; if(mapView.map&&L.maps[mapView.map]) return mapView.map;
@@ -2283,6 +2291,7 @@ function mapInfoHtml(id){
   const vis=(mapData&&mapData.visited&&mapData.visited[id])||null;
   let h='<h3>📍 '+esc(pl.name)+'</h3><small style="color:var(--mute)">'+(vis?'bezocht'+(vis.n>1?' ('+vis.n+'×)':'')+(vis.first?' · eerste keer '+esc(fmtD(vis.first)):''):'nog niet bezocht')+'</small>';
   if(pl.zoom&&L&&L.maps[pl.zoom]&&pl.zoom!==mapCurId()) h+='<div class="row" style="margin:6px 0"><button class="b alt sm" data-mapgo="'+esc(pl.zoom)+'" data-mapfocus="'+esc(pl.id)+'" type="button">🔍 Open kaart: '+esc(L.maps[pl.zoom].name)+'</button></div>';
+  L.mapIds.filter(k=>L.maps[k].parent===mapCurId()&&L.maps[k].at===id).forEach(k=>{h+='<div class="row" style="margin:6px 0"><button class="b alt sm" data-mapgo="'+esc(k)+'" type="button">🔍 Open kaart: '+esc(L.maps[k].name)+'</button></div>'});
   const here=Object.entries(locs).filter(([k,l])=>l&&((vis&&vis.locs&&vis.locs[k])||((L.resolvePlace({name:l.name})||{}).id===id))).slice(0,6);
   here.forEach(([k,l])=>{h+=(l.img?'<img class="locimg" src="'+l.img+'" data-zoom="loc:'+k+'" alt="">':'')+'<div style="font-size:14px"><b>'+esc(l.name)+'</b>'+(l.desc?'<br>'+esc(l.desc):'')+'</div>'});
   const ppl=Object.values(wNpcs).filter(n=>n&&n.introduced===true&&n.status!=='deceased'&&((mapNpcPlace(n)||{}).id===id));
@@ -2293,6 +2302,31 @@ function mapInfoHtml(id){
   return h;
 }
 /* schaal waarbij de hele kaart in beeld past (hoge kaarten zoals Westeros passen dan op hoogte) */
+/* kaartbeeld: uit de repo (file) of uit de database (db, niet openbaar); zolang dat nog laadt een leeg vlak met dezelfde verhouding */
+const mapImgs={}; /* db-sleutel -> dataURL, '' = wordt geladen, null = niet beschikbaar */
+function mapSrc(id){
+  const L=MapL(), m=L.maps[id]; if(!m.db) return m.file;
+  if(mapImgs[m.db]) return mapImgs[m.db];
+  if(mapImgs[m.db]===undefined){
+    mapImgs[m.db]='';
+    const done=v=>{ mapImgs[m.db]=typeof v==='string'&&v.indexOf('data:image/')===0?v:null; const img=$('#mapimg'); if(img&&mapCurId()===id){ img.src=mapSrc(id); mapDrawPins(); } };
+    db.ref('dnd/maps/'+m.db+'/img').get().then(s=>done(s.val()),()=>{ delete mapImgs[m.db]; });
+  }
+  const txt=mapImgs[m.db]===null?'Deze kaart is niet beschikbaar':'Kaart laden…';
+  return 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="'+m.w+'" height="'+m.h+'"><rect width="100%" height="100%" fill="#14100d"/><text x="50%" y="50%" fill="#c8a24a" font-size="42" font-family="serif" text-anchor="middle">'+txt+'</text></svg>');
+}
+/* waar de PC's staan op een detailkaart met plekken: pins per plek, plus wie wel in het dorp is maar niet aan te wijzen */
+function mapPcSpots(mid){
+  const L=MapL(), m=L&&L.maps[mid], out={list:[],loose:[]}; if(!m||!m.spots) return out;
+  const by={};
+  Object.entries(getState().pcs||{}).forEach(([name,p])=>{
+    const loc=String((p&&p.location)||''), r=L.spotOf(mid,loc); if(!r) return;
+    if(!r.spot){ out.loose.push({name,loc}); return; }
+    (by[r.spot.name]=by[r.spot.name]||{spot:r.spot,pcs:[]}).pcs.push({name,loc});
+  });
+  out.list=Object.values(by); return out;
+}
+const firstName=n=>String(n).split(' ')[0]==='Chevalier'?String(n).split(' ')[1]||n:String(n).split(' ')[0];
 function mapMin(){ const L=MapL(), v=$('#mapview'); if(!L||!v||!v.clientWidth) return 1; const m=L.maps[mapCurId()], ratio=m.h/m.w; return Math.min(1,v.clientHeight/(v.clientWidth*ratio)) }
 function mapClamp(){
   const L=MapL(), v=$('#mapview'); if(!v||!L) return; const m=L.maps[mapCurId()], cw=v.clientWidth, ch=v.clientHeight, ratio=m.h/m.w, sw=cw*mapView.s, sh=cw*ratio*mapView.s;
@@ -2327,18 +2361,23 @@ function mapCenter(id,s){
 function mapDrawPins(){
   const L=MapL(), el=$('#mappins'); if(!el||!L) return; const mid=mapCurId(), m=L.maps[mid], vis=(mapData&&mapData.visited)||{}, cur=mapData&&mapData.current&&mapData.current.id;
   const ids=Object.keys(vis).concat(cur&&!vis[cur]?[cur]:[]).filter(id=>{const pl=mapPlaceOf(id); return pl&&L.pos(pl,mid)});
-  if(!mapSel||(!vis[mapSel]&&mapSel!==cur)) mapSel=cur||Object.keys(vis)[0]||null;
+  const pcs=mapPcSpots(mid), pcSel=String(mapSel||'').indexOf('pc:')===0;
+  if(pcSel){ if(!pcs.list.some(g=>'pc:'+g.spot.name===mapSel)) mapSel=cur||null; }
+  else if(!mapSel||(!vis[mapSel]&&mapSel!==cur)) mapSel=cur||Object.keys(vis)[0]||null;
   el.innerHTML=ids.map(id=>{
     const pl=mapPlaceOf(id), p=L.pos(pl,mid);
     return '<button class="pin'+(id===cur?' cur':'')+(id===mapSel?' sel':'')+'" data-pid="'+esc(id)+'" style="left:'+(p.x/m.w*100)+'%;top:'+(p.y/m.h*100)+'%" title="'+esc(pl.name)+'"><i></i><b>'+esc(pl.name)+'</b></button>';
+  }).join('')+pcs.list.map(g=>{
+    const id='pc:'+g.spot.name, who=g.pcs.map(p=>firstName(p.name)).join(' · ');
+    return '<button class="pin pinpc'+(id===mapSel?' sel':'')+'" data-pid="'+esc(id)+'" style="left:'+(g.spot.x/m.w*100)+'%;top:'+(g.spot.y/m.h*100)+'%" title="'+esc(g.spot.name)+': '+esc(who)+'"><i></i><b>'+esc(who)+'</b></button>';
   }).join('');
   const nav=$('#mapnav'); if(nav) nav.innerHTML=L.mapIds.length>1?L.mapIds.map(k=>'<button class="b alt sm'+(k===mid?' on':'')+'" data-mapgo="'+esc(k)+'" type="button">'+esc(L.maps[k].name)+'</button>').join(''):'';
-  const inf=$('#mapinfo'); if(inf) inf.innerHTML=mapInfoHtml(mapSel);
+  const inf=$('#mapinfo'); if(inf) inf.innerHTML=String(mapSel||'').indexOf('pc:')===0?mapPcHtml(mapSel.slice(3),pcs):mapInfoHtml(mapSel)+mapLooseHtml(pcs);
 }
 /* naar een andere kaart van de setting; eventueel gecentreerd op een plaats */
 function mapSwitch(id,focus){
   const L=MapL(); if(!L||!L.maps[id]) return; mapView.map=id; mapView.init=false;
-  const img=$('#mapimg'); if(img) img.src=L.maps[id].file; mapDrawPins();
+  const img=$('#mapimg'); if(img) img.src=mapSrc(id); mapDrawPins();
   const go=()=>{ mapStart(); mapView.party=mapPartyId(); mapView.init=true; if(focus&&mapPlaceOf(focus)&&L.pos(mapPlaceOf(focus),id)) mapCenter(focus,mapPartyScale()); };
   if(img&&!img.complete) img.onload=go; else go();
 }
@@ -2367,6 +2406,7 @@ function wireMap(){
   $('#mzout').onclick=()=>mapZoomAt(v.clientWidth/2,v.clientHeight/2,1/1.5);
   $('#mfit').onclick=()=>{mapView.s=mapMin(); mapApply()};
   $('#mhere').onclick=()=>{
+    const mid0=mapCurId(), g=mapPcSpots(mid0).list; if(g.length){ const sp=(g.find(x=>x.pcs.some(p=>p.name===(myChar()||{}).name))||g[0]).spot, m=MapL().maps[mid0]; mapView.s=Math.max(mapMin(),mapPartyScale()); const sw=v.clientWidth*mapView.s; mapView.x=v.clientWidth/2-(sp.x/m.w)*sw; mapView.y=v.clientHeight/2-(sp.y/m.h)*sw*(m.h/m.w); mapSel='pc:'+sp.name; mapApply(); mapDrawPins(); return; }
     const L=MapL(), c=mapData&&mapData.current&&mapData.current.id, pl=c&&mapPlaceOf(c);
     if(pl){ mapSel=c; const mid=L.mapOf(pl); if(L.pos(pl,mapCurId())) { mapDrawPins(); mapCenter(c,mapPartyScale()) } else mapSwitch(mid,c) } else mapStart()
   };
@@ -2378,7 +2418,7 @@ function renderMap(soft){
   if(screen!=='camp'||tab!=='map'||!mapOn()) return; const box=$('#mapwrap'), L=MapL(); if(!box) return;
   if(!$('#mapview')){
     const mid=mapCurId();
-    box.innerHTML='<div id="mapview"><div id="mapstage"><img id="mapimg" src="'+esc(L.maps[mid].file)+'" alt="Kaart van '+esc(curSetting().ui.name)+'" draggable="false"><div id="mappins"></div></div>'+
+    box.innerHTML='<div id="mapview"><div id="mapstage"><img id="mapimg" src="'+esc(mapSrc(mid))+'" alt="Kaart van '+esc(curSetting().ui.name)+'" draggable="false"><div id="mappins"></div></div>'+
       '<div class="mapnav" id="mapnav"></div>'+
       '<div class="mapctl"><button id="mzin" title="Inzoomen">＋</button><button id="mzout" title="Uitzoomen">−</button><button id="mfit" title="Hele kaart">⤢</button><button id="mhere" title="Naar de huidige plek">⌖</button></div>'+
       '<div class="maphint">Sleep om te verschuiven, knijp of scrol om te zoomen, tik op een pin.</div></div><aside id="mapinfo"></aside>';
@@ -2388,7 +2428,7 @@ function renderMap(soft){
   const party=mapPartyId(); if(mapView.init&&party&&mapView.party!==party) mapView.init=false; /* de party is verplaatst: opnieuw erheen */
   if(!mapView.init){
     const img=$('#mapimg'), cur=mapCurId(), go=()=>{ if(!$('#mapview')||!$('#mapview').clientWidth) return; mapStart(); mapView.party=mapPartyId(); mapView.init=true};
-    if(img.getAttribute('src')!==L.maps[cur].file) img.src=L.maps[cur].file;
+    const src=mapSrc(cur); if(img.getAttribute('src')!==src) img.src=src;
     if(img.complete) go(); else img.onload=go;
     requestAnimationFrame(()=>{if(!mapView.init&&img.complete) go()});
   } else mapApply();
