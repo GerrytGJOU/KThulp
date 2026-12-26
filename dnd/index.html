@@ -188,6 +188,7 @@ h2{color:var(--gold);font-size:17px;margin:14px 0 6px}
 .invcol{display:flex;flex-direction:column;gap:6px}.invbot{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;align-items:start}
 .invsl{border:2px solid #2b2012;border-radius:3px;padding:3px 7px;background:rgba(255,248,225,.55);min-height:44px}.invsl small{display:block;font-variant:small-caps;font-weight:bold;letter-spacing:.05em;color:#2b2012;font-size:12px}.invsl span{font-size:14px;display:block;line-height:1.25}.invsl em{font-size:12px;opacity:.75}.invsl.mg{background:rgba(255,226,140,.75);box-shadow:0 0 8px rgba(160,100,0,.55)}.invsl.mg span{font-weight:bold}
 .invbag{border:2px solid #2b2012;border-radius:3px;background:rgba(255,248,225,.45);padding:6px 8px}.invbag>b{display:block;font-variant:small-caps;letter-spacing:.05em;font-size:13px;margin-bottom:2px}.invbag table{width:100%;border-collapse:collapse;font-size:13px}.invbag th{text-align:left;font-weight:bold;font-size:11px;border-bottom:2px solid #2b2012;padding:2px 3px}.invbag td{padding:3px;border-bottom:1px solid rgba(43,32,18,.35)}.invbag td:last-child{opacity:.75;font-size:12px}.invbag tr.mg td{font-weight:bold;background:rgba(255,226,140,.6)}.invnone{opacity:.7;font-size:13px}
+.bagsort{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:2px 0 6px}.invbag td.bagg{width:30px;padding:0}.bagh{background:none;border:0;color:inherit;width:30px;min-height:40px;padding:0;font-size:18px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;opacity:.6}.bagh:hover,.bagh:focus-visible{opacity:1}.invbag tr.drag td{background:rgba(122,90,42,.3)}.invbag tr.drag .bagh{cursor:grabbing;opacity:1}.invbag tr.bagcat th{padding-top:8px;font-variant:small-caps;letter-spacing:.05em;font-size:13px}
 .ik{cursor:pointer}.ik:hover,.ik:focus{outline:2px solid #8a6a24}.itemov{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,8,5,.65);cursor:pointer}.itemcard{width:100%;max-width:440px;max-height:85vh;overflow:auto;padding:12px 14px;border:2px solid #2b2012;border-radius:6px;background:#f6ecce;color:#2b2012;cursor:auto;box-shadow:0 10px 30px rgba(0,0,0,.5);text-align:left}.itemcard.mg{border-color:#7a5aa8;box-shadow:0 0 14px rgba(122,90,168,.8)}.itemcard .ich{display:flex;justify-content:space-between;align-items:center;gap:8px}.itemcard .ior{margin:4px 0;font-style:italic}.itemcard .irl{white-space:pre-wrap;margin:6px 0;font-size:14px}.itemcard .iuse{margin-top:6px}.ipips{display:inline-flex;gap:6px;vertical-align:middle}.pip{width:34px;height:34px;border:2px solid #2b2012;border-radius:50%;background:#fff8e1;color:#7a2a20;font-weight:bold;font-size:16px;padding:0;cursor:pointer}.pip.x{background:#d9c9a0}.itico{width:40px;height:40px;flex:none;object-fit:contain;mix-blend-mode:multiply;display:block}.invsl .it{display:flex;align-items:center;gap:6px}.invsl .it .tx{flex:1;min-width:0}.invbag td.itic{width:46px;padding:2px 3px}.invbag td.itic .itico{width:36px;height:36px}.invbag td.nm{word-break:break-word}.invbag td.itq{width:74px;text-align:center}.inv input.iqty,.itemcard input.iqty{width:68px;flex:none;min-height:36px;padding:2px 4px;text-align:center;font-weight:bold;font-size:16px;color:#2b2012;background:#fff8e1;border:2px solid #2b2012;border-radius:4px}.iqtyro{font-size:16px}.invgold label.coin{display:inline-flex;align-items:center;gap:4px;margin:2px 10px 2px 0;font-weight:bold}
 .feat summary,.inv>summary{cursor:pointer;font-variant:small-caps;letter-spacing:.06em;font-size:20px;font-weight:bold;color:#2b2012}.feat[open] summary,.inv[open]>summary{margin-bottom:8px;border-bottom:2px solid #2b2012;padding-bottom:4px}.feat .fh{font-variant:small-caps;letter-spacing:.06em;font-weight:bold;margin-top:12px;padding-bottom:2px;border-bottom:1px solid rgba(43,32,18,.55)}.feat .frow{display:grid;grid-template-columns:minmax(130px,26%) 1fr;gap:4px 16px;padding:6px 0;border-bottom:1px solid rgba(43,32,18,.25)}.feat .fn{font-weight:bold}.feat .fd{font-size:14px;line-height:1.45}@media(max-width:620px){.feat .frow{grid-template-columns:1fr;gap:1px}}
 .psh{--gold:#6b3d00;--mute:rgba(43,32,18,.68);--text:#2b2012;--red:#8b1a1a}
@@ -480,6 +481,7 @@ header>span{display:flex;align-items:center}
 .cover .ct b{display:block;font-size:17px;color:#f3df9c;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.cover.hero .ct b{font-size:21px}
 .cover .ct small{color:var(--text)}
 .cover img.team{object-position:center 28%}
+.stb{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}.stb:empty{display:none}
 .cover .tb{position:absolute;top:6px;left:6px;right:6px;display:flex;flex-wrap:wrap;gap:4px;pointer-events:none}
 .tbadge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:13px;font-weight:bold;background:rgba(14,10,7,.86);color:#e8dcc0;border:1px solid #5a4a36;text-shadow:none}
 .tbadge.tb-me{background:#d9a441;color:#1a1208;border-color:#f3df9c;animation:tbpulse 1.8s ease-in-out infinite}
@@ -968,7 +970,7 @@ function renderIndex(){
   const ids=Object.keys(index).sort((a,b)=>(index[b].lastPlayed||0)-(index[a].lastPlayed||0));
   const hero=$('#herobox'); if(hero){ hero.innerHTML=id?coverHtml(id,'hero'):''; }
   $('#savelist').innerHTML=ids.map(i=>{const x=index[i];
-    return '<div class="card save">'+(i===id?'':coverHtml(i,''))+'<div class="row"><div style="min-width:0">'+(i===id?'<b>'+esc(x.title)+'</b><br>':'')+'<small style="color:var(--mute)">ronde '+(x.round||0)+' · '+new Date(x.lastPlayed||0).toLocaleDateString('nl-NL')+'</small>'+partyLine(x)+'</div><button class="b sm" data-open="'+i+'">Open</button></div>'+
+    return '<div class="card save">'+(i===id?'':coverHtml(i,''))+'<div class="row"><div style="min-width:0">'+(i===id?'<b>'+esc(x.title)+'</b><br><span class="stb" data-tb="'+i+'">'+turnBadge(i)+'</span>':'')+'<small style="color:var(--mute)">ronde '+(x.round||0)+' · '+new Date(x.lastPlayed||0).toLocaleDateString('nl-NL')+'</small>'+partyLine(x)+'</div><button class="b sm" data-open="'+i+'">Open</button></div>'+
     '<details><summary>Beheer</summary><div class="row"><button class="b alt sm" data-ren="'+i+'">Hernoem</button><button class="b red sm" data-del="'+i+'">Wis</button></div></details></div>'}).join('')||'<small>Geen savegames.</small>';
   main.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>enterCampaign(b.dataset.open));
   ids.forEach(loadCover); ids.forEach(watchTurn);
@@ -3258,6 +3260,57 @@ async function saveQty(inp){
     });
   }catch(err){alert('Opslaan mislukt: '+err.message)}
 }
+/* draagtas sorteren: de volgorde van de DM (standaard), op naam, op type of zelf gesleept; de keuze hoort bij het personage (bagView) */
+const BAG_CATS=['Wapens','Munitie','Wapenrusting en schild','Kleding en sieraden','Drankjes en genezing','Eten en drinken','Licht en vuur','Brieven, kaarten en boeken','Gereedschap en uitrusting','Overig'];
+function bagCat(it){
+  if(it.weapon) return 0;
+  const n=String(it.name||'').toLowerCase().replace(/\([^)]*\)/g,' ');
+  if(/\b(arrows?|pijl|pijlen|bolts?|quiver|koker)\b|pijlenkoker|pijlen\b/.test(n)) return 1;
+  if(/potion|drankje|\bdrank\b|miruvor|wilgenschors|healer|genees|genez|verband|bandage|kruiden(?!schrift)|\bherb|athelas|koningsblad|duizendblad|zalf|salve|antidote|tegengif/.test(n)) return 4;
+  if(/ration|rantsoen|brood|bread|lembas|waterskin|waterzak|wijn|\bwine\b|\bale\b|\bbier\b|voedsel|\bfood\b|koek|kaas|vlees|appel|honing|pijpkruid|proviand|gierst|zaad\b/.test(n)) return 5;
+  if(/torch|fakkel|lantern|lantaarn|\boil\b|olie\b|candle|kaars|tinderbox|tondel|vuursteen/.test(n)) return 6;
+  if(/brief(je)?\b|brieven|letter|kaart(je)?\b|\bmap\b|boek\b|\bbook|journal|dagboek|scroll|perkament|parchment|papier|\bpaper|\binkt?\b|zegel\b|document|vrijgeleide|contract|schets|schrift\b/.test(n)) return 7;
+  if(/tools?\b|gereedschap|\bkit\b|\bpack\b|\bset\b|\brope\b|touw|bedroll|slaapzak|backpack|rugzak|pouch|buidel|slijpsteen|whetstone|\btent\b|tentdoek|deken|klimijzer|tas\b/.test(n)) return 8;
+  if(/armou?r|hauberk|mithril|chain shirt|breastplate|brigandine|\bmail\b|harnas|maliënkolder|shield|schild|buckler/.test(n)) return 2;
+  if(/bow\b|boog|sling|slinger|axe\b|bijl|sword|zwaard|spear|speer|dagger|dolk|mace|hammer|rapier|\bclub\b|lance|javelin|staff|\bstaf\b|scimitar|flail|pike|glaive|halberd|blade|lemmet|\bmes\b|adarion/.test(n)) return 0;
+  if(/helm|hood|capuchon|circlet|diadeem|\bhat\b|hoed|amulet|pendant|necklace|ketting|hanger|speld|cloak|cape|mantel|clothes|clothing|kleding|kleren|kap\b|tunic|tuniek|robe|gewaad|jerkin|\bvest\b|shirt|bracer|armband|polsband|glove|handschoen|gauntlet|\bbelt\b|gordel|riem\b|sash|\bring\b|boots?\b|laarzen|shoes|sandal|broche|brooch/.test(n)) return 3;
+  return 9;
+}
+function bagSorted(list,view){
+  const seen={}, rows=list.map((it,i)=>{ let k=String(it.name||'').toLowerCase().trim()+(it.pack?'@pack':''); seen[k]=(seen[k]||0)+1; if(seen[k]>1) k+='#'+seen[k]; return {it,k,i,cat:bagCat(it)}; });
+  const az=(a,b)=>String(a.it.name).localeCompare(String(b.it.name),'nl',{numeric:true,sensitivity:'base'}), mode=(view||{}).mode;
+  if(mode==='az') rows.sort(az);
+  else if(mode==='type') rows.sort((a,b)=>a.cat-b.cat||az(a,b));
+  else if(mode==='own'){ const o=[].concat(view.order||[]), at=r=>{const i=o.indexOf(r.k); return i<0?1e6+r.i:i}; rows.sort((a,b)=>at(a)-at(b)); } /* nieuwe voorwerpen komen onderaan */
+  return rows;
+}
+/* bewaren gebeurt alleen bij je eigen personage; bij dat van een ander is het een tijdelijke weergave */
+async function setBagView(change){
+  const c=chars[sheetKey]; if(!c) return;
+  const v=Object.assign({},c.bagView,change); c.bagView=v;
+  if(!me||c.player!==me.name) return;
+  try{await db.ref('dnd/characters/'+sheetKey+'/bagView').set(v);}catch(err){alert('Opslaan mislukt: '+err.message)}
+}
+/* slepen aan ⠿: de andere regels schuiven om de gesleepte heen (die blijft zo de aanraking houden, ook op een iPad) */
+function bagDrag(e,el,redraw){
+  const h=e.target.closest('.bagh'); if(!h||e.button>0) return;
+  e.preventDefault();
+  const tr=h.closest('tr'), tb=tr.parentNode, rows=()=>[...tb.querySelectorAll('tr[data-bag]')];
+  let moved=false; tr.classList.add('drag');
+  const move=ev=>{
+    if(ev.clientY<70) window.scrollBy(0,-12); else if(ev.clientY>innerHeight-70) window.scrollBy(0,12);
+    const l=rows(), a=l.indexOf(tr), b=l.findIndex(r=>{const q=r.getBoundingClientRect(); return ev.clientY>=q.top&&ev.clientY<=q.bottom});
+    if(b<0||b===a) return;
+    if(b<a) l.slice(b,a).reverse().forEach(r=>tb.insertBefore(r,tr.nextSibling)); else l.slice(a+1,b+1).forEach(r=>tb.insertBefore(r,tr));
+    moved=true;
+  };
+  const up=async()=>{
+    ['pointermove','pointerup','pointercancel'].forEach((t,i)=>document.removeEventListener(t,i?up:move));
+    tr.classList.remove('drag'); if(!moved||!tr.isConnected) return;
+    const p=setBagView({mode:'own',order:rows().map(r=>r.dataset.bag)}); redraw(); await p;
+  };
+  document.addEventListener('pointermove',move); document.addEventListener('pointerup',up); document.addEventListener('pointercancel',up);
+}
 function invHtml(c){
   const st=getState(), pc=(st.pcs||{})[c.name]||null;
   let items=pc&&Array.isArray(pc.inventory)&&pc.inventory.length?pc.inventory.map(x=>ITEMRULES.isRich(x)||(x&&typeof x==='object'&&x.qty!=null&&(x.name||x.naam))?x:itemText(x)):String(c.equipment||'').split(/;|\n+(?![^(]*\))/);
@@ -3306,7 +3359,11 @@ function invHtml(c){
   const rightRing=(function(){const it=slots.ring[1]; return '<div class="invsl'+(it?'':' empty')+(it&&it.magic?' mg':'')+(it&&ITEMRULES.has(it)?' ik':'')+'"'+(it&&ITEMRULES.has(it)?ITEMRULES.attr(it):'')+'><small>Ring #2</small><span'+(it?' class="it"':'')+'>'+(it?ico(it)+'<span class="tx">'+(it.magic?'✨ ':'')+esc(it.name)+'</span>':'&nbsp;')+'</span></div>';})();
   const right=sl('Eyes','eyes',1)+sl('Shoulders','shoulders',1)+sl('Torso','torso',1)+sl('Arms / Wrists','arms',1)+rightRing+sl('Feet','feet',1);
   const gear=sl('Armor','armor',1)+sl('Shield','shield',1)+sl('Melee Weapon','melee',2)+sl('Ranged Weapon','ranged',1);
-  const bagHtml=bag.length?'<table><thead><tr><th></th><th>Voorwerp</th><th>Aantal</th><th>Opmerking</th></tr></thead><tbody>'+bag.map(it=>'<tr'+(it.magic||ITEMRULES.has(it)?' class="'+(it.magic?'mg ':'')+(ITEMRULES.has(it)?'ik':'')+'"':'')+(ITEMRULES.has(it)?ITEMRULES.attr(it):'')+'><td class="itic">'+ico(it)+'</td><td class="nm">'+(it.magic?'✨ ':'')+esc(it.name)+'</td><td class="itq">'+(it.qtyCell||'')+'</td><td>'+esc(it.note)+'</td></tr>').join('')+'</tbody></table>':'<div class="invnone">Niets extra.</div>';
+  const view=c.bagView||{}, mode=['az','type','own'].indexOf(view.mode)>=0?view.mode:'';
+  const bagRow=r=>{const it=r.it; return '<tr data-bag="'+esc(r.k)+'"'+(it.magic||ITEMRULES.has(it)?' class="'+(it.magic?'mg ':'')+(ITEMRULES.has(it)?'ik':'')+'"':'')+(ITEMRULES.has(it)?ITEMRULES.attr(it):'')+'><td class="bagg"><button type="button" class="bagh" title="Sleep om te verplaatsen" aria-label="Verplaats '+esc(it.name)+' (sleep, of pijl omhoog en omlaag)">⠿</button></td><td class="itic">'+ico(it)+'</td><td class="nm">'+(it.magic?'✨ ':'')+esc(it.name)+'</td><td class="itq">'+(it.qtyCell||'')+'</td><td>'+esc(it.note)+'</td></tr>'};
+  let lastCat=-1;
+  const sortBar=bag.length>1?'<div class="bagsort"><small>Volgorde</small>'+[['','Standaard'],['az','A–Z'],['type','Type']].concat(view.order?[['own','Eigen']]:[]).map(m=>'<button type="button" class="b sm'+(m[0]===mode?'':' alt')+'" data-bagsort="'+m[0]+'" aria-pressed="'+(m[0]===mode)+'">'+m[1]+'</button>').join('')+'<small>of sleep aan ⠿</small></div>':'';
+  const bagHtml=bag.length?sortBar+'<table><thead><tr><th></th><th></th><th>Voorwerp</th><th>Aantal</th><th>Opmerking</th></tr></thead><tbody>'+bagSorted(bag,view).map(r=>{ const kop=mode==='type'&&r.cat!==lastCat?'<tr class="bagcat"><th colspan="5">'+BAG_CATS[r.cat]+'</th></tr>':''; lastCat=r.cat; return kop+bagRow(r); }).join('')+'</tbody></table>':'<div class="invnone">Niets extra.</div>';
   return '<details class="card inv" data-sec="Inventory"'+(sheetOpen.Inventory!==false?' open':'')+'><summary>Inventory</summary><div class="invtop"><div class="invcol">'+left+'</div><div class="invfig">'+fig+'</div><div class="invcol">'+right+'</div></div>'+
     '<div class="invbot"><div class="invcol">'+gear+'</div><div class="invbag"><b>Draagtas en voorraad</b>'+bagHtml+'</div></div>'+
     ITEMRULES.card(c,all)+'<div class="invgold">💰 Geld: '+(canEdit?['PP','GP','EP','SP','CP'].filter(u=>coins[u]!==undefined||u==='GP'||u==='SP'||u==='CP').map(u=>'<label class="coin"><input type="number" class="iqty" min="0" step="1" inputmode="numeric" value="'+(coins[u]!==undefined?coins[u]:cur[u.toLowerCase()]&&!Object.keys(coins).length?Number(cur[u.toLowerCase()])||0:0)+'" data-qty="'+u+'" aria-label="Aantal '+u+'"> '+u+'</label>').join('')+(gold.length?' <b>'+esc(gold.join(', '))+'</b>':''):'<b>'+esc(goldTxt||'—')+'</b>')+(pc&&pc.inventory&&pc.inventory.length?' <small>(levende inventory, bijgehouden door de DM)</small>':'')+'</div></details>';
@@ -3512,13 +3569,27 @@ function renderSheet(el,prefix){
   if(!el._sheetWired){
     el._sheetWired=true;
     document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ITEMRULES.open&&el.querySelector('.itemov')){ITEMRULES.open=''; renderSheet(el,prefix);}});
+    el.addEventListener('pointerdown',e=>bagDrag(e,el,()=>renderSheet(el,prefix)));
+    el.addEventListener('keydown',async e=>{
+      const h=e.target.closest&&e.target.closest('.bagh'); if(!h) return;
+      if(e.key==='Enter'||e.key===' '){e.stopPropagation(); e.preventDefault(); return;}
+      if(e.key!=='ArrowUp'&&e.key!=='ArrowDown') return;
+      e.preventDefault();
+      const tr=h.closest('tr'), order=[...tr.parentNode.querySelectorAll('tr[data-bag]')].map(r=>r.dataset.bag), i=order.indexOf(tr.dataset.bag), j=i+(e.key==='ArrowUp'?-1:1);
+      if(j<0||j>=order.length) return;
+      order.splice(j,0,order.splice(i,1)[0]);
+      const p=setBagView({mode:'own',order}); renderSheet(el,prefix);
+      const nh=[...el.querySelectorAll('tr[data-bag]')].find(r=>r.dataset.bag===tr.dataset.bag); if(nh) nh.querySelector('.bagh').focus();
+      await p;
+    });
     el.addEventListener('toggle',e=>{const d=e.target; if(d&&d.dataset&&d.dataset.sec) sheetOpen[d.dataset.sec]=d.open;},true);
     el.addEventListener('click',async e=>{
       const t=e.target, q=s=>t.closest(s);
       /* Klik ergens anders in het blad: de worp-popup onderin sluit weer. */
       if(sheetRoll&&!q('[data-roll]')&&!q('#rollpanel')){ sheetRoll=''; el.querySelectorAll('.rl.on').forEach(x=>x.classList.remove('on')); const rp=el.querySelector('#rollpanel'); if(rp) rp.style.display='none'; }
       if(q('[data-shtab]')){ showSheetTab(el,q('[data-shtab]').dataset.shtab); return; }
-      if(q('[data-qty]')) return; /* het getalvakje opent de kaart van het voorwerp niet */
+      if(q('[data-qty]')||q('.bagh')) return; /* het getalvakje en de sleepgreep openen de kaart van het voorwerp niet */
+      if(q('[data-bagsort]')){ const p=setBagView({mode:q('[data-bagsort]').dataset.bagsort}); renderSheet(el,prefix); return p; }
       if(q('[data-sk]')){sheetKey=q('[data-sk]').dataset.sk; sheetEdit=false; sheetRoll=''; return renderSheet(el,prefix);}
       if(t.dataset&&t.dataset.itemoverlay){ITEMRULES.open=''; return renderSheet(el,prefix);}
       if(q('[data-itemclose]')){ITEMRULES.open=''; return renderSheet(el,prefix);}
