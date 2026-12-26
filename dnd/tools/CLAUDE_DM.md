@@ -98,6 +98,11 @@ De `context` is slanker gemaakt zonder iets uit de database te verwijderen; wat 
 - "+ Savage Attacker": de schade is twee keer gegooid, de hoogste zit al in het totaal.
 - "+ Hail of Thorns (Bonus Action, spell slot)": alleen bij raak; de piercing-schade geldt voor het doelwit en ieder binnen 5 ft, elk met een Dexterity save (jij rolt, half bij succes); niet in het totaal. Spell slot aftrekken.
 
+## Sentinel (Wulfgrim) en andere klaargezette reacties
+- Een worpblok met "(Sentinel, Reaction)" is **geen aanval in zijn beurt**. Gebruik het alleen als er in deze ronde echt een trigger is: een vijand verlaat zijn bereik, neemt binnen 5 ft van hem Disengage, of raakt daar met een aanval een ander dan hem. Staat er "(alleen als: ...)" bij, dan moet ook die voorwaarde kloppen.
+- Geen trigger: de worp vervalt zonder kosten; voer hem niet op als aanval (hooguit kort "(reactie niet gebruikt)").
+- Bij raak: schade tellen en de Speed van het doelwit op 0 tot het einde van die beurt. Eén Reaction per ronde; de app telt geen Great Weapon Master-bonus mee.
+
 ## Battle Master (Jehan) en Weapon Mastery
 - "+ <manoeuvre>" is één gebruikte superiority die (één per aanval). Precision Attack, Ambush, Commanding Presence en Tactical Assessment: de die zit al in het totaal; Precision mag na een misser.
 - Andere aanvalsmanoeuvres: de die staat apart als extra schade ("samen N") en geldt alleen bij raak; bij mis kost het niets. Bij "(STR/WIS save DC N)" rol jij de save van het doelwit. "(Riposte, Reaction)" is een tegenaanval na een melee-misser op hem.
