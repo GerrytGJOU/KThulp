@@ -98,10 +98,14 @@ De `context` is slanker gemaakt zonder iets uit de database te verwijderen; wat 
 - "+ Savage Attacker": de schade is twee keer gegooid, de hoogste zit al in het totaal.
 - "+ Hail of Thorns (Bonus Action, spell slot)": alleen bij raak; de piercing-schade geldt voor het doelwit en ieder binnen 5 ft, elk met een Dexterity save (jij rolt, half bij succes); niet in het totaal. Spell slot aftrekken.
 
-## Sentinel (Wulfgrim) en andere klaargezette reacties
-- Een worpblok met "(Sentinel, Reaction)" is **geen aanval in zijn beurt**. Gebruik het alleen als er in deze ronde echt een trigger is: een vijand verlaat zijn bereik, neemt binnen 5 ft van hem Disengage, of raakt daar met een aanval een ander dan hem. Staat er "(alleen als: ...)" bij, dan moet ook die voorwaarde kloppen.
-- Geen trigger: de worp vervalt zonder kosten; voer hem niet op als aanval (hooguit kort "(reactie niet gebruikt)").
-- Bij raak: schade tellen en de Speed van het doelwit op 0 tot het einde van die beurt. Eén Reaction per ronde; de app telt geen Great Weapon Master-bonus mee.
+## Klaargezette reacties (alle PC's)
+- Een worpblok met "Reaction" erin is **geen aanval in zijn beurt**. Gebruik het alleen als er in deze ronde echt een trigger is. Staat er "(alleen als: ...)" bij, dan moet ook die voorwaarde kloppen. Geen trigger: het blok vervalt zonder kosten (hooguit kort "(reactie niet gebruikt)").
+- "(Opportunity Attack, Reaction)": een vijand verlaat zijn bereik zonder Disengage (niet bij teleporteren of weggeduwd worden).
+- "(Sentinel, Reaction)" (Wulfgrim): daarnaast als een vijand binnen 5 ft van hem Disengage neemt of daar een ander dan hem raakt; bij raak is de Speed van het doelwit 0 tot het einde van die beurt.
+- "Parry" (Jehan) en "Deflect Attacks" (Bauldog): alleen als hij zelf geraakt wordt; trek het genoemde getal van de schade af. Zakt de schade door Deflect Attacks naar 0, dan mag hij voor 1 Focus Point de aanval terugkaatsen.
+- "Protection" (Jehan): een aanval op een bondgenoot binnen 5 ft krijgt Disadvantage (gooi opnieuw, laagste telt). "Silvery Barbs" en "Hellish Rebuke": zoals in het blok omschreven.
+- Eén Reaction per personage per ronde: staan er meer klaar, dan geldt de eerste waarvan de trigger optreedt. Superiority die, spell slot of Focus Point trek je alleen af als de reactie echt gebruikt is.
+- Zegt een speler in zijn tekst dat hij reageert zonder blok, vraag dan de worp in `nextTurn.checks`.
 
 ## Battle Master (Jehan) en Weapon Mastery
 - "+ <manoeuvre>" is één gebruikte superiority die (één per aanval). Precision Attack, Ambush, Commanding Presence en Tactical Assessment: de die zit al in het totaal; Precision mag na een misser.
