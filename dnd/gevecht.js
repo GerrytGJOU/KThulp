@@ -9,6 +9,13 @@
   const num = v => v == null || v === "" || !isFinite(Number(v)) ? null : Number(v);
 
   /* momentopname: tokens uit de kaart (zonder nog niet verwerkte zetten) en list uit combatInfo (initiatiefvolgorde) */
+  /* dezelfde kaart, ook als er een paar vakken veranderden (een deur ging open) */
+  function sameMap(a, b) {
+    if (a === b) return true;
+    try { const p = JSON.parse(a), q = JSON.parse(b); if (p.length !== q.length) return false; let n = 0;
+      for (let y = 0; y < p.length; y++) { if (p[y].length !== q[y].length) return false; for (let x = 0; x < p[y].length; x++) if (p[y][x] !== q[y][x]) n++; }
+      return n <= 8; } catch (e) { return false; }
+  }
   function snapshot(map, list) {
     const t = {}, order = (list || []).map(e => low(e.o.name));
     const rank = n => { const i = order.indexOf(low(n)); return i < 0 ? order.length : i; };
@@ -26,7 +33,7 @@
   /* Gebeurtenissen tussen twee momentopnamen, in initiatiefvolgorde. Van vijanden nooit getallen, alleen geraakt, hersteld of verslagen.
      skip: je eigen token (die zet heb je zelf gedaan). Een andere kaart is een nieuw gevecht: dan is er niets te herhalen. */
   function changes(old, cur, skip) {
-    if (!old || !cur || old.grid !== cur.grid) return [];
+    if (!old || !cur || !sameMap(old.grid, cur.grid)) return [];
     const out = [];
     Object.keys(cur.t).forEach(name => {
       const b = cur.t[name], a = old.t[name];
@@ -81,5 +88,5 @@
     return { round: state.round, used };
   }
 
-  return { snapshot, changes, describe, ACTIONS, economy, toggle };
+  return { sameMap, snapshot, changes, describe, ACTIONS, economy, toggle };
 });

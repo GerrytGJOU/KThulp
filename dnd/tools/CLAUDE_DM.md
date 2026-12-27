@@ -119,6 +119,10 @@ De `context` is slanker gemaakt zonder iets uit de database te verwijderen; wat 
 - "+ Hand of Harm (1 FP)" en "+ Stunning Strike (1 FP, Constitution save DC N)" gelden alleen bij raak; bij mis telt de extra necrotic schade niet en kost het geen Focus Point. De app telt de Hand of Harm-schade apart op ("samen N").
 - Stunning Strike: jij rolt de Constitution save van het doelwit. Trek gebruikte Focus Points af in `pcs.<naam>.resources["Focus Points"]` als de speler dat niet zelf deed; ze zijn na een korte rust weer vol.
 
+## Controle van acties (regel Gerben, 2026-12-27)
+- Toets vóór elke beurt elke actie: (1) **kennis** die het personage niet kan hebben (niet gezien, gehoord of verteld; ook kennis van de speler zelf of uit DM-tekst), en (2) **dingen die niet kunnen**: regels, afstand, snelheid, zichtlijn, wat er volgens de beschrijving staat, uitrusting en al verbruikte acties of hulpbronnen.
+- Klopt iets niet: **geen `apply`**. Verwerk het niet, ook niet stilzwijgend aangepast. Meld in het gesprek per speler kort en spoilervrij wat er niet kan en waarom; die speler tikt in de app op "wijzig" en dient opnieuw in. Daarna speel je de beurt.
+
 ## Stukken
 - Brieven, vondsten en notities die de PC's lezen of krijgen bewaar je in `statePatch.documents` (zie de regel STUKKEN in de systeemprompt); `apply` zet het kaartje onder je bericht.
 - Afbeelding bij een stuk: `python -I dnd/tools/doc-image.py <bron> <naam>`, dan `documents.<sleutel>.image`. Eenmalig aanvullen van oude stukken en voorwerpen: `dnd/tools/PROMPT_STUKKEN.md`.
@@ -140,7 +144,10 @@ De `context` is slanker gemaakt zonder iets uit de database te verwijderen; wat 
 - "[gebied: ...]" in een actie is een spreukgebied van de speler met wie erin staat; controleer vorm, maat, bereik en dekking.
 - Beeld: kies `floor` (ondergrond) en zet met `decor` sfeervoorwerpen (namen in de systeemprompt; bij een nieuwe kaart eerst `"decor":null` of opnieuw invullen). Niet-spelers zonder eigen portret krijgen er een op naam (Orc, Orc-boogschutter, Goblin, Warg, Trol, reuzenspin, skelet, struikrover, beer, paard, wachter, dorpeling, jager enz.). Draaien kan met `:90` (bv. `"brughout:90"`).
 - Verzet je iets buiten een beurt, gebruik dan `state-patch`; controleer daarna met `context --stil`.
-- Om de beurt: `nextTurn.awaiting` is alleen wie in de initiatiefvolgorde aan de beurt is (twee PC's direct na elkaar: beide). Gevecht voorbij: `initiative` en `battle` op null.
+- Om de beurt (regel Gerben, 2026-12-27): `nextTurn.awaiting` is altijd alleen de ene speler die in de initiatiefvolgorde aan de beurt is, ook als twee PC's direct na elkaar komen. Gevecht voorbij: `initiative` en `battle` op null.
+- **Kaart bouwen** (regel Gerben, 2026-12-27): lees vóór elke nieuwe gevechtskaart alle beschrijvingen van die plek terug (`context`, `notes <cid> <plek>`, logboek, stukken, eerdere vertellingen en bewaarde kaarten) en bouw wat daar staat. De kaart krijgt rondom minstens 2 vakken lege rand buiten het laatste voorwerp.
+- **Zicht en lopen** (2026-12-27): `L` lage muur (lopen moeilijk, halve dekking), `H` dichte heg en `D` dichte deur (geen lopen, geen zicht), `b` struiken (moeilijk, halve dekking), daken `^` stro, `=` leisteen, `+` hout (een gebouw van buiten). Dekking bij een afstandsaanval: `context` toont per vijand halve dekking (+2 AC), driekwart (+5 AC) of geen zichtlijn (niet te raken).
+- **Eerst actie, dan lopen**: staat er ", na de actie" in een `[kaart: ...]`-zet (bv. een deur forceren), beslis dan eerst de actie. Gelukt: open de deur (hele `battle.grid` opnieuw met `s` of `.` op die plek, `opendeur` in `decor`) of haal de vijand weg; `apply` voert de zet dan zelf uit. Mislukt: laat de kaart zo, de speler blijft staan (`apply` meldt dat). Was de weg al vrij en mislukt de actie toch, zet `battle.pos` dan zelf op het beginvak.
 - Na een wijziging aan `dnd/battlemap.js`: `node dnd/tools/test-battlemap.js`.
 
 ## Gevecht en initiatieftracker
@@ -185,6 +192,11 @@ De `context` is slanker gemaakt zonder iets uit de database te verwijderen; wat 
 - Tempo eerste dag (aanwijzing Gerben, 2026-11-16): gooi de spelers op de eerste dag (vóór de Council of Elrond, die volgens de campagne de volgende dag plaatsvindt) nog niet te veel in intriges. Geef vooral gelegenheid om de beschikbare NPC's te leren kennen, zodat de spelers een party kunnen samenstellen voor de Main Quest.
 - Hobbits zijn klein (aanwijzing Gerben, 2026-11-17): een Hobbit (halfling) is ruim een meter lang, dus kleiner dan een mens en veel kleiner dan een dwerg of elf. Beschrijf dat zichtbaar: een Hobbit kijkt op naar bijna iedereen, zit op een kruk of kussen waar anderen een stoel nemen, en heeft kleding, gerei en meubilair op Hobbitmaat. Dat geldt voor Bilbo, Frodo, Sam, Merry, Pippin, Tobin, Pimpernel en elke Hobbit die later bijkomt; de lengte staat voor hen ook in het veld `note` van de NPC in het wereldregister. Geef een nieuwe Hobbit-NPC direct zo'n notitie.
 - Chronologie Rivendell (aanwijzing Gerben, 2026-11-16): we zijn één dag vóór de Council of Elrond. Alle hoofdrolspelers van The Lord of the Rings horen dan al in Rivendell te zijn, en hun companions (zoals Gimli). Houd de aanwezigen chronologisch kloppend met de boeken en met de canon/wereldstatus; laat niemand opduiken die er volgens het boek nog niet is of al weg is (controleer twijfelgevallen in de canon). Die NPC's lopen dus ergens in Rivendell rond, en het is niet raar als de spelers met hen in contact komen. Na de Council gaan zij hun eigen Lord of the Rings-verhaal volgen en de spelers hun eigen verhaal; de paden kunnen daarna nog een aantal keer kruisen.
+
+## Sidequests in Act I (regel Gerben, 2026-12-27)
+- Iedere speler krijgt in Act I een **eigen, grotere sidequest**, passend bij de achtergrond van zijn personage, met een **feat als beloning**. Houd in `dmNotes` bij wie zijn sidequest al heeft, hoe ver die is en welke feat erop staat (geheim).
+- In de Stand: `statePatch.quests.open` met `kind` "personal" en `for`; bij afronden in `reward` de feat noemen.
+- De feat komt op het karakterblad (`dnd/characters/<sleutel>/features`, onder de bestaande tekst): eerst een back-up (`firebase database:get /dnd/characters`), dan alleen dat ene pad schrijven met padsleutels. Meld het in de vertelling en in `logEntries`.
 
 ## Alleen D&D 2024 (dnd2024)
 - Natural 20 / Natural 1 (huisregel, canon A1; gemist in ronde 25): kijk in "# ACTIES DEZE RONDE" bij elke worp van de spelers naar het natuurlijke getal (20 + mod = totaal betekent nat 20). Een nat 20 geeft altijd een klein, concreet gunstig extra gevolg, een nat 1 altijd een klein, concreet ongunstig gevolg, ook als de check ondanks 20 mislukt of ondanks 1 slaagt. Geen automatisch succes of falen, geen extra Actions, geen willekeurige extra schade. Noem het in de vertelling (bijvoorbeeld "natural 20") en verwerk het zichtbaar. Lees bij twijfel de volledige canon A1 (`--canon=a1_spelregels_en_besluiten`).

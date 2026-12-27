@@ -5,9 +5,13 @@
   if (typeof module === "object" && module.exports) module.exports = factory(); else root.BattleMap = factory();
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
-  const BLOCK = { T: "boom", R: "rots", "#": "muur", C: "vuur", x: "obstakel", W: "diep water of afgrond" };
-  const HARD = { w: "ondiep water", b: "struiken of puin" };
+  const BLOCK = { T: "boom", R: "rots", "#": "muur", H: "dichte heg", D: "dichte deur", "^": "gebouw met strodak", "=": "gebouw met leistenen dak", "+": "gebouw met houten dak", C: "vuur", x: "obstakel", W: "diep water of afgrond" };
+  const HARD = { w: "ondiep water", b: "struiken of puin", L: "lage muur" };
   const OPEN = { ".": "gras of grond", p: "pad", s: "stenen vloer", e: "kale aarde" };
+  /* zicht staat los van lopen: 3 = geen zichtlijn, 2 = driekwart dekking, 1 = halve dekking, niets = vrij zicht */
+  const SIGHT = { "#": 3, H: 3, D: 3, "^": 3, "=": 3, "+": 3, T: 2, R: 2, x: 1, L: 1, b: 1 };
+  const COVER = ["", "halve dekking", "driekwart dekking", "geen zichtlijn"];
+  const ROOFS = { "^": "dak-stro", "=": "dak-leisteen", "+": "dak-hout" };
   const MAXW = 30, MAXH = 24;
 
   /* ---------- afbeeldingen (gesneden door tools/slice-battle-sheets.py) ---------- */
@@ -68,25 +72,32 @@
       const fled = !!o && /gevlucht/i.test(String(o.status || ""));
       tokens.push({ name, x: p[0], y: p[1], size, side, out, fled, speed });
     });
-    return { grid, W, H, tokens, title: String(b.title || ""), from: b.from || {}, floor: FLOORS[b.floor] ? b.floor : "gras", decor: b.decor || {} };
+    /* dichte deuren: het teken D, of een deur of poort op een geblokkeerd vak */
+    const doors = new Set();
+    grid.forEach((r, y) => r.split("").forEach((ch, x) => { if (ch === "D") doors.add(x + "," + y); }));
+    Object.entries(b.decor || {}).forEach(([at, v]) => { const p = parse(at), d = prop(v); if (p && d && (d.name === "deur" || d.name === "poort") && BLOCK[(grid[p[1]] || "")[p[0]]]) doors.add(p[0] + "," + p[1]); });
+    return { grid, W, H, tokens, doors, title: String(b.title || ""), from: b.from || {}, floor: FLOORS[b.floor] ? b.floor : "gras", decor: b.decor || {} };
   }
   const terrain = (m, x, y) => (x < 0 || y < 0 || x >= m.W || y >= m.H) ? "" : (m.grid[y][x] || ".");
-  const wall = (m, x, y) => { const c = terrain(m, x, y); return !c || !!BLOCK[c]; };
+  const door = (m, x, y) => !!(m.doors && m.doors.has(x + "," + y));
+  /* after = de zet komt na een actie: dan mag de route door een dichte deur (die maak je eerst open) */
+  const wall = (m, x, y, after) => { const c = terrain(m, x, y); return !c || (!!BLOCK[c] && !(after && door(m, x, y))); };
   const cells = (t, x, y) => { const r = []; for (let i = 0; i < t.size; i++) for (let j = 0; j < t.size; j++) r.push([(x == null ? t.x : x) + i, (y == null ? t.y : y) + j]); return r; };
   const occ = (m, x, y, not) => m.tokens.find(t => t !== not && !t.out && cells(t).some(c => c[0] === x && c[1] === y));
   const foes = (a, b) => a.side !== "neutral" && b.side !== "neutral" && (a.side === "foe") !== (b.side === "foe");
   /* afstand in vakjes (diagonaal telt als 1, zoals op een 5e-raster) */
   function dist(a, b, ax, ay) { let d = 999; cells(a, ax, ay).forEach(p => cells(b).forEach(q => { d = Math.min(d, Math.max(Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1]))); })); return d; }
-  /* goedkoopste routes: 5 ft per vak, moeilijk terrein 10; muren blokkeren, vijanden mag je niet passeren, bondgenoten wel */
-  function routes(m, t, max) {
+  /* goedkoopste routes: 5 ft per vak, moeilijk terrein 10; muren blokkeren, vijanden mag je niet passeren, bondgenoten wel.
+     Na een actie (after) mag de route ook door een dichte deur of langs waar een vijand stond: die ga je eerst opzij zetten. */
+  function routes(m, t, max, after) {
     const best = {}, q = [{ x: t.x, y: t.y, c: 0, k: 0, prev: null }]; best[t.x + "," + t.y] = q[0];
     while (q.length) {
       q.sort((a, b) => a.c - b.c || a.k - b.k); const n = q.shift(); if (n !== best[n.x + "," + n.y]) continue;
       for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
         if (!dx && !dy) continue;
         const x = n.x + dx, y = n.y + dy, cs = cells(t, x, y);
-        if (cs.some(([a, b]) => { if (wall(m, a, b)) return true; const o = occ(m, a, b, t); return !!o && foes(o, t); })) continue;
-        if (dx && dy && (wall(m, n.x + dx, n.y) || wall(m, n.x, n.y + dy))) continue; /* niet schuin langs een hoek */
+        if (cs.some(([a, b]) => { if (wall(m, a, b, after)) return true; const o = occ(m, a, b, t); return !after && !!o && foes(o, t); })) continue;
+        if (dx && dy && (wall(m, n.x + dx, n.y, after) || wall(m, n.x, n.y + dy, after))) continue; /* niet schuin langs een hoek */
         const c = n.c + (cs.some(([a, b]) => HARD[terrain(m, a, b)]) ? 10 : 5); if (c > max) continue;
         const k = x + "," + y, kk = n.k + (dx && dy ? 1 : 0);
         if (!best[k] || c < best[k].c || (c === best[k].c && kk < best[k].k)) { best[k] = { x, y, c, k: kk, prev: n }; q.push(best[k]); }
@@ -94,7 +105,7 @@
     }
     return best;
   }
-  const canStop = (m, t, x, y) => !cells(t, x, y).some(([a, b]) => wall(m, a, b) || occ(m, a, b, t));
+  const canStop = (m, t, x, y, after) => !cells(t, x, y).some(([a, b]) => wall(m, a, b, after) || occ(m, a, b, t));
   const pathOf = n => { const p = []; for (; n; n = n.prev) p.unshift([n.x, n.y]); return p; };
   /* vijanden uit wier bereik (5 ft) deze route wegloopt */
   function opportunity(m, t, path) {
@@ -102,12 +113,20 @@
     for (let i = 1; i < path.length; i++) m.tokens.filter(o => !o.out && foes(o, t)).forEach(o => { if (dist(t, o, path[i - 1][0], path[i - 1][1]) <= 1 && dist(t, o, path[i][0], path[i][1]) > 1 && r.indexOf(o.name) < 0) r.push(o.name); });
     return r;
   }
-  /* ligt er iets hoogs op de lijn tussen twee tokens? (vereenvoudigd) */
-  function cover(m, a, b) {
+  /* wat staat er op de zichtlijn tussen twee tokens? Het zwaarste telt. Lage dingen vlak voor de aanvaller (daar kijkt hij overheen) tellen niet. */
+  function coverInfo(m, a, b) {
     const ax = a.x + a.size / 2, ay = a.y + a.size / 2, bx = b.x + b.size / 2, by = b.y + b.size / 2;
-    for (let i = 1; i < 60; i++) { const c = terrain(m, Math.floor(ax + (bx - ax) * i / 60), Math.floor(ay + (by - ay) * i / 60)); if (c === "T" || c === "R" || c === "#" || c === "x") return BLOCK[c]; }
-    return null;
+    const inside = (t, x, y) => x >= t.x && x < t.x + t.size && y >= t.y && y < t.y + t.size;
+    const next = (t, x, y) => x >= t.x - 1 && x <= t.x + t.size && y >= t.y - 1 && y <= t.y + t.size;
+    let best = null;
+    for (let i = 1; i < 60; i++) {
+      const x = Math.floor(ax + (bx - ax) * i / 60), y = Math.floor(ay + (by - ay) * i / 60), c = terrain(m, x, y), level = door(m, x, y) ? 3 : SIGHT[c];
+      if (!level || inside(a, x, y) || inside(b, x, y) || (level === 1 && next(a, x, y) && !next(b, x, y))) continue;
+      if (!best || level > best.level) best = { level, what: door(m, x, y) ? BLOCK.D : BLOCK[c] || HARD[c], label: COVER[level] };
+    }
+    return best;
   }
+  const cover = (m, a, b) => { const k = coverInfo(m, a, b); return k ? k.what : null; };
 
   /* ---------- afstand meten en spreukgebieden ---------- */
   /* [naam, vorm, voet] */
@@ -141,10 +160,10 @@
   }
 
   /* ---------- zetten van spelers ---------- */
-  function moveTag(mv) { return mv.name + " " + mv.from + ">" + mv.to + ", " + mv.ft + " ft" + (mv.dash ? ", Dash" : "") + (mv.disengage ? ", Disengage" : "") + (mv.oa && mv.oa.length ? ", lokt Opportunity Attack uit van " + mv.oa.join(" en ") : ""); }
+  function moveTag(mv) { return mv.name + " " + mv.from + ">" + mv.to + ", " + mv.ft + " ft" + (mv.dash ? ", Dash" : "") + (mv.disengage ? ", Disengage" : "") + (mv.after ? ", na de actie" : "") + (mv.oa && mv.oa.length ? ", lokt Opportunity Attack uit van " + mv.oa.join(" en ") : ""); }
   function parseMoves(text) {
     const r = [], re = /\[kaart:\s*([^\]]*?)\s+([A-Za-z]{1,2}\d{1,2})>([A-Za-z]{1,2}\d{1,2}),\s*(\d+)\s*ft([^\]]*)\]/gi; let x;
-    while ((x = re.exec(String(text || "")))) r.push({ name: x[1].trim(), from: x[2].toUpperCase(), to: x[3].toUpperCase(), ft: Number(x[4]), dash: /\bDash\b/.test(x[5]), disengage: /Disengage/.test(x[5]), oa: (/uit van ([^,\]]+)/.exec(x[5]) || [, ""])[1].split(" en ").filter(Boolean) });
+    while ((x = re.exec(String(text || "")))) r.push({ name: x[1].trim(), from: x[2].toUpperCase(), to: x[3].toUpperCase(), ft: Number(x[4]), dash: /\bDash\b/.test(x[5]), disengage: /Disengage/.test(x[5]), after: /na de actie/.test(x[5]), oa: (/uit van ([^,\]]+)/.exec(x[5]) || [, ""])[1].split(" en ").filter(Boolean) });
     return r;
   }
 
@@ -182,10 +201,17 @@
     });
     return { errors: [...new Set(errors)], warnings, bad: [...new Set(bad)] };
   }
+  /* dezelfde kaart met een paar vakken anders (een deur gaat open) is geen nieuwe kaart */
+  function sameMap(a, b) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    let n = 0;
+    for (let y = 0; y < a.length; y++) { if (a[y].length !== b[y].length) return false; for (let x = 0; x < a[y].length; x++) if (a[y][x] !== b[y][x]) n++; }
+    return n <= 8;
+  }
   /* wie verslagen is, blijft op de kaart liggen (ook als de beurt hem uit pos haalt); wie gevlucht of overgegeven is, mag eraf */
   function keepFallen(prev, state) {
     const old = prev && hasGrid(prev.battle) ? prev.battle : null, b = state.battle;
-    if (!old || !hasGrid(b) || JSON.stringify(old.grid) !== JSON.stringify(b.grid)) return;
+    if (!old || !hasGrid(b) || !sameMap(old.grid, b.grid)) return;
     Object.entries(old.pos || {}).forEach(([n, at]) => {
       if (Object.keys(b.pos || {}).some(k => lower(k) === lower(n))) return;
       const o = order(state).find(x => lower(x.name) === lower(n)); if (!o) return;
@@ -196,14 +222,25 @@
   /* nieuwe Stand na een beurt: eerst de zetten van de spelers, dan de wijzigingen van de DM (die gaan voor), daarna het spoor ("from") */
   function advance(prev, actions, patch, merge) {
     const base = JSON.parse(JSON.stringify(prev || {}));
-    if (hasGrid(base.battle)) (actions || []).forEach(a => parseMoves(a && a.text).forEach(mv => { const k = Object.keys(base.battle.pos || {}).find(n => lower(n) === lower(mv.name)); if (k) base.battle.pos[k] = mv.to; }));
+    const later = [], keyOf = (pos, name) => Object.keys(pos || {}).find(n => lower(n) === lower(name));
+    if (hasGrid(base.battle)) (actions || []).forEach(a => parseMoves(a && a.text).forEach(mv => { if (mv.after) return later.push(mv); const k = keyOf(base.battle.pos, mv.name); if (k) base.battle.pos[k] = mv.to; }));
     const state = merge(base, patch || {});
+    /* een zet na een actie gaat pas door als de weg na de wijzigingen van de DM vrij is (deur open, vijand weg); zet de DM zelf een plek, dan geldt die */
+    const blocked = [];
+    if (hasGrid(state.battle)) later.forEach(mv => {
+      const pos = state.battle.pos || {}, k = keyOf(pos, mv.name), placed = patch && patch.battle && patch.battle.pos && keyOf(patch.battle.pos, mv.name);
+      if (!k || placed) return;
+      const m = model(state), t = m.tokens.find(x => x.name === k), to = parse(mv.to);
+      if (t && to && routes(m, t, t.speed * 2)[to[0] + "," + to[1]] && canStop(m, t, to[0], to[1])) pos[k] = mv.to;
+      else blocked.push(k + ": de zet " + mv.from + ">" + mv.to + " na de actie is niet uitgevoerd (de weg is niet vrij). Is de actie gelukt, open dan de deur in battle.grid of zet battle.pos zelf.");
+    });
     if (state.battle && !order(state).length) delete state.battle; /* gevecht voorbij: kaart weg */
     if (!state.battle) return { state, errors: [], warnings: [], bad: [] };
     keepFallen(prev, state);
     const res = check(state, prev);
+    res.warnings.push.apply(res.warnings, blocked);
     if (hasGrid(state.battle)) {
-      const from = {}, old = prev && prev.battle && JSON.stringify(prev.battle.grid) === JSON.stringify(state.battle.grid) ? prev.battle.pos || {} : {};
+      const from = {}, old = prev && prev.battle && sameMap(prev.battle.grid, state.battle.grid) ? prev.battle.pos || {} : {};
       Object.entries(state.battle.pos || {}).forEach(([n, at]) => { if (old[n] && String(old[n]).toUpperCase() !== String(at).toUpperCase()) from[n] = old[n]; });
       state.battle.from = from;
     }
@@ -217,9 +254,10 @@
     m.tokens.forEach((t, i) => cells(t).forEach(([x, y]) => { if (g[y] && x < m.W) g[y][x] = mark[i] || "?"; }));
     const head = [...Array(m.W)].map((_, x) => col(x).slice(-1)).join("");
     const out = [(m.title ? m.title + " " : "") + "(" + m.W + "x" + m.H + ", 1 vak = 5 ft)", "    " + head].concat(g.map((r, y) => String(y + 1).padStart(3) + " " + r.join("")));
-    out.push("Terrein: . p s e = vrij; w b = moeilijk; T R # x C W = geblokkeerd.");
+    out.push("Lopen: . p s e = vrij; w b L = moeilijk; T R # H D ^ = + x C W = geblokkeerd.");
+    out.push("Zicht: # H D ^ = + = geen zichtlijn; T R = driekwart dekking; x L b = halve dekking; verder vrij.");
     m.tokens.forEach((t, i) => {
-      const near = m.tokens.filter(o => !o.out && foes(o, t)).map(o => o.name + " " + dist(t, o) * 5 + " ft" + (cover(m, t, o) && dist(t, o) > 1 ? " (dekking)" : ""));
+      const near = m.tokens.filter(o => !o.out && foes(o, t)).map(o => o.name + " " + dist(t, o) * 5 + " ft" + (dist(t, o) > 1 && coverInfo(m, t, o) ? " (" + coverInfo(m, t, o).label + ")" : ""));
       out.push((mark[i] || "?") + " = " + t.name + " [" + t.side + (t.out ? ", uitgeschakeld" : "") + (t.size > 1 ? ", " + t.size + "x" + t.size : "") + "] " + sq(t.x, t.y) + ", snelheid " + t.speed + (!t.out && near.length ? " | tot: " + near.join(", ") : ""));
     });
     return out.join("\n");
@@ -233,14 +271,18 @@
     const own = { ".": FLOORS[m.floor], p: FLOORS[m.floor], s: "plavuis", e: "aarde", w: "water", W: "diepwater", "#": m.floor === "grot" ? "rotswand" : "muur" };
     const ch = terrain(m, x, y) || ".";
     if (own[ch]) return own[ch];
+    if (ROOFS[ch]) return ROOFS[ch];
+    if (ch === "H") return "heg";
     const n = {}; let best = FLOORS[m.floor], max = 1;
     [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => { const c = terrain(m, x + dx, y + dy); if (OPEN[c] && c !== "p") { n[c] = (n[c] || 0) + 1; if (n[c] > max) { max = n[c]; best = own[c]; } } });
     return best;
   }
   /* voorwerpen met hun vakje; decor vervangt het standaardvoorwerp van dat vak */
   function things(m) {
-    const at = {};
-    for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) { const l = THING[terrain(m, x, y)]; if (l) at[x + "," + y] = { x, y, name: l[((((x + 1) * 73856093) ^ ((y + 1) * 19349663)) >>> 4) % l.length] }; }
+    const at = {}, line = (x, y, set) => set.indexOf(terrain(m, x, y) || "?") >= 0;
+    for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) { const c = terrain(m, x, y), l = THING[c]; if (l) at[x + "," + y] = { x, y, name: l[((((x + 1) * 73856093) ^ ((y + 1) * 19349663)) >>> 4) % l.length] };
+      /* een lage muur en een deur lopen mee met de muur waar ze in staan */
+      if (c === "L" || c === "D") { const set = "#LD^=+H", up = line(x, y - 1, set) || line(x, y + 1, set), side = line(x - 1, y, set) || line(x + 1, y, set); at[x + "," + y] = { x, y, name: c === "L" ? "stapelmuur" : "poort", rot: up && !side ? 90 : 0 }; } }
     Object.entries(m.decor || {}).forEach(([k, v]) => { const p = parse(k), d = prop(v); if (p && d && p[0] < m.W && p[1] >= 0 && p[1] < m.H) at[p[0] + "," + p[1]] = { x: p[0], y: p[1], name: d.name, rot: d.rot }; });
     /* platte stukken eerst, zodat bomen en rotsen er overheen vallen */
     const flat = o => NOSHADOW.indexOf(o.name) >= 0 ? 0 : 1;
@@ -249,7 +291,7 @@
   /* tegel van het pad: kale aarde, of keien als de ondergrond zelf al aarde of zand is */
   const pathTile = m => ["aarde", "zand", "puin"].includes(m.floor) ? "keien" : "aarde";
   const TILE = { muur: 100, planken: 100 }; /* hoe groot een grondtegel herhaalt (1 vak = 50) */
-  const FLAT = { gras: "#8f9440", bos: "#555a2c", aarde: "#9a7248", karrenpad: "#71543a", keien: "#a2937b", plavuis: "#a89a80", grot: "#6f6558", planken: "#7a5230", water: "#587b6c", diepwater: "#143c3e", sneeuw: "#dfe4ee", zand: "#cfa968", moeras: "#5b5a30", puingrond: "#8d7a64", muur: "#a89878", rotswand: "#6c675f" };
+  const FLAT = { gras: "#8f9440", bos: "#555a2c", aarde: "#9a7248", karrenpad: "#71543a", keien: "#a2937b", plavuis: "#a89a80", grot: "#6f6558", planken: "#7a5230", water: "#587b6c", diepwater: "#143c3e", heg: "#2f4a20", "dak-stro": "#b08d46", "dak-leisteen": "#63707c", "dak-hout": "#8a5c32", sneeuw: "#dfe4ee", zand: "#cfa968", moeras: "#5b5a30", puingrond: "#8d7a64", muur: "#a89878", rotswand: "#6c675f" };
   /* het pad als doorlopende strook met zachte randen: een masker van rondjes en verbindingen, licht vervaagd */
   function drawPath(g, m, defs, pattern) {
     const is = (x, y) => terrain(m, x, y) === "p", cellsP = [];
@@ -294,10 +336,27 @@
     /* rand om muren en diep water, zodat blokkades goed te zien zijn */
     let edge = "";
     for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) {
-      const c = terrain(m, x, y); if (c !== "#" && c !== "W") continue;
+      const c = terrain(m, x, y); if (c !== "#" && c !== "W" && c !== "H" && !ROOFS[c]) continue;
       const X = x * S, Y = y * S, open = (a, b) => { const o = terrain(m, a, b); return o && o !== c; };
       if (open(x, y - 1)) edge += "M" + X + " " + Y + "h" + S; if (open(x, y + 1)) edge += "M" + X + " " + (Y + S) + "h" + S;
       if (open(x - 1, y)) edge += "M" + X + " " + Y + "v" + S; if (open(x + 1, y)) edge += "M" + (X + S) + " " + Y + "v" + S;
+    }
+    /* gebouwen: een nok over de lange kant, de ene helft in de schaduw, en een slagschaduw onder dak en heg */
+    const seenRoof = {};
+    for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) {
+      const c = terrain(m, x, y), below = terrain(m, x, y + 1);
+      if ((ROOFS[c] || c === "H") && below && below !== c) el("rect", { x: x * S, y: (y + 1) * S, width: S + .5, height: 11, fill: "#000", "fill-opacity": .35 }, g);
+      if (!ROOFS[c] || seenRoof[x + "," + y]) continue;
+      const q = [[x, y]], box = [x, y, x, y]; seenRoof[x + "," + y] = true;
+      for (let i = 0; i < q.length; i++) { const [a, b] = q[i];
+        box[0] = Math.min(box[0], a); box[1] = Math.min(box[1], b); box[2] = Math.max(box[2], a); box[3] = Math.max(box[3], b);
+        [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => { const k = (a + dx) + "," + (b + dy); if (!seenRoof[k] && terrain(m, a + dx, b + dy) === c) { seenRoof[k] = true; q.push([a + dx, b + dy]); } }); }
+      const w = box[2] - box[0] + 1, h = box[3] - box[1] + 1;
+      if (q.length !== w * h || q.length < 2) continue; /* alleen een rechthoekig dak krijgt een nok */
+      const X = box[0] * S, Y = box[1] * S, W = w * S, Hh = h * S, wide = w >= h;
+      el("rect", { x: wide ? X : X + W / 2, y: wide ? Y + Hh / 2 : Y, width: wide ? W : W / 2, height: wide ? Hh / 2 : Hh, fill: "#000", "fill-opacity": .24 }, g);
+      el("line", { x1: wide ? X + 4 : X + W / 2, y1: wide ? Y + Hh / 2 : Y + 4, x2: wide ? X + W - 4 : X + W / 2, y2: wide ? Y + Hh / 2 : Y + Hh - 4, stroke: "#2a1a0c", "stroke-width": 7, "stroke-linecap": "round" }, g);
+      el("line", { x1: wide ? X + 6 : X + W / 2 - 1, y1: wide ? Y + Hh / 2 - 2 : Y + 6, x2: wide ? X + W - 6 : X + W / 2 - 1, y2: wide ? Y + Hh / 2 - 2 : Y + Hh - 6, stroke: "#fff0c8", "stroke-opacity": .45, "stroke-width": 2, "stroke-linecap": "round" }, g);
     }
     if (edge) el("path", { d: edge, stroke: ink, "stroke-width": 5, "stroke-linecap": "round", fill: "none" }, g);
     /* voorwerpen bovenop, zodat ze over de vakrand mogen steken */
@@ -339,8 +398,15 @@
     svg._pic = view.pic;
     const hi = svg._hi, over = svg._over; hi.innerHTML = ""; over.innerHTML = "";
     const mid = (x, y, size) => [(x + size / 2) * S, (y + size / 2) * S];
+    /* zicht en lopen apart: de kleur zegt of je erdoor kunt, de rand wat je erdoorheen ziet */
+    if (view.sight) for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) {
+      const k = squareKind(m, x, y); if (!k.move && !k.sight) continue;
+      const a = { x: x * S + 4, y: y * S + 4, width: S - 8, height: S - 8, rx: 5, fill: MOVE_COLOR[k.move] || "none", "fill-opacity": k.move ? .34 : 0 };
+      if (k.sight) Object.assign(a, { stroke: "#fff", "stroke-width": k.sight === 3 ? 5 : 3, "stroke-dasharray": k.sight === 3 ? "none" : k.sight === 2 ? "14 6" : "4 7" });
+      el("rect", a, hi);
+    }
     if (view.budget) Object.values(view.budget.routes).forEach(n => {
-      const t = view.mover; if ((n.x === t.x && n.y === t.y) || !canStop(m, t, n.x, n.y)) return; const g = n.c <= view.budget.left;
+      const t = view.mover; if ((n.x === t.x && n.y === t.y) || !canStop(m, t, n.x, n.y, view.after)) return; const g = n.c <= view.budget.left;
       el("rect", { x: n.x * S + 3, y: n.y * S + 3, width: S - 6, height: S - 6, rx: 6, fill: g ? "#3d8fe6" : "#e8a02a", "fill-opacity": g ? .17 : 0, stroke: g ? "#8cc4ff" : "#e8a02a", "stroke-opacity": g ? .45 : .5, "stroke-width": 1.2, "stroke-dasharray": g ? "none" : "3 5" }, hi);
     });
     /* spoor: waar wie vandaan kwam */
@@ -393,6 +459,19 @@
         el("text", { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 - 6, "text-anchor": "middle", "font-size": 17, fill: "#fff", stroke: "#000", "stroke-width": 4, "paint-order": "stroke" }, over).textContent = dist(view.aim, t) * 5 + " ft"; }
     }
   }
+  /* per vak: lopen (0 vrij, 1 moeilijk, 2 geblokkeerd) en zicht (0 vrij, 1 half, 2 driekwart, 3 geen zichtlijn) */
+  const MOVE_COLOR = [null, "#e8a02a", "#d23a22"], MOVE_TEXT = ["vrij", "moeilijk (dubbel)", "niet"];
+  function squareKind(m, x, y) {
+    const c = terrain(m, x, y), d = door(m, x, y);
+    return { key: d ? "D" : c, name: d ? BLOCK.D : BLOCK[c] || HARD[c] || "", move: d || BLOCK[c] ? 2 : HARD[c] ? 1 : 0, sight: d ? 3 : SIGHT[c] || 0 };
+  }
+  /* de terreinsoorten die op deze kaart voorkomen, voor de legenda */
+  function legend(m) {
+    const seen = new Map();
+    for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) { const k = squareKind(m, x, y); if ((k.move || k.sight) && !seen.has(k.key)) seen.set(k.key, k); }
+    return [...seen.values()].sort((a, b) => b.sight - a.sight || b.move - a.move || a.name.localeCompare(b.name))
+      .map(k => ({ name: k.name, move: k.move, sight: k.sight, color: MOVE_COLOR[k.move] || "transparent", moveText: MOVE_TEXT[k.move], sightText: k.sight ? COVER[k.sight] : "vrij" }));
+  }
   function fallen(g, out) { g.style.opacity = out ? .6 : 1; if (out) g.setAttribute("filter", "url(#bmgrijs)"); else g.removeAttribute("filter"); }
   /* herhaling van wat er veranderde (events uit gevecht.js): na elkaar lopen en een tekst boven het token. De tokens staan al op hun nieuwe plek.
      Wie in deze beurt sneuvelt of weggaat, speelt als kopie (ghost): die staat er eerst nog gewoon en wordt op zijn moment grijs of verdwijnt.
@@ -441,5 +520,5 @@
   /* vakje onder de muis of vinger */
   function cellAt(svg, ev) { const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); return [Math.floor(q.x / S), Math.floor(q.y / S)]; }
 
-  return { AREAS, feet, fromToken, areaCells, areaTokens, areaTag, replay, BLOCK, HARD, OPEN, FLOORS, PROPS, S, prop, art, foeArt, ground, things, col, sq, parse, order, hasGrid, active, model, terrain, wall, cells, occ, foes, dist, routes, canStop, pathOf, opportunity, cover, moveTag, parseMoves, check, advance, ascii, render, cellAt };
+  return { AREAS, feet, fromToken, areaCells, areaTokens, areaTag, replay, BLOCK, HARD, OPEN, SIGHT, COVER, ROOFS, door, coverInfo, sameMap, legend, FLOORS, PROPS, S, prop, art, foeArt, ground, things, col, sq, parse, order, hasGrid, active, model, terrain, wall, cells, occ, foes, dist, routes, canStop, pathOf, opportunity, cover, moveTag, parseMoves, check, advance, ascii, render, cellAt };
 });

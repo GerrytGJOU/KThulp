@@ -2,9 +2,9 @@
    Gebruikt de globale gegevens van index.html (getState, turn, pending, me, npcs, chars, rollTgt, ...). */
 const BMUI = (function () {
   "use strict";
-  let round = null, moves = [], dest = null, cur = null, dash = false, diseng = false, editing = false, note = "", tab = "map", zoom = 0, ctx = null, drag = false, down = null, lastGrid = "";
+  let round = null, moves = [], dest = null, cur = null, dash = false, diseng = false, after = false, editing = false, note = "", tab = "map", zoom = 0, ctx = null, drag = false, down = null, lastGrid = "";
   /* gereedschap: meetlat, markering en spreukgebied */
-  let tool = "", mA = null, mB = null, areaKind = 3, areaSend = false, whole = false, pinch = null, pinched = 0;
+  let showSight = false, tool = "", mA = null, mB = null, areaKind = 3, areaSend = false, whole = false, pinch = null, pinched = 0;
   const COLORS = ["#ffd86b", "#7fd0ff", "#b7f07a", "#ff9ad5"];
   const q = s => document.querySelector(s), low = s => String(s).toLowerCase();
   /* tokenkaartje, herhaling, melding, acties per beurt en grote kaart */
@@ -24,7 +24,7 @@ const BMUI = (function () {
     if (lastFor !== snapKey()) { lastFor = snapKey(); const s = stored(lastFor); last = s && s.events || null; }
     const snap = G.snapshot(BattleMap.model(ctx.S, speeds()), ctx.info ? ctx.info.list : []), old = stored(lastFor);
     let wait = 0;
-    if (!old || !old.snap || old.snap.grid !== snap.grid) { last = null; store(lastFor, { snap, events: null }); lastStrip(); }
+    if (!old || !old.snap || !G.sameMap(old.snap.grid, snap.grid)) { last = null; store(lastFor, { snap, events: null }); lastStrip(); }
     else {
       const ev = G.changes(old.snap, snap, ctx.mine && ctx.mine.name);
       if (ev.length) { if (!visible()) return; last = ev; store(lastFor, { snap, events: ev }); wait = BattleMap.replay(q("#bmsvg"), ctx.m, ev); lastStrip(); }
@@ -95,7 +95,7 @@ const BMUI = (function () {
     setTab("map"); card = t.name; draw(); focus(t); return true;
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden) schedule(); });
-  function reset() { moves = []; cur = null; dest = null; dash = false; diseng = false; editing = false; note = ""; mA = mB = null; areaSend = false; }
+  function reset() { moves = []; cur = null; dest = null; dash = false; diseng = false; after = false; editing = false; note = ""; mA = mB = null; areaSend = false; }
   /* gedeelde markeringen: pending/mark_<uid>, zonder "round" zodat ze nergens als actie tellen; de beurt van de DM wist ze */
   const marksNow = () => Object.entries(pending || {}).filter(([k, p]) => p && p.mark && turn && p.mround === turn.round).map(([k, p]) => p);
   const myMark = () => marksNow().find(p => me && p.name === me.name) || null;
@@ -145,14 +145,14 @@ const BMUI = (function () {
   }
   const used = () => moves.reduce((a, x) => a + x.ft, 0);
   const left = () => ctx.mine.speed * (dash ? 2 : 1) - used();
-  const reachRoutes = () => BattleMap.routes(ctx.m, ctx.mine, Math.max(0, left()) + (dash ? 0 : ctx.mine.speed));
+  const reachRoutes = () => BattleMap.routes(ctx.m, ctx.mine, Math.max(0, left()) + (dash ? 0 : ctx.mine.speed), after);
 
   /* welke aanvallen van het blad halen het doelwit? */
   function weaponLine() {
     const { c, m, mine, target } = ctx; if (!target) return "";
     const from = dest && ctx.canMove ? Object.assign({}, mine, { x: dest.x, y: dest.y }) : mine;
     if (!from) return "🎯 <b>" + esc(target.name) + "</b>";
-    const ft = BattleMap.dist(from, target) * 5, cov = ft > 5 ? BattleMap.cover(m, from, target) : null;
+    const ft = BattleMap.dist(from, target) * 5, cov = ft > 5 ? BattleMap.coverInfo(m, from, target) : null;
     const close = m.tokens.some(o => !o.out && BattleMap.foes(o, from) && BattleMap.dist(from, o) <= 1);
     let sharpAny = false, ai = 0; const out = [];
     const parts = isGen(c) ? [] : attacksOf(c).map(a => {
@@ -172,7 +172,7 @@ const BMUI = (function () {
       return far();
     }).filter(Boolean);
     const tc = window.Tracker ? Tracker.marks(personOf(target.name)).map(x => x.label) : [];
-    return "🎯 <b>" + esc(target.name) + "</b>" + (tc.length ? " (" + esc(tc.join(", ")) + ")" : "") + " op " + ft + " ft" + (cov ? ' · <span class="bmwarn">dekking (' + cov + ")" + (sharpAny ? ", telt niet voor je boog (half of ¾)" : "") + "</span>" : "") +
+    return "🎯 <b>" + esc(target.name) + "</b>" + (tc.length ? " (" + esc(tc.join(", ")) + ")" : "") + " op " + ft + " ft" + (cov ? ' · <span class="bmwarn">' + cov.label + " (" + cov.what + ")" + (sharpAny && cov.level < 3 ? ", telt niet voor je boog" : "") + "</span>" : "") +
       (parts.length ? '<span class="bmwrow">' + parts.join("") + "</span>" : "") + (out.length ? '<span class="bmfar">Niet in bereik: ' + out.join(", ") + "</span>" : "");
   }
 
@@ -181,13 +181,13 @@ const BMUI = (function () {
     const { mine, canMove, sent, m, c } = ctx; let h = "";
     if (tool) h = toolBar();
     else if (canMove) {
-      h += "<span><b>" + esc(mine.name) + "</b> · nog <b>" + Math.max(0, left()) + " ft</b> van " + mine.speed * (dash ? 2 : 1) + '</span><label><input type="checkbox" id="bmdash"' + (dash ? " checked" : "") + '>Dash</label>' + (dnd() ? '<label><input type="checkbox" id="bmdis"' + (diseng ? " checked" : "") + ">Disengage</label>" : "") + "";
+      h += "<span><b>" + esc(mine.name) + "</b> · nog <b>" + Math.max(0, left()) + " ft</b> van " + mine.speed * (dash ? 2 : 1) + '</span><label><input type="checkbox" id="bmdash"' + (dash ? " checked" : "") + '>Dash</label>' + (dnd() ? '<label><input type="checkbox" id="bmdis"' + (diseng ? " checked" : "") + ">Disengage</label>" : "") + '<label title="Je doet eerst je actie uit je tekst (bv. een deur forceren of een vijand uitschakelen) en loopt daarna. Je mag dan door een dichte deur plannen."><input type="checkbox" id="bmafter"' + (after ? " checked" : "") + ">Eerst actie, dan lopen</label>";
       if (dest) {
         const over = dest.c > left(), oa = diseng || !dnd() ? [] : BattleMap.opportunity(m, mine, BattleMap.pathOf(dest));
         h += "<span>" + BattleMap.sq(mine.x, mine.y) + " → <b>" + BattleMap.sq(dest.x, dest.y) + "</b>, " + dest.c + " ft</span>" +
           (over ? '<span class="bmwarn">⚠ Alleen met Dash (kost je actie)</span>' : "") + (oa.length ? '<span class="bmbad">⚠ Opportunity Attack van ' + esc(oa.join(" en ")) + "</span>" : "") +
           '<button type="button" class="b sm" id="bmok">' + (over ? "Dash en loop" : "Loop") + '</button><button type="button" class="b alt sm" id="bmno">Annuleer</button>';
-      } else if (moves.length) h += '<span class="bmok">👣 ' + moves.map(x => x.from + "→" + x.to).join(", ") + ' (gaat mee met je actie)</span><button type="button" class="b alt sm" id="bmundo">↶ Beweging terug</button>';
+      } else if (moves.length) h += '<span class="bmok">👣 ' + moves.map(x => x.from + "→" + x.to + (x.after ? " (na je actie)" : "")).join(", ") + ' (gaat mee met je actie)</span><button type="button" class="b alt sm" id="bmundo">↶ Beweging terug</button>';
       else if (!ctx.target) h += '<span class="bmmute">Tik een vakje of sleep je token. Tik een vijand om te richten.</span>';
     } else h += '<span class="bmmute">' + (!c ? "Je hebt geen personage op deze kaart." : !mine ? esc(c.name) + " staat nog niet op de kaart." : mine.out ? esc(mine.name) + " is uitgeschakeld." : sent ? 'Je actie is verstuurd. Wil je anders lopen: kies "wijzig".' : "Je kunt bewegen als je aan de beurt bent. Tik een vijand om afstanden te zien.") + "</span>";
     if (ctx.target && !tool) h += '<span class="bmline bmwps">' + weaponLine() + "</span>";
@@ -199,9 +199,10 @@ const BMUI = (function () {
     b.querySelectorAll("[data-econ]").forEach(x => x.onclick = () => { store(actKey(), G.toggle(economy(), x.dataset.econ)); draw(); });
     const d = q("#bmdash"); if (d) d.onchange = e => { if (!e.target.checked && used() > mine.speed) note = "Je loopt al verder dan je snelheid; zet eerst je beweging terug."; else { dash = e.target.checked; note = ""; } dest = null; b.dataset.h = ""; draw(); };
     const ds = q("#bmdis"); if (ds) ds.onchange = e => { diseng = e.target.checked; draw(); };
+    const af = q("#bmafter"); if (af) af.onchange = e => { after = e.target.checked; dest = null; note = ""; draw(); };
     const ok = q("#bmok"); if (ok) ok.onclick = commit;
     const no = q("#bmno"); if (no) no.onclick = () => { dest = null; draw(); };
-    const u = q("#bmundo"); if (u) u.onclick = () => { moves = []; dest = null; dash = false; note = ""; draw(); };
+    const u = q("#bmundo"); if (u) u.onclick = () => { moves = []; dest = null; dash = false; after = false; note = ""; draw(); };
   }
   function toolBar() {
     const done = '<button type="button" class="b alt sm" data-toolx="1">Klaar</button>', mine = myMark();
@@ -224,7 +225,7 @@ const BMUI = (function () {
     if (!ctx || !dest || !ctx.canMove) return;
     if (dest.c > left()) dash = true;
     const t = ctx.mine;
-    moves.push({ name: t.name, from: BattleMap.sq(t.x, t.y), to: BattleMap.sq(dest.x, dest.y), ft: dest.c, dash, disengage: diseng, oa: diseng || !dnd() ? [] : BattleMap.opportunity(ctx.m, t, BattleMap.pathOf(dest)) });
+    moves.push({ name: t.name, from: BattleMap.sq(t.x, t.y), to: BattleMap.sq(dest.x, dest.y), ft: dest.c, dash, disengage: diseng, after, oa: diseng || !dnd() ? [] : BattleMap.opportunity(ctx.m, t, BattleMap.pathOf(dest)) });
     dest = null; draw();
   }
   function setTarget(name) {
@@ -252,9 +253,9 @@ const BMUI = (function () {
     }
     card = "";
     if (!canMove || (x === mine.x && y === mine.y)) { dest = null; draw(); return; }
-    if (BattleMap.wall(m, x, y)) { note = "Daar kun je niet staan: " + (BattleMap.BLOCK[BattleMap.terrain(m, x, y)] || "buiten de kaart") + "."; dest = null; draw(); return; }
+    if (BattleMap.wall(m, x, y, after)) { note = BattleMap.door(m, x, y) ? "Daar is een dichte deur. Vink \"Eerst actie, dan lopen\" aan als je hem eerst openmaakt." : "Daar kun je niet staan: " + (BattleMap.BLOCK[BattleMap.terrain(m, x, y)] || "buiten de kaart") + "."; dest = null; draw(); return; }
     const n = reachRoutes()[x + "," + y];
-    if (!n || !BattleMap.canStop(m, mine, x, y)) { dest = null; note = BattleMap.sq(x, y) + (n ? " is bezet." : " is te ver, ook met Dash, of niet bereikbaar."); } else dest = n;
+    if (!n || !BattleMap.canStop(m, mine, x, y, after)) { dest = null; note = BattleMap.sq(x, y) + (n ? " is bezet." : " is te ver, ook met Dash, of niet bereikbaar." + (!after && m.doors.size ? " Staat er een dichte deur in de weg? Vink \"Eerst actie, dan lopen\" aan." : "")); } else dest = n;
     draw();
   }
   /* met de pijltjestoetsen een bestemming kiezen: Enter loopt erheen, Escape annuleert */
@@ -270,9 +271,9 @@ const BMUI = (function () {
     const [x, y] = cur, name = BattleMap.sq(x, y); dest = null; note = "";
     if (x !== mine.x || y !== mine.y) {
       const n = reachRoutes()[x + "," + y], o = BattleMap.occ(m, x, y);
-      if (BattleMap.wall(m, x, y)) note = name + ": daar kun je niet staan.";
+      if (BattleMap.wall(m, x, y, after)) note = name + ": daar kun je niet staan.";
       else if (o && o !== mine) note = name + ": daar staat " + o.name + ".";
-      else if (!n || !BattleMap.canStop(m, mine, x, y)) note = name + (n ? " is bezet." : " is te ver, ook met Dash, of niet bereikbaar.");
+      else if (!n || !BattleMap.canStop(m, mine, x, y, after)) note = name + (n ? " is bezet." : " is te ver, ook met Dash, of niet bereikbaar." + (!after && m.doors.size ? " Staat er een dichte deur in de weg? Vink \"Eerst actie, dan lopen\" aan." : ""));
       else dest = n;
     }
     draw();
@@ -284,14 +285,28 @@ const BMUI = (function () {
     let current = [];
     if (turn && turn.status === "waiting") awaitingNames().forEach(n => { const k = (partyOf() || {})[n], c = k && chars[k]; const ch = c || allChars().find(x => x.player === n); if (ch) current.push(...m.tokens.filter(t => low(t.name) === low(ch.name)).map(t => t.name)); });
     if (!current.length && info) current = info.list.filter(x => x.act).map(x => m.tokens.find(t => low(t.name) === low(x.o.name))).filter(Boolean).map(t => t.name);
-    BattleMap.render(svg, m, { marks: n => window.Tracker ? Tracker.marks(personOf(n)) : [], pic, pct: n => { const e = entry(n); return e ? e.pct : null; }, current, mover: mine,
+    BattleMap.render(svg, m, { sight: showSight, after, marks: n => window.Tracker ? Tracker.marks(personOf(n)) : [], pic, pct: n => { const e = entry(n); return e ? e.pct : null; }, current, mover: mine,
       measure: tool === "measure" && mA ? { a: mA, b: mB } : null,
       pins: marksNow().filter(p => p.pin).map(p => ({ x: p.pin[0], y: p.pin[1], label: p.name, color: COLORS[p.name === me.name ? 0 : 1] })),
       areas: marksNow().filter(p => p.area).map(p => ({ cells: BattleMap.areaCells(m, p.area, areaFrom(p.name)), color: COLORS[p.name === me.name ? 0 : 1] })),
       budget: canMove && !tool ? { routes: reachRoutes(), left: left() } : null, path: dest ? BattleMap.pathOf(dest) : null,
       target: ctx.target, aim: ctx.target && mine ? (dest ? Object.assign({}, mine, { x: dest.x, y: dest.y }) : mine) : null });
     q("#bmtitle").textContent = m.title;
+    drawLegend(m);
     bar(); drawCard(); lastStrip(); schedule();
+  }
+  /* legenda: alleen de soorten die op deze kaart voorkomen; de knop toont ook de markering op de kaart */
+  function drawLegend(m) {
+    const el = q("#bmlegend"), b = q("[data-legend]"); if (!el) return;
+    if (b) b.setAttribute("aria-pressed", showSight);
+    const was = el.hidden; el.hidden = !showSight; if (!showSight) { if (!was) fit(true); return; }
+    /* soorten die hetzelfde doen staan op een regel */
+    const groups = new Map();
+    BattleMap.legend(m).forEach(k => { const key = k.move + " " + k.sight, g = groups.get(key) || { k, names: [] }; const n = k.name.startsWith("gebouw") ? "gebouw" : k.name; if (!g.names.includes(n)) g.names.push(n); groups.set(key, g); });
+    const rows = [...groups.values()].map(({ k, names }) => '<li><i class="bmsw s' + k.sight + '" style="background:' + k.color + '"></i><span><b>' + esc(names.join(", ")) + "</b>: lopen " + esc(k.moveText) + ", zicht " + esc(k.sightText) + "</span></li>").join("");
+    const h = rows ? "<ul>" + rows + "</ul><small>Kleur is lopen (rood niet, oranje moeilijk), de witte rand is zicht (dicht: geen zichtlijn, gestreept: dekking).</small>" : "<small>Op deze kaart kun je overal lopen en zien.</small>";
+    if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
+    if (was) fit(true);
   }
   function fit(keep) {
     const box = q("#bmscroll"), svg = q("#bmsvg"); if (!box || !svg || !ctx || !box.clientWidth) return;
@@ -323,11 +338,12 @@ const BMUI = (function () {
     if (t === "map") { fit(); schedule(); } else { if (big) setBig(false); const th = q("#thread"); if (th) { seenNarr = null; renderGame(); } }
   }
   function mount(col) {
-    col.innerHTML = '<div id="bmtitle"></div><div id="bmzoom"><button type="button" data-tool="measure" aria-pressed="false" title="Afstand meten" aria-label="Afstand meten">📏</button><button type="button" data-tool="pin" aria-pressed="false" title="Kijk hier: markeer een vakje" aria-label="Vakje markeren">📍</button><button type="button" data-tool="area" aria-pressed="false" title="Spreukgebied" aria-label="Spreukgebied">✨</button><button type="button" data-z="-1" aria-label="Uitzoomen">−</button><button type="button" data-z="0">Passend</button><button type="button" data-z="1" aria-label="Inzoomen">+</button><button type="button" data-big="1" aria-pressed="false" title="Grote kaart" aria-label="Grote kaart">⤢</button></div><div id="bmbanner" role="status" hidden></div><div id="bmcard" hidden></div><div id="bmscroll"><svg id="bmsvg" role="application" tabindex="0" aria-label="Gevechtskaart. Pijltjestoetsen kiezen waar je heen loopt, Enter loopt erheen, Escape annuleert."></svg></div><details id="bmlast" hidden></details><div id="bmbar" role="status" aria-live="polite"></div>';
+    col.innerHTML = '<div id="bmtitle"></div><div id="bmzoom"><button type="button" data-tool="measure" aria-pressed="false" title="Afstand meten" aria-label="Afstand meten">📏</button><button type="button" data-tool="pin" aria-pressed="false" title="Kijk hier: markeer een vakje" aria-label="Vakje markeren">📍</button><button type="button" data-tool="area" aria-pressed="false" title="Spreukgebied" aria-label="Spreukgebied">✨</button><button type="button" data-legend="1" aria-pressed="false" title="Legenda: waar kun je lopen en wat zie je" aria-label="Legenda zicht en lopen">👁</button><button type="button" data-z="-1" aria-label="Uitzoomen">−</button><button type="button" data-z="0">Passend</button><button type="button" data-z="1" aria-label="Inzoomen">+</button><button type="button" data-big="1" aria-pressed="false" title="Grote kaart" aria-label="Grote kaart">⤢</button></div><div id="bmbanner" role="status" hidden></div><div id="bmcard" hidden></div><div id="bmscroll"><svg id="bmsvg" role="application" tabindex="0" aria-label="Gevechtskaart. Pijltjestoetsen kiezen waar je heen loopt, Enter loopt erheen, Escape annuleert."></svg></div><div id="bmlegend" hidden></div><details id="bmlast" hidden></details><div id="bmbar" role="status" aria-live="polite"></div>';
     col.querySelectorAll("[data-z]").forEach(b => b.onclick = () => { const d = Number(b.dataset.z); if (d) zoom = Math.max(-3, Math.min(6, zoom + d)); else { zoom = 0; whole = innerWidth < 1000; } fit(); });
     col.querySelectorAll("[data-tool]").forEach(b => { b.onclick = () => setTool(b.dataset.tool); b.setAttribute("aria-pressed", b.dataset.tool === tool); });
     wirePinch(q("#bmscroll"));
     q("[data-big]").onclick = () => setBig(!big);
+    q("[data-legend]").onclick = () => { showSight = !showSight; draw(); };
     q("#bmlast").addEventListener("toggle", e => { lastOpen = e.target.open; });
     q("#bmlast").addEventListener("click", e => { if (e.target.closest("[data-replay]") && last && ctx) BattleMap.replay(q("#bmsvg"), ctx.m, last); });
     q("#bmcard").addEventListener("click", e => { if (e.target.closest("[data-cardx]")) { card = ""; return draw(); } const a = e.target.closest("[data-aim]"); if (a) { setTarget(a.dataset.aim); card = ""; draw(); } });
@@ -336,7 +352,7 @@ const BMUI = (function () {
     svg.addEventListener("touchstart", e => { if (e.touches.length === 1 && own(BattleMap.cellAt(svg, e.touches[0]))) e.preventDefault(); }, { passive: false });
     svg.addEventListener("pointerdown", e => { const c = BattleMap.cellAt(svg, e); down = [e.clientX, e.clientY]; drag = own(c); if (drag) { try { svg.setPointerCapture(e.pointerId); } catch (err) {} } });
     svg.addEventListener("pointermove", e => { if (!drag || !down) return; const [x, y] = BattleMap.cellAt(svg, e), n = reachRoutes()[x + "," + y];
-      const nw = n && (x !== ctx.mine.x || y !== ctx.mine.y) && BattleMap.canStop(ctx.m, ctx.mine, x, y) ? n : null;
+      const nw = n && (x !== ctx.mine.x || y !== ctx.mine.y) && BattleMap.canStop(ctx.m, ctx.mine, x, y, after) ? n : null;
       if ((nw && nw.x + "," + nw.y) !== (dest && dest.x + "," + dest.y)) { dest = nw; draw(); } });
     svg.addEventListener("pointerup", e => { if (!down) return; const moved = Math.hypot(e.clientX - down[0], e.clientY - down[1]), was = drag; down = null; drag = false; if (pinch || Date.now() - pinched < 350) return; if (was || moved < 10) pick(...BattleMap.cellAt(svg, e)); });
     svg.addEventListener("pointercancel", () => { down = null; drag = false; });
@@ -369,7 +385,7 @@ const BMUI = (function () {
   }
   function sent() { reset(); }
   /* "wijzig": de al verstuurde zetten weer bewerkbaar maken */
-  function edit(text) { reset(); if (!window.BattleMap) return; moves = BattleMap.parseMoves(text); dash = moves.some(x => x.dash); diseng = moves.some(x => x.disengage); editing = true; areaSend = /\[gebied:/i.test(String(text)); }
+  function edit(text) { reset(); if (!window.BattleMap) return; moves = BattleMap.parseMoves(text); dash = moves.some(x => x.dash); diseng = moves.some(x => x.disengage); after = moves.some(x => x.after); editing = true; areaSend = /\[gebied:/i.test(String(text)); }
   const strip = t => String(t || "").replace(/\s*\[(kaart|gebied):[^\]]*\]/gi, "");
   return { render, draw, tags, sent, edit, strip, showStory, reset, setTab, locate, pic };
 })();

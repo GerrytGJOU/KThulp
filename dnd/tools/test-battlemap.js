@@ -58,7 +58,7 @@ t("controle: muur, dubbel vakje, onbekend teken, te ver, ontbrekende deelnemer",
 });
 t("afbeeldingen: elk bestand bestaat, ondergrond en decor gecontroleerd", () => {
   Object.keys(B.PROPS).forEach(n => ok(has(B.art("o-" + n)), n));
-  [...Object.values(B.FLOORS), "karrenpad", "water", "diepwater", "muur", "rotswand"].forEach(n => ok(has(B.art("g-" + n)), n));
+  [...Object.values(B.FLOORS), ...Object.values(B.ROOFS), "heg", "karrenpad", "water", "diepwater", "muur", "rotswand"].forEach(n => ok(has(B.art("g-" + n)), n));
   const s = stand(); s.battle.floor = "sneeuw"; s.battle.decor = { A1: "tent", C2: "dodeboom" }; eq(B.check(s).errors, []);
   const m = B.model(s), th = B.things(m); eq(B.ground(m, 2, 1), "sneeuw"); eq(th.filter(o => o.x === 2 && o.y === 1).map(o => o.name), ["dodeboom"]); ok(th.every(o => B.PROPS[o.name]), "onbekend voorwerp");
   s.battle.floor = "lava"; s.battle.decor = { Z99: "draak" }; eq(B.check(s).errors.length, 3);
@@ -92,4 +92,30 @@ t("meten en spreukgebieden", () => {
   ok(/Lijn 30 ft vanaf B2 richting I2: raakt Orc 1/.test(B.areaTag(m, { shape: "line", ft: 30, at: [8, 1] }, w)));
 });
 t("herhaling zonder kaartelement doet niets", () => eq(B.replay(null, B.model(stand()), []), 0));
+/* lopen en zicht staan los van elkaar */
+const veld = rows => ({ pcs: { Wulfgrim: {} }, initiative: { round: 1, order: [{ name: "Wulfgrim" }, { name: "Orc 1", enemy: true, health: 100 }] }, battle: { title: "Erf", grid: rows, pos: { Wulfgrim: "A2", "Orc 1": "G2" } } });
+t("lopen en zicht: lage muur, heg, struiken, muur en dak", () => {
+  const k = ch => { const m = B.model(veld([".......", "..." + ch + "...", "......."])), w = at(m, "Wulfgrim"), r = B.routes(m, w, 100)["3,1"], c = B.coverInfo(m, w, at(m, "Orc 1")); return [r ? r.c : null, c ? c.level : 0]; };
+  eq(k("."), [15, 0]); eq(k("L"), [20, 1]); eq(k("b"), [20, 1]); eq(k("x"), [null, 1]); eq(k("T"), [null, 2]); eq(k("W"), [null, 0]);
+  ["#", "H", "D", "^", "=", "+"].forEach(c => eq(k(c), [null, 3]));
+  eq(B.check(veld([".......", "H.L.D^=", "......+"])).errors.filter(e => /onbekende/.test(e)), []);
+});
+t("lage muur vlak voor de aanvaller geeft de ander geen dekking", () => {
+  const near = B.model(veld([".......", ".L.....", "......."])), far = B.model(veld([".......", ".....L.", "......."]));
+  eq(B.coverInfo(near, at(near, "Wulfgrim"), at(near, "Orc 1")), null); eq(B.coverInfo(far, at(far, "Wulfgrim"), at(far, "Orc 1")).level, 1);
+  eq(B.coverInfo(near, at(near, "Orc 1"), at(near, "Wulfgrim")).level, 1);
+});
+t("legenda: alleen wat op de kaart staat", () => {
+  eq(B.legend(B.model(veld([".......", "..#L...", "......."]))).map(k => [k.name, k.moveText, k.sightText]), [["muur", "niet", "geen zichtlijn"], ["lage muur", "moeilijk (dubbel)", "halve dekking"]]);
+});
+const zaal = () => veld(["...#...", "...D...", "...#..."]);
+const loop = after => [{ text: "Ik trap de deur in. [kaart: " + B.moveTag({ name: "Wulfgrim", from: "A2", to: "E2", ft: 20, after }) + "]" }];
+t("na de actie: de zet gaat pas door als de deur open is", () => {
+  const m = B.model(zaal()), w = at(m, "Wulfgrim"); ok(!B.routes(m, w, 60)["4,1"] && B.routes(m, w, 60, true)["4,1"].c === 20);
+  ok(B.parseMoves(loop(true)[0].text)[0].after && !B.parseMoves(loop(false)[0].text)[0].after);
+  const dicht = B.advance(zaal(), loop(true), {}, merge); eq(dicht.state.battle.pos.Wulfgrim, "A2"); ok(dicht.warnings.some(x => /na de actie is niet uitgevoerd/.test(x)), dicht.warnings.join("; "));
+  const open = B.advance(zaal(), loop(true), { battle: { grid: ["...#...", ".......", "...#..."] } }, merge); eq([open.state.battle.pos.Wulfgrim, open.state.battle.from], ["E2", { Wulfgrim: "A2" }]); eq(open.errors, []);
+  eq(B.advance(zaal(), loop(true), { battle: { pos: { Wulfgrim: "C2" } } }, merge).state.battle.pos.Wulfgrim, "C2");
+});
+t("poort op een muurvak telt als dichte deur", () => { const s = veld(["...#...", "...#...", "...#..."]); s.battle.decor = { D2: "poort" }; const m = B.model(s); ok(B.door(m, 3, 1) && !B.door(m, 3, 0)); });
 console.log(pass + " geslaagd, " + fail + " mislukt"); process.exit(fail ? 1 : 0);

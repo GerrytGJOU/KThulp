@@ -29,6 +29,7 @@
     thumbUp: "M3 11h4v9H3zM7 11l4-8c2 0 3 1 2.5 3L13 10h6a2 2 0 0 1 2 2.4l-1.4 6A2 2 0 0 1 17.7 20H7",
     thumbDown: "M3 4h4v9H3zM7 13l4 8c2 0 3-1 2.5-3L13 14h6a2 2 0 0 0 2-2.4l-1.4-6A2 2 0 0 0 17.7 4H7",
     chat: "M4 5h16v11H10l-5 4v-4H4z",
+    eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
     feet: "M8 4c2 0 3 2 3 5s-1 4-3 4-2-2-2-4 0-5 2-5zM7 16h3v2a1.5 1.5 0 0 1-3 0zM16 8c2 0 2 3 2 5s0 4-2 4-3-1-3-4 1-5 3-5zM14 20h3v.5a1.5 1.5 0 0 1-3 0z",
     die: "M12 2l9 5v10l-9 5-9-5V7zM12 7l5 9H7zM12 2v5M3 7l4 9M21 7l-4 9M7 16l5 6 5-6",
     redo: "M20 11a8 8 0 1 0-2 6M20 4v7h-7", undo: "M9 6L4 11l5 5M4 11h10a6 6 0 0 1 0 12h-2",
@@ -76,7 +77,7 @@
     "📍": "pin", "🤖": "bot", "📋": "copy", "➡": "arrowRight", "⬆": "arrowUp", "↑": "arrowUp", "❔": "help", "⚠": "warning", "◎": "ring", "🎯": "target", "📅": "calendar", "💥": "burst",
     "🔊": "speaker", "🧠": "bulb", "🔍": "search", "🔎": "search", "⤢": "expand", "⌖": "crosshair", "⌛": "hourglass", "⏳": "hourglass", "🎁": "gift", "🧭": "compass",
     "👤": "user", "🤝": "users", "💎": "gem", "📖": "book", "💰": "coins", "☠": "skull", "🩹": "health", "🔒": "lock", "📱": "phone", "🧳": "bag", "🏹": "bow", "🏠": "home",
-    "👋": "hand", "📏": "ruler", "🗺": "map", "✉": "mail", "🎵": "music"
+    "👋": "hand", "📏": "ruler", "🗺": "map", "👁": "eye", "✉": "mail", "🎵": "music"
   };
   const NAV = { game: "flame", diary: "book", sheet: "user", map: "map", more: "dots" };
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
