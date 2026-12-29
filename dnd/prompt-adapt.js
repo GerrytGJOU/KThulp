@@ -51,5 +51,13 @@
     });
     return PARTS_2D6.reduce((s, p) => s.split(p[0]).join(p[1]), out.join("\n"));
   }
-  return { adapt: adapt, LINES_2D6: LINES_2D6 };
+  /* de systeemprompt is ook voor de DM in de app geschreven. Voor Claude Code (claude-dm.js prompt) klopt "laat je aan Claude Code over" niet:
+     de handoff markeert daar alleen een groot moment (de volgende context toont dan # OVERDRACHT). */
+  const PARTS_CLAUDE = [
+    ["Grote momenten laat je aan Claude Code over (die heeft alle informatie): zet nextTurn.handoff", "Grote momenten markeer je (jij bent Claude Code en speelt elke beurt zelf): zet nextTurn.handoff"],
+    [" Doe het bij twijfel liever wel dan niet, maar niet voor gewone scènes", " De volgende context toont dan # OVERDRACHT en je krijgt extra ruimte. Doe het niet voor gewone scènes"],
+    ["draagt de app de volgende beurt zelf over.", "zet apply die markering zelf."]
+  ];
+  const forClaude = text => PARTS_CLAUDE.reduce((s, p) => s.split(p[0]).join(p[1]), String(text));
+  return { adapt: adapt, forClaude: forClaude, LINES_2D6: LINES_2D6, PARTS_CLAUDE: PARTS_CLAUDE };
 });

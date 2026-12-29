@@ -6,14 +6,14 @@
      context <cid> [--canon[=id,id]] [--stil]  alles wat de DM moet weten (canon alleen als index, tenzij --canon); wacht het verhaal op Claude,
                                         dan zien de spelers "De DM is bezig" (niet bij --stil: alleen meekijken)
      prompt <cid>                        de volledige DM-systeemprompt van dit verhaal (spelregels, Stand-schema, uitvoerformaat) voor de setting en het spelsysteem van het verhaal
-     apply <cid> <bestand.json> [--force]  schrijf de beurt terug naar de database
+     apply <cid> <bestand.json> [--force] [--buiten-beurt]  schrijf de beurt terug naar de database (--force: meldingen over de inhoud negeren)
      retell <cid> <bestand.txt>          vervang alleen de tekst van de laatste vertelling (worpen, Stand en beurt blijven)
      summary <cid> <totRonde> <bestand>  bewaar een samenvatting
      summary-todo [cid] [--force]        welke samenvattingen zijn nodig (eerdere samenvatting, nieuwe berichten, schrijfregels)
      canon-put <cid> <id> <titel> <bestand> [--opening] [--keywords=a,b]
      log <cid> [--van=N] [--tot=M]       toon logboekregels met sleutel (voor opschonen)
      log-edit <cid> <bestand.json>        verwijder/vervang oude logregels: {"delete":[sleutels],"replace":[{"keys":[..],"fact":"..","inGameDate":".."}]}
-     state-patch <cid> <bestand.json>    deep-merge in de Stand (lijsten vervangen, null verwijdert)
+     state-patch <cid> <bestand.json> [--nogmaals]  deep-merge in de Stand (lijsten vervangen, null verwijdert); "dmNotes" gaat naar de DM-notities
      memory-add <cid> <tekst>            voeg een Herinnering toe
      level-up <cid> <speler|personage> <naarLevel> [notitie]  kondig een level-up aan: de speler doet hem zelf op het karakterblad (knop + stip)
      level-up-ack <cid> <speler|personage>  na verwerking in de Stand: haal de level-up-melding van het blad (en laat actieve companions meestijgen)
@@ -49,10 +49,16 @@ const Delta = require("../ctxdelta.js"); /* context --delta: alleen wat verander
 const Notities = require("../notities.js"); /* DM-notities in lagen voor de context (archief, ingekort, volledig) */
 
 /* ---------- Firebase CLI ---------- */
+/* Heel af en toe weigert de Firebase CLI de aanmelding terwijl de volgende aanroep gewoon werkt: dan één keer opnieuw.
+   Bij een netwerkfout proberen we alleen lezen opnieuw (bij schrijven weten we niet of het is aangekomen). */
+const AUTH_ERR = /credentials are no longer valid|Authentication Error/i, NET_ERR = /ETIMEDOUT|ECONNRESET|ENOTFOUND|EAI_AGAIN|socket hang up|fetch failed/i;
 function fb(args) {
-  if (!/^database:get\b/.test(args)) READ_CACHE.clear(); /* na een schrijfactie is het geheugen verouderd */
+  const reading = /^database:get\b/.test(args);
+  if (!reading) READ_CACHE.clear(); /* na een schrijfactie is het geheugen verouderd */
   const t0 = Date.now();
-  const r = spawnSync("firebase " + args + " --project " + PROJECT, { shell: true, encoding: "utf8", maxBuffer: 1 << 28, env: require("./fb-cred.js").env() }); /* in de cloud: serviceaccount (fb-cred.js) */
+  const run = () => spawnSync("firebase " + args + " --project " + PROJECT, { shell: true, encoding: "utf8", maxBuffer: 1 << 28, env: require("./fb-cred.js").env() }); /* in de cloud: serviceaccount (fb-cred.js) */
+  let r = run();
+  if (r.status !== 0) { const why = String(r.stderr || "") + String(r.stdout || ""); if (AUTH_ERR.test(why) || (reading && NET_ERR.test(why))) { console.error("let op: firebase weigerde even; nog een keer geprobeerd."); r = run(); } }
   if (process.env.DM_TIJD) console.error("[tijd] " + String(Math.round((Date.now() - t0) / 100) / 10).padStart(5) + " s  " + args.slice(0, 90));
   if (r.status !== 0) throw new Error("firebase " + args.split(" ")[0] + " faalde: " + (r.stderr || r.stdout || "").trim().slice(0, 400));
   return r.stdout;
@@ -304,7 +310,8 @@ function cmdPrompt(cid) {
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8"), a = html.indexOf("function systemPrompt("), b = html.indexOf("`; }", a) + 4;
   if (a < 0 || b < a) throw new Error("systemPrompt niet gevonden in index.html");
   const f = new Function("DNDRulesets", "BattleMap", html.slice(a, b) + "; return systemPrompt;")(Rulesets, BattleMap);
-  console.log("# DM-SYSTEEMPROMPT (setting: " + SETTING.name + "; spelsysteem: " + Rulesets.get(SETTING.ruleset).label + ")\n" + require("../prompt-adapt.js").adapt(f(SETTING.prompt, Rulesets.get(SETTING.ruleset)), Rulesets.get(SETTING.ruleset)));
+  const PA = require("../prompt-adapt.js"), R = Rulesets.get(SETTING.ruleset);
+  console.log("# DM-SYSTEEMPROMPT (setting: " + SETTING.name + "; spelsysteem: " + R.label + ")\n" + PA.forClaude(PA.adapt(f(SETTING.prompt, R), R)));
 }
 function cmdContext(cid, flags) {
   const sid = useSetting(cid);
@@ -326,7 +333,7 @@ function cmdContext(cid, flags) {
   const world0 = get("/dnd/" + cp(cid, "world"));
   const out = [];
   { const sb = settingBlock(sid); if (sb) out.push(sb); const rb = rulesetBlock(); if (rb) out.push(rb); }
-  if (turn.handoff && turn.handoff.to === "claude") out.push("# OVERDRACHT (jij speelt deze beurt omdat het een groot moment is)\n" + turn.handoff.reason + ". Neem de tijd voor een thematisch sterke, rijke scène (mag langer dan 180 woorden), gebruik alle canon en de wereldstatus, en zet daarna met nextTurn.handoff:null de volgende beurt terug naar Gemini, tenzij het grote moment meerdere beurten duurt.");
+  if (turn.handoff && turn.handoff.to === "claude") out.push("# OVERDRACHT (dit is een groot moment)\n" + turn.handoff.reason + ". Neem de tijd voor een thematisch sterke, rijke scène (mag langer dan 180 woorden), gebruik alle canon en de wereldstatus, en zet daarna nextTurn.handoff op null, tenzij het grote moment meerdere beurten duurt.");
   out.push("# TURN\nronde " + turn.round + ", status " + turn.status + (turn.prompt ? ", laatste vraag: " + turn.prompt : "") + (turn.checks ? ", gevraagde checks: " + JSON.stringify(turn.checks) : "") + (first ? "\n(LET OP: Stand is leeg: dit is de openingsbeurt; neem de beginsituatie uit D1/Stand #1 over)" : ""));
   out.push("# SPELERS (nextTurn.awaiting bevat altijd de SPELERNAAM, nooit de naam van het personage; de vraag in nextTurn.prompt richt je aan dezelfde speler)\n" + (party ? Object.entries(party).map(([n, k]) => n + (k && allChars[k] ? " (speelt " + allChars[k].name + ")" : " (heeft nog geen personage)") + Gasten.dmNote(presence, n, turn.round, !!(k && allChars[k]))) : [...new Set([...vals(get("/dnd/" + cp(cid, "players"))), ...vals(chars).map(c => c.player).filter(Boolean)])].map(n => { const c = vals(chars).find(x => x.player === n); return n + (c ? " (speelt " + c.name + ")" : ""); })).join(", ") + (wacht.length ? "\n(LET OP: " + wacht.join(", ") + " heeft nog geen personage; speel de opening pas als alle spelers een personage hebben, en zeg dat tegen Gerben)" : ""));
   const want = typeof flags.canon === "string" && flags.canon !== "true" ? flags.canon.split(",") : null;
@@ -369,7 +376,7 @@ function cmdContext(cid, flags) {
   { const pt = get("/dnd/" + cp(cid, "partyTable")); if (pt && pt.open) out.push(tableBlock(pt, party ? Object.keys(party) : ["Gerben", "Maurits"])); }
   out.push("# VOORGEGOOIDE DOBBELSTENEN VOOR NPC/VIJAND (in volgorde gebruiken)\n" + JSON.stringify(rollDice()));
   out.push("# ACTIES DEZE RONDE\n" + (pend.length ? pend.map(p => p.name + ": " + p.text).join("\n") : "(geen: open het verhaal)"));
-  const full = out.join("\n\n"), cur = Delta.sections(out), snapFile = path.join(__dirname, "..", "_prive", "dm-snap", String(cid).replace(/[^A-Za-z0-9_-]/g, "_") + ".json");
+  const full = out.join("\n\n"), cur = Delta.sections(out), snapFile = localFile(cid, "");
   let snap = null; try { snap = JSON.parse(fs.readFileSync(snapFile, "utf8")); } catch (e) { /* geen momentopname */ }
   let text = full, mode = "volledig";
   if (flags.delta) {
@@ -401,6 +408,16 @@ function cmdNpc(cid, name) {
   const hit = Object.values(get("/dnd/" + T(cid, "npcs")) || {}).filter(n => n && n.name && String(n.name).toLowerCase().includes(q));
   console.log(hit.map(n => n.name + ": " + String(n.visual || "(geen uiterlijk vastgelegd)").replace(/\n+/g, " ")).join("\n") || "Geen NPC met ‘" + name + "’.");
 }
+/* DM-notities uit een beurt of patch: sleutels klein; null of "" wist. Een te lange notitie wordt afgekapt, maar nooit ongemerkt. */
+const NOTE_MAX = 2000;
+function cleanNotes(dn) {
+  const res = {};
+  if (dn && typeof dn === "object" && !Array.isArray(dn)) for (const [k, v] of Object.entries(dn).slice(0, 30)) { const kk = String(k).toLowerCase().replace(/[^a-z0-9_]+/g, "_").slice(0, 40); if (!kk) continue; if (v === null || v === "") res[kk] = null; else if (typeof v === "string" || typeof v === "number") { const s = String(v); if (s.length > NOTE_MAX) console.log("let op: DM-notitie '" + kk + "' is afgekapt op " + NOTE_MAX + " tekens (was " + s.length + "); splits hem als het einde belangrijk is."); res[kk] = s.slice(0, NOTE_MAX); } }
+  return res;
+}
+/* lokaal (niet in git): momentopname voor context --delta en de al toegepaste +/- patches */
+const SNAPDIR = process.env.DND_SNAPDIR || path.join(__dirname, "..", "_prive", "dm-snap");
+const localFile = (cid, suffix) => path.join(SNAPDIR, String(cid).replace(/[^A-Za-z0-9_-]/g, "_") + suffix + ".json");
 function parseDM(o, names, chars, presence, round) {
   if (typeof o.narration !== "string" || !o.narration) throw new Error("narration ontbreekt");
   o.statePatch = o.statePatch && typeof o.statePatch === "object" ? o.statePatch : {};
@@ -412,9 +429,7 @@ function parseDM(o, names, chars, presence, round) {
   o.rolls = Array.isArray(o.rolls) ? o.rolls.filter(r => r && typeof r.who === "string" && typeof r.what === "string" && r.total != null && isFinite(Number(r.total))).slice(0, 12).map(r => ({ who: r.who.slice(0, 40), what: r.what.slice(0, 60), natural: (r.natural != null && isFinite(Number(r.natural))) ? Number(r.natural) : null, mod: isFinite(Number(r.mod)) ? Number(r.mod) : 0, total: Number(r.total), dice: r.dice ? String(r.dice).slice(0, 20) : "", result: r.result ? String(r.result).slice(0, 100) : "", target: (r.target != null && isFinite(Number(r.target))) ? Number(r.target) : null })) : [];
   o.extraLocations = (Array.isArray(o.extraLocations) ? o.extraLocations : []).filter(x => x && typeof x.name === "string" && x.name.trim()).slice(0, 3).map(x => ({ name: x.name.trim().slice(0, 80), description: String(x.description || "").slice(0, 400), visual: String(x.visual || "").slice(0, 1500) }));
   const lc = o.location; o.location = (lc && typeof lc.name === "string" && lc.name.trim()) ? { name: lc.name.trim().slice(0, 80), description: String(lc.description || "").slice(0, 400), visual: String(lc.visual || "").slice(0, 1500) } : null;
-  const res = {}; const dn = o.dmNotes;
-  if (dn && typeof dn === "object" && !Array.isArray(dn)) for (const [k, v] of Object.entries(dn).slice(0, 30)) { const kk = String(k).toLowerCase().replace(/[^a-z0-9_]+/g, "_").slice(0, 40); if (!kk) continue; if (v === null || v === "") res[kk] = null; else if (typeof v === "string" || typeof v === "number") res[kk] = String(v).slice(0, 500); }
-  o.dmNotes = res;
+  o.dmNotes = cleanNotes(o.dmNotes);
   const nt = o.nextTurn || {};
   const pcs = {}; Object.values(chars || {}).forEach(c => { if (c && c.player && c.name) pcs[c.name] = c.player; });
   const fa = World.fixAwaiting(nt, names, pcs);
@@ -446,7 +461,8 @@ function cmdApply(cid, file, flags) {
   const turn = get("/dnd/" + cp(cid, "turn"));
   if (turn) { delete turn.busy; delete turn.claim; } /* niet bewaren in het terugdraairecord */
   if (!turn) throw new Error("Verhaal niet gestart.");
-  if (turn.status !== "claude" && !flags.force) throw new Error("Status is '" + turn.status + "', niet 'claude'. Gebruik --force om toch te schrijven.");
+  /* bewust los van --force: wie een continuiteitsmelding wegdrukt, mag niet ongemerkt een beurt dubbel schrijven */
+  if (turn.status !== "claude" && !flags["buiten-beurt"]) throw new Error("Status is '" + turn.status + "', niet 'claude': de beurt is waarschijnlijk al verwerkt. Niets is opgeslagen. Wil je bewust buiten een beurt schrijven, gebruik dan --buiten-beurt.");
   const round = turn.round, now = Date.now();
   const party = (get("/dnd/campaignIndex/" + cid) || {}).party || null;
   const chars = partyFilter(get("/dnd/characters") || {}, party);
@@ -538,7 +554,7 @@ function cmdApply(cid, file, flags) {
   up[cp(cid, "turn")] = { handoff: hand, round: round + 1, status: "waiting", awaiting: aw, prompt: out.nextTurn.prompt, blind: out.nextTurn.blind, checks: out.nextTurn.checks || null, mode: out.nextTurn.awaiting.length > 1 ? "all" : "single" };
   if (flags.proef) { console.log("Proef gelukt: alle controles zijn gedaan en er is niets geschreven. Laat --proef weg om de beurt op te slaan."); return; }
   /* vlak voor het schrijven opnieuw kijken: heeft de app de beurt intussen overgenomen of is hij al verwerkt? */
-  { const nu = get("/dnd/" + cp(cid, "turn"), null, true); if (!nu || nu.round !== round || (!flags.force && nu.status !== "claude")) throw new Error("De beurt is intussen veranderd (ronde " + (nu && nu.round) + ", status " + (nu && nu.status) + "); niets is opgeslagen."); }
+  { const nu = get("/dnd/" + cp(cid, "turn"), null, true); if (!nu || nu.round !== round || (!flags["buiten-beurt"] && nu.status !== "claude")) throw new Error("De beurt is intussen veranderd (ronde " + (nu && nu.round) + ", status " + (nu && nu.status) + "); niets is opgeslagen."); }
   update(up);
   console.log("Beurt geschreven: ronde " + (round + 1) + ", aan zet: " + out.nextTurn.awaiting.join(", ") + " (" + out.nextTurn.prompt + ")");
   if ((round + 1) % 10 === 0) console.log("Tip: maak nu een samenvatting (summary-opdracht); er zijn 10 tot 15 rondes sinds de vorige.");
@@ -625,10 +641,21 @@ function cmdNewOther(title, flags) {
   update(up);
   console.log("Verhaal aangemaakt: " + id + " (" + title + "; setting " + S.name + ", spelsysteem " + R.label + "). Speel de opening: node dnd/tools/claude-dm.js context " + id + " --canon");
 }
+/* Een patch met "+2" of "-1" telt bij elke keer draaien opnieuw; de rest van een patch mag gerust nog eens. */
+const relativePatch = patch => Object.values((patch && patch.pcs) || {}).some(p => p && p.qty && Object.values(p.qty).some(v => typeof v === "string" && /^\s*[+\-\u2212]/.test(v)));
+const stable = v => JSON.stringify(v, (k, x) => x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(n => [n, x[n]])) : x);
 /* Losse statePatch (bijv. dagboek aanvullen) zonder beurt: deep merge in de Stand en in de laatste Stand-versie; ronde, status en aan-zet blijven onaangeroerd. */
 function cmdStatePatch(cid, file, flags) {
   const patch = JSON.parse(fs.readFileSync(file, "utf8"));
   if (!patch || typeof patch !== "object" || Array.isArray(patch)) throw new Error("Patch moet een JSON-object zijn.");
+  const notes = cleanNotes(patch.dmNotes); delete patch.dmNotes; /* DM-notities horen niet in de Stand: die zien de spelers */
+  let seenFile = null, seen = {}, seenKey = "";
+  if (relativePatch(patch)) {
+    const turn = get("/dnd/" + cp(cid, "turn")) || {};
+    seenKey = (turn.round || 0) + ":" + crypto.createHash("sha1").update(stable(patch)).digest("hex"); seenFile = localFile(cid, "-patches");
+    try { seen = JSON.parse(fs.readFileSync(seenFile, "utf8")); } catch (e) { /* nog niets toegepast */ }
+    if (seen[seenKey] && !flags.nogmaals) throw new Error("Deze wijziging met +/- is in deze ronde al toegepast (" + new Date(seen[seenKey]).toLocaleTimeString("nl-NL") + "); niets is opgeslagen. Is het echt een tweede keer (bv. nog eens betaald), voeg dan --nogmaals toe.");
+  }
   const stateStr = get("/dnd/" + cp(cid, "state")) || "{}";
   const mergedState = deepMerge(JSON.parse(typeof stateStr === "string" ? stateStr : JSON.stringify(stateStr)), patch);
   { const e = Stock.apply(mergedState, usedOf(get("/dnd/characters"))); if (e.length && !flags.force) throw new Error("aantallen kloppen niet:\n- " + e.join("\n- ") + "\nNiets is opgeslagen."); }
@@ -645,8 +672,13 @@ function cmdStatePatch(cid, file, flags) {
   const lastS = get("/dnd/" + cp(cid, "stands"), "--order-by-key --limit-to-last 1");
   const lastKey = lastS ? Object.keys(lastS)[0] : null;
   if (lastKey) up[cp(cid, "stands/" + lastKey + "/json")] = merged;
+  Object.entries(notes).forEach(([k, v]) => {
+    up[cp(cid, "dmnotes/" + k)] = v;
+    if (lastKey && lastS[lastKey].undo) up[cp(cid, "stands/" + lastKey + "/undo/prevNotes/" + k)] = v; /* anders wist "Terug" de notitie weer */
+  });
   update(up);
-  console.log("Stand bijgewerkt (ronde, status en aan-zet ongewijzigd).");
+  if (seenFile) try { seen[seenKey] = Date.now(); fs.mkdirSync(SNAPDIR, { recursive: true }); fs.writeFileSync(seenFile, JSON.stringify(seen)); } catch (e) { console.error("let op: niet onthouden dat deze patch is toegepast (" + e.message + "); draai hem niet nog eens."); }
+  console.log("Stand bijgewerkt (ronde, status en aan-zet ongewijzigd)." + (Object.keys(notes).length ? " DM-notities: " + Object.keys(notes).length + "." : ""));
 }
 function cmdMemory(cid, text) { update({ [cp(cid, "memories/" + pushId())]: { text, by: "Claude", t: Date.now() } }); console.log("Herinnering toegevoegd."); }
 
@@ -715,6 +747,6 @@ function main() { try {
   else if (cmd === "table-show") cmdTableShow(pos[1]);
   else if (cmd === "new") cmdNew(pos[1], flags);
   else if (cmd === "sw") cmdSw(pos.slice(1).join(" "));
-  else console.log("Gebruik: status | context <cid> [--canon] | apply <cid> <json> [--force] | summary <cid> <totRonde> <bestand> | canon-put <cid> <id> <titel> <bestand> | memory-add <cid> <tekst>");
+  else console.log("Gebruik: status | context <cid> [--canon] | apply <cid> <json> [--force] [--buiten-beurt] | state-patch <cid> <json> [--nogmaals] | summary <cid> <totRonde> <bestand> | canon-put <cid> <id> <titel> <bestand> | memory-add <cid> <tekst>");
 } catch (e) { console.error("FOUT:", e.message); process.exit(1); } }
 { const pf = prefetchFor(pos[0], pos[1], flags); if (pf) pf.then(main, main); else main(); }

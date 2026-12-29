@@ -12,6 +12,10 @@ t("elke vervanging is nog raak in de Avatar-prompt", () => { const lines = raw("
 t("Avatar: geen D&D-gevechtsregels meer", () => { const x = raw("avatar-tla-legends"), p = A.adapt(x.p, x.R);
   const m = p.match(/.{0,60}(Cleave|Rage|GREAT WEAPON|death save|DEATH SAVES|concentration|"hp"|HP in dmNotes|"battle":|"initiative":\{|Weapon Mastery|canon M9|Perception|Constitution|GEVECHTSKAART|B-document|D1 Wereldstatus|\d+ GP").{0,40}/i); assert(!m, m && m[0]);
   ["COMBAT EXCHANGE", "Fatigue", "Beloning", "Mercer", "worldDelta", "HET DAGBOEK", "OPDRACHTEN ZIJN", '"why"'].forEach(w => assert(p.includes(w), w)); });
+t("de prompt voor Claude Code: elke vervanging is raak, ook in de Avatar-prompt", () => ["dnd2024", "avatar"].forEach(k => {
+  const x = raw(k === "avatar" ? "avatar-tla-legends" : S.DEFAULT_ID), p = A.adapt(x.p, x.R), q = A.forClaude(p);
+  A.PARTS_CLAUDE.forEach(part => assert(p.includes(part[0]) && q.includes(part[1]), k + ": niet vervangen: " + part[0]));
+  assert(!/laat je aan Claude Code over|bij twijfel liever wel/.test(q)); }));
 t("andere spelsystemen blijven ongewijzigd", () => S.list().forEach(s => { const x = raw(s.id); if (x.R.family !== "2d6") assert.strictEqual(A.adapt(x.p, x.R), x.p, s.id); }));
 t("regeldocument A1 van Avatar spreekt zichzelf niet tegen", () => { const d = S.canonDocs ? S.canonDocs("avatar-tla-legends") : require("../settings-data.js").canonDocs("avatar-tla-legends"), x = d.a1_spelregels_en_besluiten.text; assert(!/HP en andere meters|rolt voor alle NPC/.test(x)); assert(/rolt normaal niet/.test(x) && /benoem vooraf de Move/.test(x)); });
 t("status: conditions houden hun vorm, fatigue blijft binnen 0 en 5", () => {

@@ -13,7 +13,7 @@ const lastKeys = (v, n) => v && n ? Object.fromEntries(Object.keys(v).sort().sli
 /* ---------- als voorlader (node -r) vervangt dit bestand de Firebase CLI door een lokaal JSON-bestand ---------- */
 if (process.env.DND_FAKEDB && require.main !== module) {
   const file = process.env.DND_FAKEDB;
-  let raced = false;
+  let raced = false, failed = false;
   require("child_process").spawnSync = cmd => {
     const m = cmd.match(/^firebase database:(get|update) "?([^" ]+)"?(?: "([^"]+)")?/);
     if (!m) return { status: 1, stderr: "testdubbel kent dit niet: " + cmd };
@@ -24,7 +24,16 @@ if (process.env.DND_FAKEDB && require.main !== module) {
       if (process.env.DND_RACE && !raced && /\/turn$/.test(m[2])) { raced = true; setP(db, m[2] + "/status", process.env.DND_RACE); fs.writeFileSync(file, JSON.stringify(db)); }
       return { status: 0, stdout: out };
     }
+    /* DND_FAIL: de eerste schrijfactie wordt geweigerd zoals bij een verlopen aanmelding */
+    if (process.env.DND_FAIL && !failed) { failed = true; return { status: 1, stderr: "Authentication Error: Your credentials are no longer valid." }; }
     const u = JSON.parse(fs.readFileSync(m[3], "utf8")); Object.keys(u).forEach(k => setP(db, m[2] + "/" + k, u[k])); fs.writeFileSync(file, JSON.stringify(db)); return { status: 0, stdout: "" };
+  };
+  /* claude-dm.js leest ook parallel met spawn (prefetch): zonder deze dubbel zou de test de echte database lezen */
+  const { EventEmitter } = require("events"), child = require("child_process");
+  child.spawn = cmd => {
+    const c = new EventEmitter(); c.stdout = new EventEmitter();
+    process.nextTick(() => { const r = child.spawnSync(cmd); if (r.stdout) c.stdout.emit("data", r.stdout); c.emit("close", r.status); });
+    return c;
   };
   return;
 }
@@ -57,14 +66,61 @@ function checkTurn(c) {
   assert(!undo.turn.claim && !undo.turn.writing && !c.turn.claim && !c.turn.writing, "claim blijft achter in de beurt");
 }
 
-function runApply(data, race, turn) {
+function runApply(data, race, turn, args, fail) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dnd-turn-")), db = path.join(dir, "db.json"), dm = path.join(dir, "dm.json");
   fs.writeFileSync(db, JSON.stringify(data)); fs.writeFileSync(dm, JSON.stringify(turn || dmTurn));
   try {
-    const r = spawnSync(process.execPath, ["-r", __filename, path.join(__dirname, "claude-dm.js"), "apply", "T1", dm], { encoding: "utf8", env: Object.assign({}, process.env, { DND_FAKEDB: db, DND_RACE: race || "" }) });
+    const r = spawnSync(process.execPath, ["-r", __filename, path.join(__dirname, "claude-dm.js"), "apply", "T1", dm].concat(args || []), { encoding: "utf8", env: Object.assign({}, process.env, { DND_FAKEDB: db, DND_RACE: race || "", DND_FAIL: fail || "", DND_SNAPDIR: dir }) });
     const all = JSON.parse(fs.readFileSync(db, "utf8")).dnd;
     return { code: r.status, out: (r.stderr || r.stdout || "").trim(), camp: all.campaigns.T1, npcs: all.npcs, locations: all.locations };
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+function applyTwice() {
+  for (const args of [[], ["--force"]]) {
+    const r = runApply(seed("waiting"), null, null, args);
+    assert.notStrictEqual(r.code, 0, "apply schreef een al verwerkte beurt (" + args + ")"); assert(/al verwerkt/.test(r.out), r.out);
+    assert(!r.camp.messages && r.camp.turn.round === 1, "er is toch iets weggeschreven");
+  }
+}
+function applyOutsideTurn() {
+  const r = runApply(seed("waiting"), null, null, ["--buiten-beurt"]);
+  assert.strictEqual(r.code, 0, r.out); assert.strictEqual(r.camp.turn.round, 2);
+}
+function authRetry() {
+  const r = runApply(seed("claude"), null, null, null, "auth");
+  assert.strictEqual(r.code, 0, r.out); checkTurn(r.camp);
+}
+/* een verhaal met state-patch na state-patch op dezelfde database */
+function patcher(data) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dnd-turn-")), db = path.join(dir, "db.json"), p = path.join(dir, "p.json");
+  fs.writeFileSync(db, JSON.stringify(data));
+  return {
+    run: (patch, args) => { fs.writeFileSync(p, JSON.stringify(patch)); const r = spawnSync(process.execPath, ["-r", __filename, path.join(__dirname, "claude-dm.js"), "state-patch", "T1", p].concat(args || []), { encoding: "utf8", env: Object.assign({}, process.env, { DND_FAKEDB: db, DND_SNAPDIR: dir }) }); return { code: r.status, out: (r.stderr || "") + (r.stdout || "") }; },
+    camp: () => JSON.parse(fs.readFileSync(db, "utf8")).dnd.campaigns.T1,
+    edit: fn => { const d = JSON.parse(fs.readFileSync(db, "utf8")); fn(d.dnd.campaigns.T1); fs.writeFileSync(db, JSON.stringify(d)); },
+    done: () => fs.rmSync(dir, { recursive: true, force: true })
+  };
+}
+function patchTwice() {
+  const data = seed("waiting"); data.dnd.campaigns.T1.state = JSON.stringify({ pcs: { Aria: { inventory: [{ name: "GP", qty: 10 }] } } });
+  const x = patcher(data), pay = { pcs: { Aria: { qty: { GP: "-3" } } } }, gp = () => JSON.parse(x.camp().state).pcs.Aria.inventory[0].qty;
+  try {
+    let r = x.run(pay); assert.strictEqual(r.code, 0, r.out); assert.strictEqual(gp(), 7);
+    r = x.run(pay); assert.notStrictEqual(r.code, 0, "dezelfde betaling ging twee keer"); assert.strictEqual(gp(), 7);
+    r = x.run(pay, ["--nogmaals"]); assert.strictEqual(r.code, 0, r.out); assert.strictEqual(gp(), 4);
+    x.edit(c => { c.turn.round = 2; }); r = x.run(pay); assert.strictEqual(r.code, 0, "in een volgende ronde moet het wel kunnen: " + r.out); assert.strictEqual(gp(), 1);
+  } finally { x.done(); }
+}
+function patchNotes() {
+  const data = seed("waiting"); data.dnd.campaigns.T1.stands = { "00001": { round: 1, undo: { prevNotes: { oud: "a" } } } };
+  const x = patcher(data), lang = "b".repeat(900), teLang = "c".repeat(2100);
+  try {
+    let n = x.run({ dmNotes: { lang: lang, te_lang: teLang } }); assert.strictEqual(n.code, 0, n.out);
+    assert.strictEqual(x.camp().dmnotes.lang, lang, "notitie ongemerkt ingekort"); assert.strictEqual(x.camp().dmnotes.te_lang.length, 2000); assert(/afgekapt/.test(n.out), n.out);
+    assert.strictEqual(x.camp().stands["00001"].undo.prevNotes.lang, lang, "Terug zou de notitie wissen"); assert.strictEqual(x.camp().stands["00001"].undo.prevNotes.oud, "a");
+    const r = x.run({ dmNotes: { "Klok A": "1/6" } }); assert.strictEqual(r.code, 0, r.out);
+    assert.strictEqual(x.camp().dmnotes.klok_a, "1/6"); assert(!/dmNotes|1\/6/.test(x.camp().state), "DM-notitie staat in de Stand");
+  } finally { x.done(); }
 }
 function viaClaudeDm() {
   const r = runApply(seed("claude"));
@@ -92,6 +148,7 @@ function device(data, llm) {
     push: () => ({ key: "-k" + String(++pushed).padStart(4, "0") }) });
   const chars = data.dnd.characters;
   const ctx = { console: { log: () => {}, warn: (...a) => warnings.push(a.join(" ")), error: (...a) => warnings.push(a.join(" ")) }, window: { DNDWorld: World }, DNDWorld: World, DNDPromptAdapt, BattleMap, Tracker, Archive, DNDSturing,
+    DNDStock: require("../voorraad.js"), DNDGasten: require("../gasten.js"), DNDSprekers: require("../sprekers.js"),
     db: { ref: p => ref(p || "") }, cid: "T1", index: data.dnd.campaignIndex, me: { uid: "u1", name: "Anna" }, cfg: data.dnd.config, npcs: {}, locs: {}, chars, sceneKey: "", bigNext: false, curDM: null, LEASE_MS: 3 * 60 * 1000,
     cp: (p, C) => "dnd/campaigns/" + (C || "T1") + "/" + p, tblPath: k => "dnd/" + k, keyOk: () => true, provider: () => "gemini", partyOf: () => data.dnd.campaignIndex.T1.party,
     campChars: () => Object.values(chars), pcMap: () => ({ Aria: "Anna" }), isGen: () => false, sheetText: c => c.name, listOf: x => x || [], mapOn: () => true, MapL: () => mapLib,
@@ -306,7 +363,9 @@ async function deadApp() {
     ["Terug wacht als de volgende beurt loopt", undoStale], ["Terug na een Claude-beurt met latere state-patch", undoAfterClaudeDm], ["Terug met een oud record", undoOldRecord], ["Opnieuw schrijft de beurt weer volledig", undoThenRegen],
     ["apply weigert onmogelijke waarden", wildClaude], ["de app begrenst onmogelijke waarden en meldt ze", wildApp],
     ["Anders vertellen stelt alleen een tekst voor", retellProposesOnly], ["Anders vertellen waarschuwt bij verdwenen getallen", retellWarnsNumbers], ["Anders vertellen bij een fout verandert niets", retellFails], ["claude-dm retell wijzigt alleen de tekst", retellClaudeDm],
-    ["apply meldt een levende dode", deadClaude], ["de app meldt een levende dode", deadApp]]) {
+    ["apply meldt een levende dode", deadClaude], ["de app meldt een levende dode", deadApp],
+    ["apply schrijft een verwerkte beurt niet nog eens, ook niet met --force", applyTwice], ["apply buiten een beurt kan alleen bewust", applyOutsideTurn],
+    ["een geweigerde aanmelding wordt een keer herhaald", authRetry], ["state-patch trekt niet twee keer af", patchTwice], ["state-patch zet DM-notities niet in de Stand", patchNotes]]) {
     try { await fn(); pass++; } catch (e) { fail++; console.log("FAIL:", name, "\n   ", e.message.split("\n").slice(0, 4).join(" ")); }
   }
   console.log(pass + " geslaagd, " + fail + " mislukt");
