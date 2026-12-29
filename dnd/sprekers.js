@@ -41,7 +41,7 @@
       if (!raw.trim()) return;
       const mark = markerOf(raw), b = strip(raw).trim(); if (!b) return;
       let pt = null;
-      if (mark && mark !== "-") { const k = resolve(mark, npcs); if (k && npcs[k].img) pt = [k, npcs[k].name]; }
+      if (mark && mark !== "-") { const k = resolve(mark, npcs); if (k && (npcs[k].img || npcs[k].imgRef)) pt = [k, npcs[k].name]; }
       out.push({ b, pt, mark });
     });
     return out;

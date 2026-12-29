@@ -103,6 +103,15 @@ t("een heel verhaal verwijderen mag (savegame wissen)", () => allowed({ "dnd/cam
 t("een heel verhaal overschrijven met nieuwe data mag niet", () => denied({ "dnd/campaigns/c1": { turn: {} } }, "niet toegestaan"));
 t("worldTemplate is alleen-lezen voor de browser", () => denied({ "dnd/worldTemplate/world/calendar/d": 3 }, "niet toegestaan"));
 
+/* ---------- aparte beelden ---------- */
+t("beelden: toegestane spelers schrijven en wissen beeldtekst; vreemden en andere inhoud niet", () => {
+  const pic = "data:image/jpeg;base64,AAAA";
+  allowed({ "dnd/img/npcs/mara": pic, "dnd/npcs/mara/imgRef": "dnd/img/npcs/mara|1", "dnd/npcs/mara/img": null });
+  allowed({ "dnd/campaigns/nieuw/img/locations/bree": pic, "dnd/img/npcs/mara": null });
+  denied({ "dnd/img/npcs/mara": pic }, "niet toegestaan", NOPE); denied({ "dnd/img/npcs/mara": "javascript:alert(1)" }, "validatie");
+  denied({ "dnd/campaigns/c1/img/locations/bree": 5 }, "validatie"); denied({ "dnd/img/iets/x": pic }, "validatie");
+});
+
 /* ---------- world: aanmaken en beveiligen ---------- */
 t("een nieuw verhaal krijgt het wereldsjabloon (hele world, alle records geldig)", () => allowed({ "dnd/campaigns/nieuw/world": tpl.world, "dnd/campaigns/nieuw/dmnotes": tpl.dmnotes, "dnd/campaigns/nieuw/turn": { round: 0, status: "claude" }, "dnd/campaignIndex/nieuw": { title: "x" } }));
 t("het bestaande c1-register voldoet aan alle validatieregels (herschrijven van elk record)", () => { const up = {}; ["npcs", "quests", "clocks", "companions", "agendas", "backstories"].forEach(k => Object.keys(world[k] || {}).forEach(id => { up[wb + k + "/" + id] = world[k][id]; })); allowed(up); });

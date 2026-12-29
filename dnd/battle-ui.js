@@ -114,9 +114,9 @@ const BMUI = (function () {
   const dnd = () => { const c = myChar(); return !c || !isGen(c) || DNDGenSheet.kindOf(RSof(c)) === "d20"; };
   const speeds = () => { const r = {}; allChars().forEach(c => { if (c.name) r[c.name] = Number(c.speed) || 30; }); return r; };
   function pic(name, side) {
-    let n = npcs[slug(name)]; if (n && n.img) return n.img;
+    let n = npcs[slug(name)]; if (heeftBeeld(n)) return beeld(n);
     const p = String(name).split(" "); if (p.length > 1 && /^(\d+|[A-Z])$/.test(p[p.length - 1])) n = npcs[slug(p.slice(0, -1).join(" "))];
-    return n && n.img ? n.img : side !== "pc" ? BattleMap.foeArt(name) : "";
+    return heeftBeeld(n) ? beeld(n) : side !== "pc" ? BattleMap.foeArt(name) : "";
   }
   /* condities en concentratie van wie op de kaart staat: PC of companion uit de Stand, anders uit initiative */
   function personOf(n) {

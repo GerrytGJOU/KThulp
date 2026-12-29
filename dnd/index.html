@@ -507,7 +507,8 @@ header>span{display:flex;align-items:center}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script>
 <script src="world.js?v=19"></script>
-<script src="sprekers.js?v=1"></script>
+<script src="beelden.js?v=1"></script>
+<script src="sprekers.js?v=2"></script>
 <script src="items.js?v=10"></script>
 <script src="voorraad.js?v=3"></script>
 <script src="map-data.js?v=7"></script>
@@ -542,12 +543,12 @@ header>span{display:flex;align-items:center}
 <script src="settings-icons.js?v=1"></script>
 <script src="aiperso.js?v=4"></script>
 <script src="prompt-adapt.js?v=2"></script>
-<script src="partytable.js?v=2"></script>
+<script src="partytable.js?v=3"></script>
 <script src="gasten.js?v=1"></script>
 <script src="levelup.js?v=6"></script>
 <script src="battlemap.js?v=13"></script>
 <script src="gevecht.js?v=3"></script>
-<script src="battle-ui.js?v=10"></script>
+<script src="battle-ui.js?v=11"></script>
 <script src="archive.js?v=3"></script>
 <script src="tracker.js?v=11"></script>
 <script src="tracker-ui.js?v=4"></script>
@@ -719,13 +720,19 @@ function resizeImage(file,max){
     r.onerror=()=>rej(new Error('Lezen mislukt'));r.readAsDataURL(file);
   });
 }
+/* portretten en locatiebeelden: zie beelden.js. beeld(rec) geeft het beeld of een leeg vlak dat zich vult zodra het in beeld komt */
+const beelden=DNDBeelden.create({get:p=>db.ref(p).get().then(s=>s.val()),store:DNDBeelden.idbStore(window.indexedDB),klaar:DNDBeelden.domKlaar(document)});
+DNDBeelden.bewaak(document,beelden);
+const beeld=r=>beelden.src(r), heeftBeeld=r=>DNDBeelden.heeft(r);
+/* data = null wist; dnd/config/beelden bepaalt of een nieuw beeld apart wordt opgeslagen */
+const zetBeeld=(tabel,k,data,rec)=>db.ref().update(DNDBeelden.schrijf(tabel,k,data,rec,!!(cfg&&cfg.beelden),Date.now()));
 function zoom(src,name){
   const o=document.createElement('div');o.id='ov';
   o.innerHTML='<img src="'+src+'" alt=""><div>'+esc(name||'')+'</div>';
   o.onclick=()=>o.remove();document.body.appendChild(o);
 }
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-zoom]'); if(t){const z=t.dataset.zoom, n=z.startsWith('loc:')?locs[z.slice(4)]:npcs[z]; if(n&&n.img) zoom(n.img,n.name)}
+  const t=e.target.closest('[data-zoom]'); if(t){const z=t.dataset.zoom, n=z.startsWith('loc:')?locs[z.slice(4)]:npcs[z]; if(heeftBeeld(n)) zoom(beeld(n),n.name)}
 });
 
 /* ---------- login ---------- */
@@ -910,8 +917,8 @@ function menuNpcs(){
   $('#nfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{window._nimg=await resizeImage(f);$('#nfileinfo').textContent='✓ '+f.name}catch(err){alert(err.message)}};
   $('#nsave').onclick=saveNewNpc;
   $('#copyall').onclick=e=>{
-    const miss=[...Object.values(npcs).filter(n=>!n.img&&n.visual).map(n=>'===== '+n.name+' =====\n'+makePrompt(n)),
-                ...Object.values(locs).filter(n=>!n.img&&n.visual).map(n=>'===== LOCATIE: '+n.name+' =====\n'+makeLocPrompt(n))];
+    const miss=[...Object.values(npcs).filter(n=>!heeftBeeld(n)&&n.visual).map(n=>'===== '+n.name+' =====\n'+makePrompt(n)),
+                ...Object.values(locs).filter(n=>!heeftBeeld(n)&&n.visual).map(n=>'===== LOCATIE: '+n.name+' =====\n'+makeLocPrompt(n))];
     if(!miss.length){alert('Niets zonder plaatje.');return}
     copyText(miss.join('\n\n'),e.target);
   };
@@ -919,8 +926,8 @@ function menuNpcs(){
     $(sel).addEventListener('toggle',e=>{const d=e.target; if(d.dataset&&d.dataset.done) doneOpen[d.dataset.done]=d.open;},true);
     $(sel).addEventListener('change',async e=>{
       const inp=e.target.closest('input[type=file][data-k]'); if(!inp||!inp.files[0]) return;
-      const base=tblPath(inp.dataset.kind==='loc'?'locations':'npcs')+'/';
-      try{const img=await resizeImage(inp.files[0]); await db.ref(base+inp.dataset.k+'/img').set(img)}catch(err){alert(err.message)}
+      const loc=inp.dataset.kind==='loc', k=inp.dataset.k;
+      try{const img=await resizeImage(inp.files[0]); await zetBeeld(tblPath(loc?'locations':'npcs'),k,img,(loc?locs:npcs)[k])}catch(err){alert(err.message)}
     });
     $(sel).addEventListener('click',e=>{
       const b=e.target.closest('button[data-a]'); if(!b) return;
@@ -931,8 +938,8 @@ function menuNpcs(){
         const v=prompt('Uiterlijk (Engels, concreet) voor '+n.name+':',n.visual||''); if(v!==null) db.ref(base+k+'/visual').set(v);
         if(loc){const d=prompt('Korte Nederlandse beschrijving:',n.desc||''); if(d!==null) db.ref(base+k+'/desc').set(d);}
       }
-      if(b.dataset.a==='del'&&confirm(n.name+' definitief wissen (ook het plaatje)?')) db.ref(base+k).remove();
-      if(b.dataset.a==='delimg'&&confirm('Plaatje van '+n.name+' wissen?')) db.ref(base+k+'/img').remove();
+      if(b.dataset.a==='del'&&confirm(n.name+' definitief wissen (ook het plaatje)?')) db.ref().update(DNDBeelden.wis(tblPath(loc?'locations':'npcs'),k,n));
+      if(b.dataset.a==='delimg'&&confirm('Plaatje van '+n.name+' wissen?')) zetBeeld(tblPath(loc?'locations':'npcs'),k,null,n);
     });
   });
   renderNpcs();
@@ -981,7 +988,7 @@ async function loadCover(i){
   const c=covers[i]=Object.assign({},covers[i],{at});
   try{
     const k=(await db.ref(cp('scene',i)).get()).val(); const l=k?(await db.ref(tblPath('locations',i)+'/'+k).get()).val():null;
-    c.img=(l&&l.img)||''; c.name=(l&&l.name)||'';
+    c.img=l?await beelden.load(l):''; c.name=(l&&l.name)||'';
   }catch(e){ delete covers[i]; return; }
   if(screen!=='menu') return;
   document.querySelectorAll('[data-cover]').forEach(b=>{ if(b.dataset.cover!==i) return; b.querySelector('.art').innerHTML=coverArt(i); b.querySelector('.ct small').textContent=covers[i].name; });
@@ -1065,7 +1072,9 @@ function newStoryForm(){
       }
     }
     /* eigen NPC-/locatietabellen (M2): begin met een kopie van de globale portretten en locatiebeelden van Midden-aarde, daarna groeit de campagne apart */
-    if(mid){const [gn,gl]=await Promise.all([db.ref('dnd/npcs').get(),db.ref('dnd/locations').get()]); if(gn.exists()) up[cp('npcs',id)]=gn.val(); if(gl.exists()) up[cp('locations',id)]=gl.val();}
+    if(mid){const [gn,gl]=await Promise.all([db.ref('dnd/npcs').get(),db.ref('dnd/locations').get()]);
+      const haal=p=>db.ref(p).get().then(s=>s.val());
+      for(const [soort,s] of [['npcs',gn],['locations',gl]]) if(s.exists()) Object.assign(up,await DNDBeelden.kopie(s.val(),cp(soort,id),haal,now));}
     up[cp('setting',id)]=JSON.stringify(DNDSettings.get(setId));
     await db.ref().update(up);
     enterCampaign(id);
@@ -1090,21 +1099,21 @@ function makePrompt(n){
 function libCard(kind,n){
   const loc=kind==='loc', k=n.k, z=loc?'loc:'+k:k;
   return '<div class="card npc">'+
-    (n.img?'<img class="th" src="'+n.img+'" data-zoom="'+z+'" alt="">':'<div class="th">geen plaatje</div>')+
+    (heeftBeeld(n)?'<img class="th" src="'+beeld(n)+'" data-zoom="'+z+'" alt="">':'<div class="th">geen plaatje</div>')+
     '<div class="info"><h3 style="margin-bottom:2px">'+esc(n.name)+(n.forPlayer?' <small>· speler '+esc(n.forPlayer)+'</small>':'')+'</h3>'+(isNewRec(n)?'<div class="newrec">🆕 Nieuw van de DM (ronde '+esc(n.round)+'): kijk het na <button class="b alt sm" data-a="seen" data-kind="'+kind+'" data-k="'+k+'">Gezien</button></div>':'')+
     '<small>'+esc(((loc&&n.desc)?n.desc+' — ':'')+(n.visual||'(geen uiterlijk)').slice(0,150))+'</small>'+
     '<details><summary>Prompt voor ChatGPT</summary><textarea readonly rows="7" onclick="this.select()">'+esc(loc?makeLocPrompt(n):makePrompt(n))+'</textarea></details>'+
     '<div class="row"><button class="b sm" data-a="copy" data-kind="'+kind+'" data-k="'+k+'">Kopieer prompt</button>'+
-    '<label class="b alt sm" for="up_'+kind+'_'+k+'">'+(n.img?'Vervang plaatje':'Upload plaatje')+'</label><input type="file" id="up_'+kind+'_'+k+'" class="vh" data-kind="'+kind+'" data-k="'+k+'" accept="image/*">'+
+    '<label class="b alt sm" for="up_'+kind+'_'+k+'">'+(heeftBeeld(n)?'Vervang plaatje':'Upload plaatje')+'</label><input type="file" id="up_'+kind+'_'+k+'" class="vh" data-kind="'+kind+'" data-k="'+k+'" accept="image/*">'+
     '<button class="b alt sm" data-a="edit" data-kind="'+kind+'" data-k="'+k+'">Bewerk</button>'+
-    (n.img?'<button class="b alt sm" data-a="delimg" data-kind="'+kind+'" data-k="'+k+'">Plaatje wis</button>':'')+
+    (heeftBeeld(n)?'<button class="b alt sm" data-a="delimg" data-kind="'+kind+'" data-k="'+k+'">Plaatje wis</button>':'')+
     '<button class="b red sm" data-a="del" data-kind="'+kind+'" data-k="'+k+'">Wis</button></div></div></div>';
 }
 /* door de DM toegevoegd en nog niet nagekeken */
 function isNewRec(n){ return !!(n&&n.from&&n.round&&!n.seen); }
 const doneOpen={npc:false,loc:false};
 function libGroups(kind,list){
-  const incomplete=n=>isNewRec(n)||!n.img||!n.visual||(kind==='loc'&&!n.desc);
+  const incomplete=n=>isNewRec(n)||!heeftBeeld(n)||!n.visual||(kind==='loc'&&!n.desc);
   const todo=list.filter(incomplete), done=list.filter(n=>!incomplete(n));
   return (todo.map(n=>libCard(kind,n)).join('')||'<small style="color:var(--mute)">Alles compleet ✓</small>')+
     (done.length?'<details class="card" data-done="'+kind+'"'+(doneOpen[kind]?' open':'')+'><summary>✔ Compleet ('+done.length+') — opgeborgen</summary>'+done.map(n=>libCard(kind,n)).join('')+'</details>':'');
@@ -1112,7 +1121,7 @@ function libGroups(kind,list){
 function renderNpcs(){
   const box=$('#npcbox'); if(screen!=='menu'||!box) return;
   const arr=o=>Object.entries(o).map(([k,v])=>({k,...v})).sort((a,b)=>String(a.name).localeCompare(b.name));
-  const miss=l=>l.filter(n=>!n.img||!n.visual).length;
+  const miss=l=>l.filter(n=>!heeftBeeld(n)||!n.visual).length;
   box.innerHTML=libGroups('npc',arr(npcs));
   const lb=$('#locbox'); if(lb) lb.innerHTML=libGroups('loc',arr(locs));
   const t1=$('#npctitle'), t2=$('#loctitle');
@@ -1123,9 +1132,10 @@ async function saveNewNpc(){
   const name=$('#nname').value.trim(); if(!name){alert('Naam invullen.');return}
   const rec={name,visual:$('#nvis').value.trim(),t:Date.now()};
   if($('#nplayer').value) rec.forPlayer=$('#nplayer').value;
-  if(window._nimg) rec.img=window._nimg;
+  const nimg=window._nimg;
   const k=slug(name), old=npcs[k]||{};
   await db.ref(tblPath('npcs')+'/'+k).set({...old,...rec});
+  if(nimg) await zetBeeld(tblPath('npcs'),k,nimg,{...old,...rec});
   window._nimg=null;$('#nname').value='';$('#nvis').value='';$('#nfile').value='';$('#nfileinfo').textContent='';$('#nplayer').value='';
 }
 
@@ -1189,7 +1199,7 @@ function markNav(){ if(screen!=='camp'||!me) return; const dotM=tableDot(), dotK
   const bm=document.querySelector('nav button[data-t="more"]'), bk=document.querySelector('nav button[data-t="sheet"]'); if(bm) bm.textContent='Meer'+(dotM?' ●':''); if(bk) bk.textContent='Karakter'+(dotK?' ●':''); }
 function renderTable(){
   if(screen!=='camp'||!window.PartyTable) return;
-  PartyTable.render($('#tablebox'),{data:ptData,cid:cid,me:me,players:storyPlayers(),npcs:npcs,esc:esc,db:db,base:cp('partyTable')});
+  PartyTable.render($('#tablebox'),{data:ptData,cid:cid,me:me,players:storyPlayers(),npcs:npcs,pic:beeld,esc:esc,db:db,base:cp('partyTable')});
 }
 function tile(attr,icon,title,sub){return '<button type="button" class="tile" '+attr+'><span class="ti">'+icon+'</span><b>'+title+'</b><small>'+sub+'</small></button>'}
 function renderMore(){
@@ -1324,7 +1334,7 @@ function portraitsFor(m){
     return m.speakers.map(n=>[slug(n),n]).slice(0,4);
   }
   if(m.type==='action'||m.type==='pass'){
-    const e=Object.entries(npcs).find(([k,n])=>n.forPlayer===m.author&&n.img); return e?[[e[0],e[1].name]]:[];
+    const e=Object.entries(npcs).find(([k,n])=>n.forPlayer===m.author&&heeftBeeld(n)); return e?[[e[0],e[1].name]]:[];
   }
   return [];
 }
@@ -1378,18 +1388,18 @@ function renderGame(){
     const chips=(m.rolls||[]).map(rollChip).concat(wm.map(w=>'<span class="rc">'+(w.indexOf('👣')===0||w.indexOf('✨')===0?'':'🎲 ')+esc(w)+'</span>')).join('');
     const chg=m.type==='narration'&&Array.isArray(m.changes)&&m.changes.length?'<div class="chg" aria-label="Veranderd in deze beurt"><b>Veranderd</b>'+m.changes.map(x=>'<div>'+esc(x)+'</div>').join('')+'</div>':'';
     const body=md(txt)+(chips?'<div class="rolls">'+chips+'</div>':'')+chg;
-    const ptHtml=p=>'<div class="pts"><img class="pt" src="'+npcs[p[0]].img+'" data-zoom="'+p[0]+'" alt="'+esc(p[1])+'" title="'+esc(p[1])+'"><div class="ptn">'+esc(ptName(p[1]))+'</div></div>';
+    const ptHtml=p=>'<div class="pts"><img class="pt" src="'+beeld(npcs[p[0]])+'" data-zoom="'+p[0]+'" alt="'+esc(p[1])+'" title="'+esc(p[1])+'"><div class="ptn">'+esc(ptName(p[1]))+'</div></div>';
     let inner;
     const seen=new Set(), story=t=>m.type==='narration'?link(md(t),seen):md(t);
     if(mk){
       /* nieuwe methode: elke alinea heeft een {{Naam}} of {{-}}; alleen die krijgt een portret */
       inner=DNDSprekers.blocks(rawTxt,npcs).map(x=>{const bd=story(x.b); return x.pt?'<div class="mrow">'+ptHtml(x.pt)+'<div class="mtxt">'+bd+'</div></div>':'<div class="mpar">'+bd+'</div>'}).join('')+(chips?'<div class="rolls">'+chips+'</div>':'')+chg;
     } else if(m.type==='narration'&&pts.length){
-      inner=narrBlocks(txt,pts).map(x=>{const bd=story(x.b); return x.pt&&npcs[x.pt[0]]&&npcs[x.pt[0]].img?'<div class="mrow">'+ptHtml(x.pt)+'<div class="mtxt">'+bd+'</div></div>':'<div class="mpar">'+bd+'</div>'}).join('')+(chips?'<div class="rolls">'+chips+'</div>':'')+chg;
+      inner=narrBlocks(txt,pts).map(x=>{const bd=story(x.b); return x.pt&&heeftBeeld(npcs[x.pt[0]])?'<div class="mrow">'+ptHtml(x.pt)+'<div class="mtxt">'+bd+'</div></div>':'<div class="mpar">'+bd+'</div>'}).join('')+(chips?'<div class="rolls">'+chips+'</div>':'')+chg;
     } else if(m.type==='narration') inner=story(txt)+(chips?'<div class="rolls">'+chips+'</div>':'')+chg;
-    else if(pts.length) inner='<div class="mrow"><div class="pts"><img class="pt" src="'+npcs[pts[0][0]].img+'" data-zoom="'+pts[0][0]+'" alt="'+esc(pts[0][1])+'"></div><div class="mtxt">'+body+'</div></div>';
+    else if(pts.length) inner='<div class="mrow"><div class="pts"><img class="pt" src="'+beeld(npcs[pts[0][0]])+'" data-zoom="'+pts[0][0]+'" alt="'+esc(pts[0][1])+'"></div><div class="mtxt">'+body+'</div></div>';
     else inner=body;
-    if(m.type==='narration'&&m.loc&&locs[m.loc]&&locs[m.loc].img) inner='<img class="locpic" src="'+locs[m.loc].img+'" data-zoom="loc:'+m.loc+'" alt="'+esc(locs[m.loc].name||'')+'" title="'+esc(locs[m.loc].name||'')+'">'+inner;
+    if(m.type==='narration'&&m.loc&&heeftBeeld(locs[m.loc])) inner='<img class="locpic" src="'+beeld(locs[m.loc])+'" data-zoom="loc:'+m.loc+'" alt="'+esc(locs[m.loc].name||'')+'" title="'+esc(locs[m.loc].name||'')+'">'+inner;
     let acts='';
     if(m.type==='narration'&&m._k){
       if(editKey===m._k) inner=(retold===m._k?'<small>Nieuwe versie van de DM. Kijk hem na en kies Opslaan, of Annuleer om de oude tekst te houden. Worpen en Stand veranderen niet.</small>':'')+'<textarea id="editta" style="min-height:160px;color:#2b2012;background:#fff8e6">'+esc(editDraft)+'</textarea><div class="acts"><button data-act="editsave" data-k="'+m._k+'">Opslaan</button><button data-act="editcancel">Annuleer</button></div>';
@@ -1401,7 +1411,7 @@ function renderGame(){
     const bew=m.edited&&editKey!==m._k?'<small class="edited">✎ aangepast door '+esc(m.edited.by||'?')+' (ronde '+esc(m.edited.round)+')</small>':'';
     let out='<div class="msg '+cls+'">'+(who?'<div class="who">'+who+'</div>':'')+inner+bew+acts+'</div>';
     (m.docs||[]).forEach(k=>{const d=Archive.documents(getState(),myName()).find(x=>x.key===k); if(d) out+='<button type="button" class="msg doccard" data-act="doc" data-k="'+esc(k)+'">📜 <b>Nieuw stuk: '+esc(d.title)+'</b><br><small>Tik om te lezen; je vindt het terug in Dagboek, Stukken.</small></button>'});
-    if(m.newLoc&&locs[m.newLoc]){const l=locs[m.newLoc]; out+='<div class="msg loc">'+(l.img?'<img src="'+l.img+'" data-zoom="loc:'+m.newLoc+'" alt="">':'')+'<div><b>📍 Nieuw gebied: '+esc(l.name)+'</b><br><small>'+esc(l.desc||'')+'</small></div></div>';}
+    if(m.newLoc&&locs[m.newLoc]){const l=locs[m.newLoc]; out+='<div class="msg loc">'+(heeftBeeld(l)?'<img src="'+beeld(l)+'" data-zoom="loc:'+m.newLoc+'" alt="">':'')+'<div><b>📍 Nieuw gebied: '+esc(l.name)+'</b><br><small>'+esc(l.desc||'')+'</small></div></div>';}
     return out;
   }).join('')||'<div class="msg system">Nog geen verhaal.</div>';
   const eta=$('#editta'); if(eta) eta.oninput=e=>{editDraft=e.target.value};
@@ -1838,7 +1848,7 @@ ${compTxt?'# COMPANION-LEVEL (actieve companions zijn altijd van het level van d
         if(ec){ if(i===0){ note='je herhaalde letterlijk de woorden van een speler ("'+ec+'"). Herhaal of parafraseer nooit wat een speler zegt of doet; laat de WERELD reageren (NPC-antwoorden met inhoud, nieuwe waarneming, een gevolg) en voeg nieuwe informatie toe.'; continue; } else console.warn('echo in vertelling',ec); }
       }
       if(world&&window.DNDWorld&&parsed.worldDelta){
-        const ctxV={round:round+1,partyLevel:DNDWorld.partyLevel(campChars(C)),hasPortrait:n=>!!(npcs[slug(n.name)]&&npcs[slug(n.name)].img)};
+        const ctxV={round:round+1,partyLevel:DNDWorld.partyLevel(campChars(C)),hasPortrait:n=>heeftBeeld(npcs[slug(n.name)])};
         let v=DNDWorld.validateDelta(world,parsed.worldDelta,ctxV);
         if(!v.ok&&parsed.worldDelta.region&&v.errors.some(e=>/^De party kan niet/.test(e))){ const d2={...parsed.worldDelta}; delete d2.region; delete d2.travel; const v2=DNDWorld.validateDelta(world,d2,ctxV); if(v2.ok){ parsed.worldDelta=d2; v=v2; console.warn('region genegeerd: de party reist niet zonder tijd'); } }
         if(!v.ok){ note='worldDelta ongeldig: '+v.errors.join('; '); if(i===1){ worldRejected=v.errors; parsed.worldDelta=null; } else continue; }
@@ -1954,7 +1964,7 @@ function hpOf(c){
 }
 function avatar(name){
   const k=slug(name), n=npcs[k];
-  return n&&n.img?'<img class="av" src="'+n.img+'" data-zoom="'+k+'" alt="">':'<div class="av">'+esc(String(name).charAt(0).toUpperCase())+'</div>';
+  return heeftBeeld(n)?'<img class="av" src="'+beeld(n)+'" data-zoom="'+k+'" alt="">':'<div class="av">'+esc(String(name).charAt(0).toUpperCase())+'</div>';
 }
 function resChips(c){
   const gmt=((window.DNDRulesets&&DNDRulesets.get(curSetting().ruleset).partyMeters)||[]).filter(x=>x[0]!=='hp').map(([k,l])=>{const v=c[k]; if(v==null||v==='') return ''; const t=typeof v==='object'?(v.current!=null?v.current:v.cur)+(v.max!=null?'/'+v.max:''):String(v); return '<span class="chip">'+esc(l)+' '+esc(t)+'</span>'}).join('');
@@ -2039,7 +2049,7 @@ function combatHtml(info){
     const o=x.o, name=String(o.name), n=npcs[slug(name)];
     /* "Orc 2" gebruikt het portret van "Orc" als het zelf geen afbeelding heeft */
     const parts=name.split(' '), last=parts[parts.length-1];
-    const pic=(n&&n.img)||parts.length<2||!(Number(last)>0||(last.length===1&&last>='A'&&last<='Z'))?name:parts.slice(0,-1).join(' ');
+    const pic=heeftBeeld(n)||parts.length<2||!(Number(last)>0||(last.length===1&&last>='A'&&last<='Z'))?name:parts.slice(0,-1).join(' ');
     const small=[x.act?'aan de beurt':'',hpText(x),hpLabel(x),o.note?String(o.note):''].filter(Boolean).join(' · ');
     return '<div class="pc cb'+(x.foe?' foe':'')+(x.act?' act':'')+(x.out?' out':'')+'" data-who="'+esc(name)+'" tabindex="0"><span class="cbn">'+(o.init!=null?esc(o.init):'·')+'</span>'+avatar(pic)+'<div class="pi"><b>'+esc(name)+'</b>'+hpBar(x)+(small?'<small>'+esc(small)+'</small>':'')+'<div class="chips">'+(x.c?'<span class="cbres">'+resChips(x.c)+'</span>':'')+condChips(x.c||o)+'</div></div></div>';
   }).join('')+defeatedHtml(foes.filter(x=>x.out));
@@ -2074,10 +2084,10 @@ function knownNames(){
 function nameCardHtml(kind,key,said){
   const e=knownNames().find(x=>x.kind===kind&&x.key===key); if(!e) return null;
   const S=getState(); let h='';
-  if(kind==='l'){ const l=locs[key]||{}; h='<h3>📍 '+esc(e.name)+'</h3>'+(l.img?'<img class="nkplek" src="'+l.img+'" data-zoom="loc:'+key+'" alt="">':'')+(l.desc?'<div>'+esc(l.desc)+'</div>':''); }
+  if(kind==='l'){ const l=locs[key]||{}; h='<h3>📍 '+esc(e.name)+'</h3>'+(heeftBeeld(l)?'<img class="nkplek" src="'+beeld(l)+'" data-zoom="loc:'+key+'" alt="">':'')+(l.desc?'<div>'+esc(l.desc)+'</div>':''); }
   else{
     const raw=Object.entries(S.npcs||{}).find(([k,v])=>slug(String((v&&typeof v==='object'&&v.name)||k))===key), v=raw&&raw[1], o=v&&typeof v==='object'?v:{status:v}, n=npcs[key];
-    h='<h3>'+esc(e.name)+'</h3>'+(n&&n.img?'<img class="nkpers" src="'+n.img+'" data-zoom="'+key+'" alt="'+esc(e.name)+'">':'')+
+    h='<h3>'+esc(e.name)+'</h3>'+(heeftBeeld(n)?'<img class="nkpers" src="'+beeld(n)+'" data-zoom="'+key+'" alt="'+esc(e.name)+'">':'')+
       [['Waar',o.location],['Stand',o.status],['Houding',o.attitude]].filter(x=>x[1]&&typeof x[1]!=='object').map(x=>'<div><small style="color:var(--mute)">'+x[0]+':</small> '+esc(x[1])+'</div>').join('');
     const facts=[]; Object.values(wBack||{}).forEach(b=>{const w=wNpcs&&wNpcs[b.npc], nm=(w&&w.name)||(S.npcs&&S.npcs[b.npc]&&S.npcs[b.npc].name)||b.npc; if(slug(nm)!==key) return; (b.layers||[]).forEach(l=>{if((b.revealed||{})[l.n]&&l.know) facts.push(l.know)})});
     const mine=myChar()&&myChar().name, pc=mine&&(S.pcs||{})[mine];
@@ -2136,7 +2146,7 @@ async function undoLast(mode,big){
   if(again.key!==key||!again.rec.undo||!tn||tn.round!==rec.round||(tn.status!=='waiting'&&tn.status!=='error')||String([d.kept,d.lost])!==String([seen.kept,seen.lost])){ alert('Intussen is er iets veranderd; er is niets teruggedraaid. Probeer het opnieuw.'); return; }
   if(u.scene){ const s=(await db.ref(cp('scene',C)).get()).val()||null; if(s===u.scene.to) up[cp('scene',C)]=u.scene.from||null; }
   /* nieuw aangemaakte personen en plekken weer weg, behalve als er intussen een plaatje bij staat */
-  for(const p of u.created||[]){ const [kind,k]=p.split('/'), path=tblPath(kind,C)+'/'+k, r=(await db.ref(path).get()).val(); if(r&&r.from===C&&!r.img) up[path]=null; }
+  for(const p of u.created||[]){ const [kind,k]=p.split('/'), path=tblPath(kind,C)+'/'+k, r=(await db.ref(path).get()).val(); if(r&&r.from===C&&!heeftBeeld(r)) up[path]=null; }
   (u.msgs||[]).forEach(k=>{up[cp('messages/'+k,C)]=null});
   (u.logs||[]).forEach(k=>{up[cp('log/'+k,C)]=null});
   up[cp('stands/'+key,C)]=null; up[cp('usage/'+key,C)]=null;
@@ -2198,11 +2208,11 @@ function locationCard(){
   const S=getState(), places=splitPlaces(S);
   if(places.length>1){
     return places.map(g=>{const f=findLoc(g.text), l=f&&f[1], k=f&&f[0];
-      return '<div class="card"><h3>📍 '+esc(l?l.name:g.text)+'</h3><div style="font-size:13px;color:var(--mute)">'+esc(g.who.join(' & '))+(l&&l.name!==g.text?' — '+esc(g.text):'')+'</div>'+(l&&l.img?'<img class="locimg" src="'+l.img+'" data-zoom="loc:'+k+'" alt="">':'')+(l&&l.desc?'<div style="font-size:14px">'+esc(l.desc)+'</div>':'')+'</div>';}).join('');
+      return '<div class="card"><h3>📍 '+esc(l?l.name:g.text)+'</h3><div style="font-size:13px;color:var(--mute)">'+esc(g.who.join(' & '))+(l&&l.name!==g.text?' — '+esc(g.text):'')+'</div>'+(heeftBeeld(l)?'<img class="locimg" src="'+beeld(l)+'" data-zoom="loc:'+k+'" alt="">':'')+(l&&l.desc?'<div style="font-size:14px">'+esc(l.desc)+'</div>':'')+'</div>';}).join('');
   }
   const k=sceneSlug(), l=locs[k], name=l?l.name:((S.inGame&&S.inGame.location)||'');
   if(!name) return '';
-  return '<div class="card"><h3>📍 '+esc(name)+'</h3>'+(l&&l.img?'<img class="locimg" src="'+l.img+'" data-zoom="loc:'+k+'" alt="">':'')+(l&&l.desc?'<div style="font-size:14px">'+esc(l.desc)+'</div>':'')+'</div>';
+  return '<div class="card"><h3>📍 '+esc(name)+'</h3>'+(heeftBeeld(l)?'<img class="locimg" src="'+beeld(l)+'" data-zoom="loc:'+k+'" alt="">':'')+(l&&l.desc?'<div style="font-size:14px">'+esc(l.desc)+'</div>':'')+'</div>';
 }
 /* Personen per categorie en daarbinnen op alfabet. "Companions" komt alleen van een echte rekrutering (nooit uit het veld group), zodat niet zichtbaar is wie een mogelijke companion is. */
 function groupedPeople(S){
@@ -2330,7 +2340,7 @@ function mapInfoHtml(id){
   if(pl.zoom&&L&&L.maps[pl.zoom]&&pl.zoom!==mapCurId()) h+='<div class="row" style="margin:6px 0"><button class="b alt sm" data-mapgo="'+esc(pl.zoom)+'" data-mapfocus="'+esc(pl.id)+'" type="button">🔍 Open kaart: '+esc(L.maps[pl.zoom].name)+'</button></div>';
   L.openFrom(mapCurId(),id).filter(mapOpen).forEach(k=>{h+='<div class="row" style="margin:6px 0"><button class="b alt sm" data-mapgo="'+esc(k)+'" type="button">🔍 Open kaart: '+esc(L.maps[k].name)+'</button></div>'});
   const here=Object.entries(locs).filter(([k,l])=>l&&((vis&&vis.locs&&vis.locs[k])||((L.resolvePlace({name:l.name})||{}).id===id))).slice(0,6);
-  here.forEach(([k,l])=>{h+=(l.img?'<img class="locimg" src="'+l.img+'" data-zoom="loc:'+k+'" alt="">':'')+'<div style="font-size:14px"><b>'+esc(l.name)+'</b>'+(l.desc?'<br>'+esc(l.desc):'')+'</div>'});
+  here.forEach(([k,l])=>{h+=(heeftBeeld(l)?'<img class="locimg" src="'+beeld(l)+'" data-zoom="loc:'+k+'" alt="">':'')+'<div style="font-size:14px"><b>'+esc(l.name)+'</b>'+(l.desc?'<br>'+esc(l.desc):'')+'</div>'});
   const ppl=Object.values(wNpcs).filter(n=>n&&n.introduced===true&&n.status!=='deceased'&&((mapNpcPlace(n)||{}).id===id));
   if(ppl.length) h+='<h2>Personen hier</h2>'+ppl.map(n=>'<div class="card ppl">'+avatar(n.name)+'<div><b>'+esc(n.name)+'</b></div></div>').join('');
   const qs=Object.values(wQuests).filter(q=>q&&q.title&&['active','completed','failed','expired','changed'].indexOf(q.status)>=0&&q.region&&q.region===pl.region&&['main','personal','companion','npc'].indexOf(String(q.kind||'').toLowerCase())>=0);

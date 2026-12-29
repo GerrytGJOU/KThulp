@@ -536,7 +536,7 @@ function cmdApply(cid, file, flags) {
   let wplan = null;
   if (world) { const sp = World.checkSpeakers(world, [...new Set(out.speakers.concat(markNames))], out.worldDelta && out.worldDelta.region); if (sp.errors.length) throw new Error("sprekers ongeldig:\n- " + sp.errors.join("\n- ") + "\nCorrigeer het JSON-bestand en probeer opnieuw (niets is opgeslagen)."); }
   if (world && out.worldDelta) {
-    const v = World.validateDelta(world, out.worldDelta, { round: round + 1, partyLevel: World.partyLevel(chars), hasPortrait: n => { try { return !!get("/dnd/" + T(cid, "npcs") + "/" + slug(n.name) + "/img"); } catch (e) { return false; } } });
+    const v = World.validateDelta(world, out.worldDelta, { round: round + 1, partyLevel: World.partyLevel(chars), hasPortrait: n => { try { const r = "/dnd/" + T(cid, "npcs") + "/" + slug(n.name); return !!(get(r + "/imgRef") || get(r + "/img")); } catch (e) { return false; } } });
     if (!v.ok) throw new Error("worldDelta ongeldig:\n- " + v.errors.join("\n- ") + "\nCorrigeer het JSON-bestand en probeer opnieuw (niets is opgeslagen).");
     wplan = v.plan; v.warnings.forEach(w => console.log("let op:", w));
   }

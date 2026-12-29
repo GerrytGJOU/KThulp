@@ -46,6 +46,7 @@ function rulesetOf(cid) {
   try { id = get("/dnd/campaignIndex/" + cid + "/settingId"); } catch (e) { id = null; }
   return Rulesets.get(Settings.get(id || Settings.DEFAULT_ID).ruleset);
 }
+const Beelden = require("../beelden.js");
 const T = require("./tables.js")(get); /* NPC-/locatietabel per campagne: globaal of campaigns/{cid}/… (ownTables) */
 function update(updates) {
   const tmp = path.join(os.tmpdir(), "dnd-job-update-" + Date.now() + ".json");
@@ -105,6 +106,11 @@ function eventOf(world, type, summary, refs) {
   return { t: Date.now(), type: type, summary: summary, refs: refs || {}, canon: "V", ingame: world.calendar || null, auto: true };
 }
 /* Overgang toepassen en wegschrijven (samen met extra paden en een event). */
+/* de losse paden (onder /dnd) om een beeld op te slaan: in het record, of apart als dnd/config/beelden aan staat */
+function beeldPaden(tabel, key, data, rec) {
+  const up = Beelden.schrijf("dnd/" + tabel, key, data, rec, !!get("/dnd/config/beelden"), Date.now());
+  return Object.fromEntries(Object.entries(up).map(([k, v]) => [k.replace(/^dnd\//, ""), v]));
+}
 function transition(cid, world, job, to, patch, extra) {
   const r = World.jobTransition(job, to, patch, Date.now());
   if (!r.ok) throw new Error("Job " + job.id + ": " + r.error);
@@ -133,7 +139,7 @@ function brief(cid, world, job) {
   const g = get("/dnd/" + T(cid, "npcs") + "/" + key) || {};
   const out = { job: job.id, type: job.type, status: job.status, npcId: job.subject, npcName: npc.name, npcStatus: npc.status, canonTag: npc.canon, npcKey: key, required: !!job.required, trigger: job.trigger };
   if (job.type === "portrait") {
-    out.hasImageAlready = !!g.img;
+    out.hasImageAlready = Beelden.heeft(g);
     out.npcRole = { goal: npc.goal || null, note: npc.note || null, location: npc.location || null, role: npc.role || null };
     out.visual = g.visual || null; out.visualStatus = g.visualStatus || (g.visual ? "approved-or-legacy" : "missing");
     out.chatgptPrompt = g.visual ? portraitPrompt(npc.name, g.visual, styleOf(cid)) : null;
@@ -184,10 +190,10 @@ function main() {
       let cur = j;
       if (cur.status === "claimed") { const rel = World.jobTransition(cur, "queued", {}, Date.now()); cur = rel.job; }
       if (isLoc ? !locRec : !npc) { transition(cid, world, cur, "cancelled", { reason: (isLoc ? "Locatie" : "NPC") + " bestaat niet meer (wees-job)" }); continue; }
-      if (isLoc) { const gi = get("/dnd/" + T(cid, "locations") + "/" + locKeyOf(cur, locRec) + "/img"); if (gi) { const c3 = World.jobTransition(cur, "claimed", { by: flags.by, leaseUntil: Date.now() + lease }, Date.now()).job; transition(cid, world, c3, "done", { result: { notes: "Locatieafbeelding bestond al; niets gedaan" } }); console.log("(" + cur.id + " overgeslagen: afbeelding bestaat al)"); continue; } }
+      if (isLoc) { const gr = "/dnd/" + T(cid, "locations") + "/" + locKeyOf(cur, locRec); if (get(gr + "/imgRef") || get(gr + "/img")) { const c3 = World.jobTransition(cur, "claimed", { by: flags.by, leaseUntil: Date.now() + lease }, Date.now()).job; transition(cid, world, c3, "done", { result: { notes: "Locatieafbeelding bestond al; niets gedaan" } }); console.log("(" + cur.id + " overgeslagen: afbeelding bestaat al)"); continue; } }
       if (cur.type === "portrait") {
-        const g = get("/dnd/" + T(cid, "npcs") + "/" + slug(npc.name) + "/img");
-        if (g) { const c2 = World.jobTransition(cur, "claimed", { by: flags.by, leaseUntil: Date.now() + lease }, Date.now()).job; transition(cid, world, c2, "done", { result: { notes: "Portret bestond al; niets gedaan" } }); console.log("(" + cur.id + " overgeslagen: portret bestaat al)"); continue; }
+        const g = "/dnd/" + T(cid, "npcs") + "/" + slug(npc.name);
+        if (get(g + "/imgRef") || get(g + "/img")) { const c2 = World.jobTransition(cur, "claimed", { by: flags.by, leaseUntil: Date.now() + lease }, Date.now()).job; transition(cid, world, c2, "done", { result: { notes: "Portret bestond al; niets gedaan" } }); console.log("(" + cur.id + " overgeslagen: portret bestaat al)"); continue; }
       }
       const claimed = World.jobTransition(cur, "claimed", { by: flags.by, leaseUntil: Date.now() + lease }, Date.now());
       if (!claimed.ok) { console.log("(" + cur.id + " overgeslagen: " + claimed.error + ")"); continue; }
@@ -239,7 +245,7 @@ function main() {
       if (!ok) throw new Error("Verkleinen mislukt: " + msg);
       const data = fs.readFileSync(tmp, "utf8"); fs.unlinkSync(tmp);
       const g = get("/dnd/" + T(cid, "locations") + "/" + lkey) || {};
-      const extra = { [T(cid, "locations") + "/" + lkey + "/img"]: data, [T(cid, "locations") + "/" + lkey + "/name"]: g.name || lname, [T(cid, "locations") + "/" + lkey + "/t"]: Date.now(), [T(cid, "locations") + "/" + lkey + "/from"]: "job " + jid };
+      const extra = { ...beeldPaden(T(cid, "locations"), lkey, data, g), [T(cid, "locations") + "/" + lkey + "/name"]: g.name || lname, [T(cid, "locations") + "/" + lkey + "/t"]: Date.now(), [T(cid, "locations") + "/" + lkey + "/from"]: "job " + jid };
       transition(cid, world, job, "done", { result: { notes: "Afbeelding opgeslagen als locations/" + lkey + " (" + msg + ")", ref: T(cid, "locations") + "/" + lkey } }, extra);
       console.log("Afbeelding van " + lname + " opgeslagen (" + msg + "); job afgerond."); return;
     }
@@ -265,7 +271,7 @@ function main() {
     if (!ok) throw new Error("Verkleinen mislukt: " + msg);
     const data = fs.readFileSync(tmp, "utf8"); fs.unlinkSync(tmp);
     const g = get("/dnd/" + T(cid, "npcs") + "/" + key) || {};
-    const extra = { [T(cid, "npcs") + "/" + key + "/img"]: data, [T(cid, "npcs") + "/" + key + "/name"]: g.name || npc.name, [T(cid, "npcs") + "/" + key + "/t"]: Date.now(), [T(cid, "npcs") + "/" + key + "/from"]: "job " + jid };
+    const extra = { ...beeldPaden(T(cid, "npcs"), key, data, g), [T(cid, "npcs") + "/" + key + "/name"]: g.name || npc.name, [T(cid, "npcs") + "/" + key + "/t"]: Date.now(), [T(cid, "npcs") + "/" + key + "/from"]: "job " + jid };
     transition(cid, world, job, "done", { result: { notes: "Portret opgeslagen als npcs/" + key + " (" + msg + ")", ref: T(cid, "npcs") + "/" + key } }, extra);
     console.log("Portret van " + npc.name + " opgeslagen (" + msg + "); job afgerond."); return;
   }

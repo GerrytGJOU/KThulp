@@ -39,6 +39,22 @@
           ".validate": "(newData.hasChildren(['name','email'])) && ($k.matches(/^[a-z0-9@_+,-]+$/) && $k.length <= 120) && (newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 40) && (newData.child('email').isString() && newData.child('email').val().length <= 120)"
         }
       },
+      "img": {
+        ".write": "auth != null && (root.child('dndAccess/'+auth.uid).exists() || (auth.token.email_verified === true && root.child('dndAccessEmail/'+auth.token.email.toLowerCase().replace('.', ',')).exists()))",
+        "npcs": {
+          "$k": {
+            ".validate": "newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length <= 600000"
+          }
+        },
+        "locations": {
+          "$k": {
+            ".validate": "newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length <= 600000"
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      },
       "worldTemplate": {},
       "campaigns": {
         "$cid": {
@@ -191,6 +207,22 @@
           "setting": {
             ".write": "auth != null && (root.child('dndAccess/'+auth.uid).exists() || (auth.token.email_verified === true && root.child('dndAccessEmail/'+auth.token.email.toLowerCase().replace('.', ',')).exists()))",
             ".validate": "newData.isString() && newData.val().length <= 300000"
+          },
+          "img": {
+            ".write": "auth != null && (root.child('dndAccess/'+auth.uid).exists() || (auth.token.email_verified === true && root.child('dndAccessEmail/'+auth.token.email.toLowerCase().replace('.', ',')).exists()))",
+            "npcs": {
+              "$k": {
+                ".validate": "newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length <= 600000"
+              }
+            },
+            "locations": {
+              "$k": {
+                ".validate": "newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length <= 600000"
+              }
+            },
+            "$other": {
+              ".validate": false
+            }
           }
         }
       }

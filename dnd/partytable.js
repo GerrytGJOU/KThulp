@@ -85,7 +85,7 @@
       (done ? '' : phase === 'gesprekken' ? 'Spreek elke kandidaat kort onder vier ogen (hoogstens ' + MAX_LINES + ' berichten). De DM antwoordt bij de volgende beurt. Je ziet van de ander alleen een korte samenvatting.' :
        ready ? 'Jullie keuzes zijn zichtbaar. Bij verschil: één zin als beraad, en één Voorspraak per speler.' : 'Leg per kandidaat een draad op een plek en druk daarna op Klaar. Pas als jullie allebei klaar zijn, worden de keuzes onthuld.') + '</small></div>';
     ck.forEach(c => {
-      const nd = cands[c], ti = talkInfo(d, me, c), img = (ctx.npcs[c] || ctx.npcs[keyOf(nd.name)] || {}).img;
+      const nd = cands[c], ti = talkInfo(d, me, c), rec = ctx.npcs[c] || ctx.npcs[keyOf(nd.name)] || {}, img = ctx.pic ? ctx.pic(rec) : rec.img;
       h += '<div class="card"><div class="npc">' + (img ? '<img class="th" src="' + esc(img) + '" alt="">' : '<div class="th">' + esc((nd.name || c).slice(0, 1)) + '</div>') + '<div class="info"><b>' + esc(nd.name || c) + '</b>' + (nd.role ? ' <small>' + esc(nd.role) + '</small>' : '') +
         (nd.demands ? '<div style="margin-top:4px;font-style:italic">“' + esc(nd.demands) + '”</div>' : '') + '</div></div>';
       const info = [nd.wants && ['Wil', nd.wants], nd.fears && ['Vreest', nd.fears]].filter(Boolean).map(x => '<div><b>' + x[0] + ':</b> ' + esc(x[1]) + '</div>').join('') +
