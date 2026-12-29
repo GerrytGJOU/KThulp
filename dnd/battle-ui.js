@@ -2,7 +2,7 @@
    Gebruikt de globale gegevens van index.html (getState, turn, pending, me, npcs, chars, rollTgt, ...). */
 const BMUI = (function () {
   "use strict";
-  let round = null, moves = [], dest = null, cur = null, dash = false, diseng = false, after = false, editing = false, note = "", tab = "map", zoom = 0, ctx = null, drag = false, down = null, lastGrid = "";
+  let round = null, moves = [], dest = null, cur = null, spot = null, dash = false, diseng = false, after = false, editing = false, note = "", tab = "map", zoom = 0, ctx = null, drag = false, down = null, lastGrid = "";
   /* gereedschap: meetlat, markering en spreukgebied */
   let showSight = false, tool = "", mA = null, mB = null, areaKind = 3, areaSend = false, whole = false, pinch = null, pinched = 0;
   const COLORS = ["#ffd86b", "#7fd0ff", "#b7f07a", "#ff9ad5"];
@@ -61,9 +61,9 @@ const BMUI = (function () {
     const e = ctx.entry(t.name), mine = ctx.mine, side = t.side === "pc" ? "Speler" : t.side === "foe" ? "Vijand" : t.side === "ally" ? "Bondgenoot" : "Onbekend";
     const state = e ? [hpText(e), hpLabel(e)].filter(Boolean).join(" · ") : "", note = e && e.o.note ? String(e.o.note) : "";
     const marks = window.Tracker ? Tracker.marks(personOf(t.name)) : [];
-    const explain = x => { const d = window.Tracker && Tracker.conditionOf(x.label); return '<div class="bmc"><i style="background:' + x.color + '">' + esc(x.t) + "</i><span><b>" + esc(x.label) + "</b>" + (d ? ": " + esc(d[2]) : "") + "</span></div>"; };
+    const explain = x => { const d = window.Tracker && Tracker.conditionOf(x.label); return '<div class="bmc"><i style="background:' + (x.art ? "url(" + BattleMap.art(x.art) + ") center/cover" : x.color) + '">' + (x.art ? "" : esc(x.t)) + "</i><span><b>" + esc(x.label) + "</b>" + (d ? ": " + esc(d[2]) : "") + "</span></div>"; };
     const h = '<button type="button" class="bmx" data-cardx="1" aria-label="Sluiten">✕</button><b>' + esc(t.name) + "</b> <small>" + side +
-      (mine && mine !== t ? " · op " + BattleMap.dist(mine, t) * 5 + " ft" : "") + " · vak " + BattleMap.sq(t.x, t.y) + "</small>" +
+      (mine && mine !== t ? " · op " + BattleMap.dist(mine, t) * 5 + " ft" : "") + " · vak " + BattleMap.sq(t.x, t.y) + high(t.x, t.y) + "</small>" +
       (state ? "<div>" + esc(state) + "</div>" : "") + (e ? hpBar(e) : "") + (note ? "<div>" + esc(note) + "</div>" : "") + marks.map(explain).join("") +
       (t.side === "foe" && !t.out ? '<button type="button" class="b sm' + (rollTgt && low(rollTgt) === low(t.name) ? " alt" : "") + '" data-aim="' + esc(t.name) + '">' + (rollTgt && low(rollTgt) === low(t.name) ? "Niet meer richten" : "🎯 Richt op " + esc(t.name)) + "</button>" : "");
     el.hidden = false; if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
@@ -95,7 +95,9 @@ const BMUI = (function () {
     setTab("map"); card = t.name; draw(); focus(t); return true;
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden) schedule(); });
-  function reset() { moves = []; cur = null; dest = null; dash = false; diseng = false; after = false; editing = false; note = ""; mA = mB = null; areaSend = false; }
+  function reset() { moves = []; cur = null; dest = null; spot = null; dash = false; diseng = false; after = false; editing = false; note = ""; mA = mB = null; areaSend = false; }
+  /* hoogte van een vak als stukje tekst; leeg op een kaart zonder hoogtes */
+  const high = (x, y) => { const h = BattleMap.heightText(ctx.m, x, y); return h ? " · hoogte " + h : ""; };
   /* gedeelde markeringen: pending/mark_<uid>, zonder "round" zodat ze nergens als actie tellen; de beurt van de DM wist ze */
   const marksNow = () => Object.entries(pending || {}).filter(([k, p]) => p && p.mark && turn && p.mround === turn.round).map(([k, p]) => p);
   const myMark = () => marksNow().find(p => me && p.name === me.name) || null;
@@ -184,13 +186,14 @@ const BMUI = (function () {
       h += "<span><b>" + esc(mine.name) + "</b> · nog <b>" + Math.max(0, left()) + " ft</b> van " + mine.speed * (dash ? 2 : 1) + '</span><label><input type="checkbox" id="bmdash"' + (dash ? " checked" : "") + '>Dash</label>' + (dnd() ? '<label><input type="checkbox" id="bmdis"' + (diseng ? " checked" : "") + ">Disengage</label>" : "") + '<label title="Je doet eerst je actie uit je tekst (bv. een deur forceren of een vijand uitschakelen) en loopt daarna. Je mag dan door een dichte deur plannen."><input type="checkbox" id="bmafter"' + (after ? " checked" : "") + ">Eerst actie, dan lopen</label>";
       if (dest) {
         const over = dest.c > left(), oa = diseng || !dnd() ? [] : BattleMap.opportunity(m, mine, BattleMap.pathOf(dest));
-        h += "<span>" + BattleMap.sq(mine.x, mine.y) + " → <b>" + BattleMap.sq(dest.x, dest.y) + "</b>, " + dest.c + " ft</span>" +
+        h += "<span>" + BattleMap.sq(mine.x, mine.y) + " → <b>" + BattleMap.sq(dest.x, dest.y) + "</b>, " + dest.c + " ft" + high(dest.x, dest.y) + "</span>" +
           (over ? '<span class="bmwarn">⚠ Alleen met Dash (kost je actie)</span>' : "") + (oa.length ? '<span class="bmbad">⚠ Opportunity Attack van ' + esc(oa.join(" en ")) + "</span>" : "") +
           '<button type="button" class="b sm" id="bmok">' + (over ? "Dash en loop" : "Loop") + '</button><button type="button" class="b alt sm" id="bmno">Annuleer</button>';
       } else if (moves.length) h += '<span class="bmok">👣 ' + moves.map(x => x.from + "→" + x.to + (x.after ? " (na je actie)" : "")).join(", ") + ' (gaat mee met je actie)</span><button type="button" class="b alt sm" id="bmundo">↶ Beweging terug</button>';
       else if (!ctx.target) h += '<span class="bmmute">Tik een vakje of sleep je token. Tik een vijand om te richten.</span>';
     } else h += '<span class="bmmute">' + (!c ? "Je hebt geen personage op deze kaart." : !mine ? esc(c.name) + " staat nog niet op de kaart." : mine.out ? esc(mine.name) + " is uitgeschakeld." : sent ? 'Je actie is verstuurd. Wil je anders lopen: kies "wijzig".' : "Je kunt bewegen als je aan de beurt bent. Tik een vijand om afstanden te zien.") + "</span>";
     if (ctx.target && !tool) h += '<span class="bmline bmwps">' + weaponLine() + "</span>";
+    if (!tool && !dest && spot && m.height) h += '<span class="bmline bmmute">Vak ' + BattleMap.sq(spot[0], spot[1]) + high(spot[0], spot[1]) + "</span>";
     if (!tool) h += actionRow();
     if (note) h += '<span class="bmline bmbad">' + esc(note) + "</span>";
     if (b.dataset.h !== h) { b.dataset.h = h; b.innerHTML = h; } else return;
@@ -235,7 +238,7 @@ const BMUI = (function () {
     draw();
   }
   function pick(x, y) {
-    if (!ctx) return; const { m, mine, canMove } = ctx; note = ""; cur = null;
+    if (!ctx) return; const { m, mine, canMove } = ctx; note = ""; cur = null; spot = null;
     if (tool) {
       if (x < 0 || y < 0 || x >= m.W || y >= m.H) return;
       if (tool === "measure") { if (!mA || mB) { mA = [x, y]; mB = null; } else mB = [x, y]; return draw(); }
@@ -251,7 +254,7 @@ const BMUI = (function () {
       if (o.side === "foe") { setTarget(o.name); card = rollTgt ? o.name : ""; } else card = card === o.name ? "" : o.name;
       return draw();
     }
-    card = "";
+    card = ""; spot = x >= 0 && y >= 0 && x < m.W && y < m.H ? [x, y] : null;
     if (!canMove || (x === mine.x && y === mine.y)) { dest = null; draw(); return; }
     if (BattleMap.wall(m, x, y, after)) { note = BattleMap.door(m, x, y) ? "Daar is een dichte deur. Vink \"Eerst actie, dan lopen\" aan als je hem eerst openmaakt." : "Daar kun je niet staan: " + (BattleMap.BLOCK[BattleMap.terrain(m, x, y)] || "buiten de kaart") + "."; dest = null; draw(); return; }
     const n = reachRoutes()[x + "," + y];
@@ -268,7 +271,7 @@ const BMUI = (function () {
     e.preventDefault(); const { m, mine, canMove } = ctx; if (!canMove) return;
     const from = cur || (dest ? [dest.x, dest.y] : [mine.x, mine.y]);
     cur = [Math.max(0, Math.min(m.W - 1, from[0] + d[0])), Math.max(0, Math.min(m.H - 1, from[1] + d[1]))];
-    const [x, y] = cur, name = BattleMap.sq(x, y); dest = null; note = "";
+    const [x, y] = cur, name = BattleMap.sq(x, y); dest = null; note = ""; spot = cur;
     if (x !== mine.x || y !== mine.y) {
       const n = reachRoutes()[x + "," + y], o = BattleMap.occ(m, x, y);
       if (BattleMap.wall(m, x, y, after)) note = name + ": daar kun je niet staan.";
@@ -304,7 +307,11 @@ const BMUI = (function () {
     const groups = new Map();
     BattleMap.legend(m).forEach(k => { const key = k.move + " " + k.sight, g = groups.get(key) || { k, names: [] }; const n = k.name.startsWith("gebouw") ? "gebouw" : k.name; if (!g.names.includes(n)) g.names.push(n); groups.set(key, g); });
     const rows = [...groups.values()].map(({ k, names }) => '<li><i class="bmsw s' + k.sight + '" style="background:' + k.color + '"></i><span><b>' + esc(names.join(", ")) + "</b>: lopen " + esc(k.moveText) + ", zicht " + esc(k.sightText) + "</span></li>").join("");
-    const h = rows ? "<ul>" + rows + "</ul><small>Kleur is lopen (rood niet, oranje moeilijk), de witte rand is zicht (dicht: geen zichtlijn, gestreept: dekking).</small>" : "<small>Op deze kaart kun je overal lopen en zien.</small>";
+    const levels = [...new Set(BattleMap.heightAreas(m).map(a => a.level))].sort((a, b) => a - b);
+    const hoog = levels.length ? '<li><i class="bmsw bmhoog"></i><span><b>Hoogte</b> (' + levels.map(BattleMap.feetText).join(", ") + "): lichter is hoger, de streepjes wijzen omlaag. Telt nog niet voor lopen, afstand, zicht of dekking.</span></li>" : "";
+    const horse = window.Tracker && m.tokens.map(t => Tracker.marks(personOf(t.name)).find(x => x.art)).find(Boolean);
+    const paard = horse ? '<li><i class="bmsw bmpaard" style="background-image:url(' + BattleMap.art(horse.art) + ')"></i><span><b>Paardje</b> rechtsboven op een token: die zit te paard (2x2 vakken, snelheid 60 ft).</span></li>' : "";
+    const h = (rows || hoog || paard ? "<ul>" + rows + hoog + paard + "</ul>" : "") + (rows ? "<small>Kleur is lopen (rood niet, oranje moeilijk), de witte rand is zicht (dicht: geen zichtlijn, gestreept: dekking).</small>" : "<small>Op deze kaart kun je overal lopen en zien.</small>");
     if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
     if (was) fit(true);
   }

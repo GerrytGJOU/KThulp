@@ -20,6 +20,10 @@ t("aantikken: binnen de grenzen, in dezelfde vorm, met logje; de oude Stand blij
   eq(go(s, "Wulfgrim", { op: "res", name: "Hit Dice", delta: -1 }).state.pcs.Wulfgrim.resources["Hit Dice"], "1d12");
   ok(go(s, "Niemand", { op: "res", name: "Rage", delta: -1 }) === null);
 });
+t("te paard: een paardje in plaats van letters, ook zonder initiative", () => {
+  const m = T.marks({ conditions: ["Prone", "te paard"] }); eq(m.map(x => x.art || x.t), ["Pr", "v-paard"]); eq(T.conditionOf("Te paard (ruin)")[0], "Te paard");
+  ok(!T.marks({ conditions: ["Prone"] })[0].art && !T.conditionOf("te voet"));
+});
 t("condities en concentratie: aan en uit, uitschakelen breekt de concentratie", () => {
   let s = go(st(), "Tharon", { op: "concentrate", spell: "Hunter's Mark" }, th).state; eq(s.pcs.Tharon.concentration, "Hunter's Mark");
   s = go(s, "Tharon", { op: "condition", name: "Prone" }, th).state; eq(s.pcs.Tharon.conditions, ["Prone"]);

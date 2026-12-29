@@ -24,6 +24,8 @@
     ["Stunned", "St", "Incapacitated; faalt STR- en DEX-saves; aanvallen met voordeel."],
     ["Unconscious", "Un", "Bewusteloos en prone; treffers binnen 5 ft zijn crits."]
   ];
+  /* geen 5e-conditie, wel zichtbaar op de kaart: daar komt een paardje in plaats van letters */
+  const RIDING = ["Te paard", "te", "Zit op een paard: 2x2 vakken (Large) en snelheid 60 ft."];
   const CONC = ["Hunter's Mark", "Fog Cloud", "Detect Magic", "Detect Poison and Disease", "Pass without Trace", "Guidance", "Entangle", "Ensnaring Strike", "Spike Growth", "Silence", "Beast Sense", "Summon Beast", "Protection from Evil and Good", "Bless", "Faerie Fire", "Hex", "Shield of Faith", "Moonbeam", "Enhance Ability", "Heroism", "Bane", "Spirit Guardians", "Call Lightning", "Wind Wall"];
   const num = v => (v === 0 || v) && isFinite(Number(v)) ? Number(v) : null;
   const lower = s => String(s).toLowerCase();
@@ -159,12 +161,12 @@
   }
   /* tekentjes bij een token op de kaart: [{t, label, color}] */
   /* de conditie bij een regel uit de Stand; "Verborgen" en "Stealth" tellen als Hidden */
-  function conditionOf(x) { const s = lower(x).replace(/^(verborgen|stealth|in stealth)/, "hidden"); return CONDITIONS.find(k => s.indexOf(lower(k[0])) === 0) || null; }
+  function conditionOf(x) { const s = lower(x).replace(/^(verborgen|stealth|in stealth)/, "hidden"); return CONDITIONS.find(k => s.indexOf(lower(k[0])) === 0) || (/^te paard\b/.test(s) ? RIDING : null); }
   function marks(p) {
     const r = [];
     if (p && hpCur(p) === 0) r.push({ t: "☠", label: "0 HP", color: "#7a1f14" });
     if (p && p.concentration) r.push({ t: "◎", label: "Concentratie: " + p.concentration, color: "#2c5f8a" });
-    conditions(p).forEach(x => { const d = conditionOf(x), unseen = !!d && (d[0] === "Hidden" || d[0] === "Invisible"); r.push({ t: d ? d[1] : x.slice(0, 2), label: x, color: unseen ? "#3d3560" : "#6b4a12", unseen }); });
+    conditions(p).forEach(x => { const d = conditionOf(x), unseen = !!d && (d[0] === "Hidden" || d[0] === "Invisible"); r.push(Object.assign({ t: d ? d[1] : x.slice(0, 2), label: x, color: unseen ? "#3d3560" : "#6b4a12", unseen }, d === RIDING ? { art: "v-paard" } : null)); });
     return r;
   }
 

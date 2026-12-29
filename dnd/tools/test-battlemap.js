@@ -118,4 +118,40 @@ t("na de actie: de zet gaat pas door als de deur open is", () => {
   eq(B.advance(zaal(), loop(true), { battle: { pos: { Wulfgrim: "C2" } } }, merge).state.battle.pos.Wulfgrim, "C2");
 });
 t("poort op een muurvak telt als dichte deur", () => { const s = veld(["...#...", "...#...", "...#..."]); s.battle.decor = { D2: "poort" }; const m = B.model(s); ok(B.door(m, 3, 1) && !B.door(m, 3, 0)); });
+/* hoogte: alleen beeld, de vakken houden hun niveau */
+const HOOG = ["0000000000", "0111100000", "0122100100", "0111110020", "0000110003", "0000000000"];
+const hoog = () => { const s = stand(); s.battle.height = HOOG.slice(); return s; };
+/* ligt het punt binnen de lussen (evenodd)? */
+const binnen = (loops, px, py) => { let n = false; loops.forEach(l => { const p = B.walk(l, 2); p.forEach((a, i) => { const b = p[(i + 1) % p.length]; if ((a[1] > py) !== (b[1] > py) && px < a[0] + (py - a[1]) / (b[1] - a[1]) * (b[0] - a[0])) n = !n; }); }); return n; };
+t("hoogte: controle op maat en tekens, en zonder veld verandert er niets", () => {
+  eq(B.check(hoog()).errors, []);
+  const fout = h => { const s = stand(); s.battle.height = h; return B.check(s).errors.join("; "); };
+  ok(/even groot/.test(fout(HOOG.slice(1))) && /even groot/.test(fout(HOOG.map(r => r.slice(1)))) && /cijfers/.test(fout(HOOG.map(r => r.replace("3", "x")))) && /geen lijst/.test(fout("0000")));
+  eq([B.model(stand()).height, B.contours(B.model(stand())), B.heightAreas(B.model(stand())), B.heightText(B.model(stand()), 0, 0)], [null, [], [], ""]);
+  ok(!/Hoogte/.test(B.ascii(stand())));
+});
+t("hoogte: omtrekken per niveau, steeds dezelfde vorm, elk vakmidden aan zijn eigen kant", () => {
+  const kaarten = [HOOG, ["0101010101", "1010101010", "0909090909", "0000990000", "3210000123", "9000000009"], ["1111111111", "1222222221", "1233333321", "1222222221", "1111111111", "5555500000"]];
+  kaarten.forEach(rows => {
+    const s = stand(); s.battle.height = rows; const m = B.model(s), c = B.contours(m);
+    eq(c, B.contours(B.model(JSON.parse(JSON.stringify(s)))));
+    c.forEach(({ level, loops }) => rows.forEach((r, y) => r.split("").forEach((v, x) => ok(binnen(loops, (x + .5) * B.S, (y + .5) * B.S) === (Number(v) >= level), "niveau " + level + " vak " + B.sq(x, y)))));
+  });
+  eq(B.contours(B.model(hoog())).map(c => c.level), [1, 2, 3]);
+});
+t("hoogte: een label per vlak, tekst en legenda, DM ziet de niveaus; lopen en dekking blijven gelijk", () => {
+  const m = B.model(hoog()), areas = B.heightAreas(m);
+  eq(areas.map(a => B.feetText(a.level)).sort(), ["+10 ft", "+10 ft", "+20 ft", "+20 ft", "+30 ft", "0 ft"]);
+  ok(areas.every(a => m.height[a.y][a.x] === a.level), "label in het eigen vlak"); ok(areas.every(a => !B.occ(m, a.x, a.y) || a.cells.every(([x, y]) => B.occ(m, x, y))), "label niet onder een token");
+  eq([B.heightText(m, 0, 0), B.heightText(m, 2, 2), B.heightText(m, 9, 4)], ["0 ft", "+20 ft", "+30 ft"]);
+  const a = B.ascii(hoog()); ok(/Hoogte \(niveau per vak/.test(a) && a.includes("  3 0122100100") && /Wulfgrim \[pc\] B2, hoogte \+10 ft/.test(a), a);
+  const vlak = B.model(stand()); eq(Object.keys(B.routes(m, at(m, "Wulfgrim"), 60)).sort(), Object.keys(B.routes(vlak, at(vlak, "Wulfgrim"), 60)).sort()); eq(B.cover(m, at(m, "Wulfgrim"), at(m, "Warg")), B.cover(vlak, at(vlak, "Wulfgrim"), at(vlak, "Warg")));
+});
+t("te paard: 2x2 en 60 ft; na afstijgen een eigen token met paardenportret", () => {
+  const s = stand(); s.pcs.Tharon.conditions = ["te paard"]; s.battle.pos.Tharon = "F4"; s.battle.size.Tharon = 2; s.battle.speed = { Tharon: 60 };
+  const m = B.model(s, { Tharon: 30 }), r = at(m, "Tharon"); eq([r.size, r.speed, B.check(s).errors], [2, 60, []]);
+  const af = B.advance(s, [], { battle: { size: { Tharon: null, "Paard van Tharon": 2 }, speed: { Tharon: null }, pos: { Tharon: "E4", "Paard van Tharon": "F4" } } }, merge);
+  eq(af.errors, []); const n = B.model(af.state, { Tharon: 30 }); eq([at(n, "Tharon").size, at(n, "Tharon").speed, at(n, "Paard van Tharon").size], [1, 30, 2]);
+  ["Paard van Tharon", "Paard van Orc 1", "Het paard van de Elf"].forEach(x => ok(/v-paard\./.test(B.foeArt(x)), x));
+});
 console.log(pass + " geslaagd, " + fail + " mislukt"); process.exit(fail ? 1 : 0);

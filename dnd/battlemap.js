@@ -1,5 +1,6 @@
 /* Gevechtskaart: gedeelde logica (app en DM-script) en het tekenen ervan (alleen in de browser).
    De kaart staat in de Stand: state.battle = {title, grid:["..TT..",...], pos:{"Wulfgrim":"G6"}, size:{"Warg":2}, speed:{"Orc 1":30}, from:{}}.
+   Optioneel battle.height: regels van dezelfde maat als grid met per vak een niveau 0-9 (1 niveau = 10 ft); voorlopig alleen beeld.
    Spelers sturen hun zet mee in hun actie als "[kaart: Naam G6>K5, 20 ft, Dash]"; advance() verwerkt die vóór de wijzigingen van de DM. */
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory(); else root.BattleMap = factory();
@@ -32,7 +33,8 @@
   /* standaardvoorwerp per terreinteken */
   const THING = { T: ["loofboom", "den"], R: ["rots", "rots", "rotsblokken"], b: ["struik", "struik", "varens", "doornstruik"], x: ["kratten", "ton", "kist"], C: ["kampvuur"] };
   /* portret voor een niet-speler zonder eigen portret, op naam; eerste treffer telt */
-  const FOES = [[/nazg|ringwraith|ringgeest|\bschim\b|zwarte ruiter|black rider/, "schim"], [/balrog|vuurdemon/, "vuurdemon"], [/vliegbeest|fell beast|gevleugeld|\bdraak\b|wyvern/, "vliegbeest"], [/adelaar|eagle/, "adelaar"], [/warg.*(ruiter|rider|berijder)|(ruiter|rider).*warg/, "wargruiter"], [/\bwarg/, "warg"], [/\b(wolf|wolven)\b/, "wolf"], [/goblin|snaga/, "goblin"],
+  const FOES = [[/^(het )?paard van\b/, "paard"], /* los paard: niet op de naam van de ruiter letten */
+    [/nazg|ringwraith|ringgeest|\bschim\b|zwarte ruiter|black rider/, "schim"], [/balrog|vuurdemon/, "vuurdemon"], [/vliegbeest|fell beast|gevleugeld|\bdraak\b|wyvern/, "vliegbeest"], [/adelaar|eagle/, "adelaar"], [/warg.*(ruiter|rider|berijder)|(ruiter|rider).*warg/, "wargruiter"], [/\bwarg/, "warg"], [/\b(wolf|wolven)\b/, "wolf"], [/goblin|snaga/, "goblin"],
     [/\bor[ck].*(boog|schutter|archer)/, "orkboog"], [/\bor[ck].*(hoofd|aanvoerder|kapitein|captain|leider)/, "orkhoofd"], [/\buruk|\bor[ck].*(zwaar|grote?\b|gepantserd)|(zware|grote) or[ck]/, "orkzwaar"], [/\b(orcs?|ork(s|en)?)\b/, "ork"],
     [/\btroll?(en)?\b/, "trol"], [/\b(reuzen)?spin(nen)?\b|spider/, "spin"], [/grafgeest|wight|wraith/, "grafgeest"], [/skelet|skeleton/, "skelet"], [/rover|bandiet|bandit/, "rover"],
     [/oosterling|easterling|haradrim|southron/, "oosterling"], [/vleermui[sz]|\bbats\b/, "vleermuizen"], [/gestalte|onbekende/, "gestalte"],
@@ -76,8 +78,17 @@
     const doors = new Set();
     grid.forEach((r, y) => r.split("").forEach((ch, x) => { if (ch === "D") doors.add(x + "," + y); }));
     Object.entries(b.decor || {}).forEach(([at, v]) => { const p = parse(at), d = prop(v); if (p && d && (d.name === "deur" || d.name === "poort") && BLOCK[(grid[p[1]] || "")[p[0]]]) doors.add(p[0] + "," + p[1]); });
-    return { grid, W, H, tokens, doors, title: String(b.title || ""), from: b.from || {}, floor: FLOORS[b.floor] ? b.floor : "gras", decor: b.decor || {} };
+    return { grid, W, H, tokens, doors, height: heights(b.height, W, H), title: String(b.title || ""), from: b.from || {}, floor: FLOORS[b.floor] ? b.floor : "gras", decor: b.decor || {} };
   }
+  /* niveaus per vak als getallen; null als er geen hoogteverschil is opgegeven (dan verandert er niets) */
+  function heights(rows, W, H) {
+    if (!Array.isArray(rows)) return null;
+    const h = [...Array(H)].map((_, y) => [...Array(W)].map((_, x) => Number(/^\d$/.exec(String(rows[y] || "").charAt(x)) || 0)));
+    return h.some(r => r.some(v => v > 0)) ? h : null;
+  }
+  const feetText = level => level ? "+" + level * 10 + " ft" : "0 ft";
+  /* "+10 ft" voor een vak; leeg als de kaart geen hoogtes heeft */
+  const heightText = (m, x, y) => m.height && m.height[y] && m.height[y][x] != null ? feetText(m.height[y][x]) : "";
   const terrain = (m, x, y) => (x < 0 || y < 0 || x >= m.W || y >= m.H) ? "" : (m.grid[y][x] || ".");
   const door = (m, x, y) => !!(m.doors && m.doors.has(x + "," + y));
   /* after = de zet komt na een actie: dan mag de route door een dichte deur (die maak je eerst open) */
@@ -177,6 +188,14 @@
     if (b.grid.some(r => r.length !== w)) errors.push("niet alle regels van battle.grid zijn even lang");
     const onbekend = [...new Set(b.grid.join("").split(""))].filter(c => !BLOCK[c] && !HARD[c] && !OPEN[c]);
     if (onbekend.length) errors.push("onbekende terreintekens: " + onbekend.join(" "));
+    if (b.height != null) {
+      const h = b.height;
+      if (!Array.isArray(h) || !h.every(r => typeof r === "string")) errors.push("battle.height is geen lijst tekstregels");
+      else {
+        if (h.length !== b.grid.length || h.some((r, y) => r.length !== (b.grid[y] || "").length)) errors.push("battle.height is niet even groot als battle.grid (" + b.grid.length + " regels van " + w + " tekens)");
+        if (h.some(r => /\D/.test(r))) errors.push("battle.height bevat iets anders dan de cijfers 0 t/m 9");
+      }
+    }
     if (b.floor && !FLOORS[b.floor]) errors.push("onbekende battle.floor \"" + b.floor + "\" (kies uit: " + Object.keys(FLOORS).join(", ") + ")");
     Object.entries(b.decor || {}).forEach(([at, n]) => {
       const p = parse(at);
@@ -256,9 +275,10 @@
     const out = [(m.title ? m.title + " " : "") + "(" + m.W + "x" + m.H + ", 1 vak = 5 ft)", "    " + head].concat(g.map((r, y) => String(y + 1).padStart(3) + " " + r.join("")));
     out.push("Lopen: . p s e = vrij; w b L = moeilijk; T R # H D ^ = + x C W = geblokkeerd.");
     out.push("Zicht: # H D ^ = + = geen zichtlijn; T R = driekwart dekking; x L b = halve dekking; verder vrij.");
+    if (m.height) out.push.apply(out, ["Hoogte (niveau per vak, 1 niveau = 10 ft; alleen beeld, telt niet voor lopen, afstand, zicht of dekking):", "    " + head].concat(m.height.map((r, y) => String(y + 1).padStart(3) + " " + r.join(""))));
     m.tokens.forEach((t, i) => {
       const near = m.tokens.filter(o => !o.out && foes(o, t)).map(o => o.name + " " + dist(t, o) * 5 + " ft" + (dist(t, o) > 1 && coverInfo(m, t, o) ? " (" + coverInfo(m, t, o).label + ")" : ""));
-      out.push((mark[i] || "?") + " = " + t.name + " [" + t.side + (t.out ? ", uitgeschakeld" : "") + (t.size > 1 ? ", " + t.size + "x" + t.size : "") + "] " + sq(t.x, t.y) + ", snelheid " + t.speed + (!t.out && near.length ? " | tot: " + near.join(", ") : ""));
+      out.push((mark[i] || "?") + " = " + t.name + " [" + t.side + (t.out ? ", uitgeschakeld" : "") + (t.size > 1 ? ", " + t.size + "x" + t.size : "") + "] " + sq(t.x, t.y) + (m.height ? ", hoogte " + heightText(m, t.x, t.y) : "") + ", snelheid " + t.speed + (!t.out && near.length ? " | tot: " + near.join(", ") : ""));
     });
     return out.join("\n");
   }
@@ -372,6 +392,125 @@
     for (let x = 0; x < m.W; x++) el("text", { x: x * S + S / 2, y: -7, "text-anchor": "middle", "font-size": 13, fill: "#c8a24a" }, svg).textContent = col(x);
     for (let y = 0; y < m.H; y++) el("text", { x: -12, y: y * S + S / 2 + 5, "text-anchor": "middle", "font-size": 13, fill: "#c8a24a" }, svg).textContent = y + 1;
   }
+  /* ---------- hoogte (alleen beeld) ---------- */
+  /* vaste pseudo-willekeur: dezelfde kaart geeft altijd dezelfde vorm */
+  const rnd = (a, b, c) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1442695041); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
+  /* vloeiende ruis van -1 tot 1 */
+  function noise(x, y, seed) {
+    const i = Math.floor(x), j = Math.floor(y), f = t => t * t * (3 - 2 * t), u = f(x - i), v = f(y - j), mix = (a, b, t) => a + (b - a) * t;
+    return mix(mix(rnd(i, j, seed), rnd(i + 1, j, seed), u), mix(rnd(i, j + 1, seed), rnd(i + 1, j + 1, seed), u), v) * 2 - 1;
+  }
+  /* de omtrekken van alles op niveau L of hoger, als gesloten lussen van punten (in beeldmaat); het hogere vlak ligt rechts van de looprichting.
+     Buiten de kaart loopt elk niveau PAD vakken door, zodat de omtrek pas buiten beeld sluit.
+     Elk punt schuift hoogstens 0,3 vak, zodat het midden van elk vak aan zijn eigen kant blijft. */
+  const PAD = 2;
+  function loops(m, L) {
+    const lv = (x, y) => m.height[Math.max(0, Math.min(m.H - 1, y))][Math.max(0, Math.min(m.W - 1, x))];
+    const on = (x, y) => x >= -PAD && y >= -PAD && x < m.W + PAD && y < m.H + PAD;
+    const from = new Map(), edges = [];
+    for (let y = -PAD; y < m.H + PAD; y++) for (let x = -PAD; x < m.W + PAD; x++) {
+      if (lv(x, y) < L) continue;
+      [[0, -1, x, y, 1, 0], [1, 0, x + 1, y, 0, 1], [0, 1, x + 1, y + 1, -1, 0], [-1, 0, x, y + 1, 0, -1]].forEach(([nx, ny, ex, ey, dx, dy]) => {
+        const out = !on(x + nx, y + ny); if (!out && lv(x + nx, y + ny) >= L) return;
+        const e = { x: ex, y: ey, dx, dy, lo: out ? L - 1 : lv(x + nx, y + ny), hi: out ? L : lv(x, y) }, k = ex + "," + ey;
+        edges.push(e); if (!from.has(k)) from.set(k, []); from.get(k).push(e);
+      });
+    }
+    const point = e => {
+      const px = e.x + e.dx / 2, py = e.y + e.dy / 2, n = e.hi - e.lo, wave = seed => noise(px / 1.9 + seed * 7.31, py / 1.9 + seed * 3.17, seed);
+      /* een enkele trede golft vrij; meer treden op dezelfde rand liggen achter elkaar en golven ongeveer samen */
+      const off = n === 1 ? .22 * wave(L) + .08 * (rnd(px * 2, py * 2, L) * 2 - 1) : .2 - .4 * (L - e.lo - 1) / (n - 1) + .07 * wave(0) + .03 * wave(L);
+      return [(px + e.dy * off) * S, (py - e.dx * off) * S];
+    };
+    const res = [], used = new Set();
+    edges.forEach(start => {
+      if (used.has(start)) return;
+      const pts = []; let e = start;
+      do {
+        used.add(e); pts.push(point(e));
+        const next = from.get((e.x + e.dx) + "," + (e.y + e.dy)) || [], d = e;
+        /* raken twee vlakken elkaar op een hoekpunt, dan houdt elk zijn eigen lus: eerst rechtsaf */
+        e = [[-d.dy, d.dx], [d.dx, d.dy], [d.dy, -d.dx]].map(([dx, dy]) => next.find(n => n.dx === dx && n.dy === dy && (n === start || !used.has(n)))).find(Boolean);
+      } while (e && e !== start);
+      res.push(pts);
+    });
+    return res;
+  }
+  /* de Catmull-Rom-kromme door een gesloten lus als beziers: [begin, stuurpunt, stuurpunt, eind] */
+  const beziers = p => p.map((b, i) => {
+    const n = p.length, a = p[(i + n - 1) % n], c = p[(i + 1) % n], d = p[(i + 2) % n];
+    return [b, [b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6], [c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6], c];
+  });
+  /* punten op de kromme, om de ongeveer "step" lang: [x, y, richting x, richting y] */
+  function walk(loop, step) {
+    const res = []; let left = step / 2, last = loop[0];
+    beziers(loop).forEach(([a, b, c, d]) => {
+      for (let i = 1; i <= 16; i++) {
+        const t = i / 16, u = 1 - t, q = [0, 1].map(k => u * u * u * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t * t * t * d[k]);
+        const dx = q[0] - last[0], dy = q[1] - last[1], len = Math.hypot(dx, dy);
+        let at = left; for (; at <= len; at += step) res.push([last[0] + dx * at / len, last[1] + dy * at / len, dx / len, dy / len]);
+        left = at - len; last = q;
+      }
+    });
+    return res;
+  }
+  const num = v => Math.round(v * 10) / 10;
+  const curve = loop => "M" + loop[0].map(num).join(" ") + beziers(loop).map(b => "C" + b.slice(1).map(p => p.map(num).join(" ")).join(" ")).join("") + "Z";
+  /* [{level, loops}] voor elk niveau boven het laagste vak van de kaart */
+  function contours(m) {
+    if (!m.height) return [];
+    const all = [].concat.apply([], m.height), res = [];
+    for (let L = Math.min.apply(null, all) + 1; L <= Math.max.apply(null, all); L++) res.push({ level: L, loops: loops(m, L) });
+    return res;
+  }
+  /* elk aaneengesloten vlak van gelijke hoogte met het vak voor zijn label: liefst vrij van tokens, ver van een rand, open grond, in het midden */
+  function heightAreas(m) {
+    if (!m.height) return [];
+    const seen = new Set(), res = [], h = m.height;
+    for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) {
+      if (seen.has(x + "," + y)) continue;
+      const level = h[y][x], q = [[x, y]]; seen.add(x + "," + y);
+      for (let i = 0; i < q.length; i++) [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(([dx, dy]) => {
+        const [px, py] = q[i], a = px + dx, b = py + dy; if (a < 0 || b < 0 || a >= m.W || b >= m.H || h[b][a] !== level || seen.has(a + "," + b)) return;
+        /* schuin hoort bij hetzelfde vlak, tenzij de omtrek ertussendoor loopt (beide hoekvakken lager) */
+        if (dx && dy && h[py][a] < level && h[b][px] < level) return;
+        seen.add(a + "," + b); q.push([a, b]);
+      });
+      const cx = q.reduce((s, c) => s + c[0], 0) / q.length, cy = q.reduce((s, c) => s + c[1], 0) / q.length;
+      const depth = ([a, b]) => { for (let r = 1; r <= 2; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (h[b + j] && h[b + j][a + i] != null && h[b + j][a + i] !== level) return r - 1; return 2; };
+      const score = c => (occ(m, c[0], c[1]) ? 0 : 1000) + depth(c) * 100 + (BLOCK[terrain(m, c[0], c[1])] ? 0 : 50) - Math.hypot(c[0] - cx, c[1] - cy);
+      const best = q.map(c => [score(c), c]).reduce((a, b) => b[0] > a[0] ? b : a)[1];
+      res.push({ level, x: best[0], y: best[1], cells: q });
+    }
+    return res;
+  }
+  /* boven het terrein, onder de tokens: hoger is lichter, de schaduw en de streepjes liggen aan de lage kant */
+  function drawHeight(svg, m, defs) {
+    const list = contours(m); if (!list.length) return;
+    const W = m.W * S, H = m.H * S, m2 = (PAD + 1) * S, full = { x: -m2, y: -m2, width: W + 2 * m2, height: H + 2 * m2 };
+    const outer = "M" + -m2 + " " + -m2 + "h" + full.width + "v" + full.height + "h" + -full.width + "Z";
+    el("rect", { x: 0, y: 0, width: W, height: H }, el("clipPath", { id: "bmh-kaart" }, defs));
+    el("feGaussianBlur", { stdDeviation: 13 }, el("filter", Object.assign({ id: "bmh-blur", filterUnits: "userSpaceOnUse" }, full), defs));
+    const g = el("g", { "clip-path": "url(#bmh-kaart)", "pointer-events": "none", class: "bmhoogte" }, svg);
+    list.forEach(({ level, loops }) => {
+      const d = loops.map(curve).join("");
+      el("path", { d, fill: "#ffe9b0", "fill-opacity": .1, "fill-rule": "evenodd" }, g);
+      el("path", { d: outer + d, "clip-rule": "evenodd" }, el("clipPath", { id: "bmh-laag-" + level }, defs));
+      el("path", { d, fill: "none", stroke: "#000", "stroke-opacity": .72, "stroke-width": .6 * S, "stroke-linejoin": "round", filter: "url(#bmh-blur)" }, el("g", { "clip-path": "url(#bmh-laag-" + level + ")" }, g));
+      el("path", { d, fill: "none", stroke: "#e9d6a0", "stroke-opacity": .35, "stroke-width": 1.5 }, g);
+      let ticks = "";
+      loops.forEach((loop, n) => walk(loop, 13).forEach(([x, y, dx, dy], i) => {
+        if (x < 0 || y < 0 || x > W || y > H) return;
+        const len = 6 + 5 * rnd(level, n, i);
+        ticks += "M" + num(x) + " " + num(y) + "l" + num(dy * len) + " " + num(-dx * len);
+      }));
+      if (ticks) el("path", { d: ticks, fill: "none", stroke: "#000", "stroke-opacity": .5, "stroke-width": 1.2 }, g);
+    });
+  }
+  function drawHeightLabels(g, m) {
+    g.innerHTML = "";
+    heightAreas(m).forEach(a => { el("text", { x: a.x * S + S / 2, y: a.y * S + S / 2 + 4, "text-anchor": "middle", "font-size": 12, "font-weight": "bold", fill: "#fff1c4", stroke: "#000", "stroke-width": 3, "paint-order": "stroke" }, g).textContent = feetText(a.level); });
+  }
   function drawToken(parent, t, pic) {
     const d = t.size * S, r = d / 2 - 3, c = d / 2;
     const g = el("g", { class: "bmtok" }, parent), color = t.side === "pc" ? "#4f8fc4" : t.side === "ally" ? "#5aa86a" : t.side === "foe" ? "#c0523a" : "#9a917f";
@@ -385,7 +524,7 @@
   }
   /* view = {marks(naam), pic(naam), pct(naam), current:[namen], budget:{routes, left} | null, path, target, mover} */
   function render(svg, m, view) {
-    const sig = JSON.stringify([m.grid, m.floor, m.decor]);
+    const sig = JSON.stringify([m.grid, m.floor, m.decor, m.height]);
     if (svg._sig !== sig) {
       svg._sig = sig; svg.innerHTML = ""; svg._tok = {};
       svg.setAttribute("viewBox", "-22 -22 " + (m.W * S + 30) + " " + (m.H * S + 30));
@@ -393,9 +532,12 @@
       /* zwart-wit voor wie uitgeschakeld is (een SVG-filter werkt ook op de iPad) */
       el("feColorMatrix", { type: "saturate", values: 0 }, el("filter", { id: "bmgrijs" }, defs));
       drawTerrain(svg, m, defs);
+      drawHeight(svg, m, defs);
+      svg._hl = el("g", { "pointer-events": "none" }, svg);
       svg._hi = el("g", { "pointer-events": "none" }, svg); svg._tg = el("g", {}, svg); svg._over = el("g", { "pointer-events": "none" }, svg);
     }
     svg._pic = view.pic;
+    drawHeightLabels(svg._hl, m);
     const hi = svg._hi, over = svg._over; hi.innerHTML = ""; over.innerHTML = "";
     const mid = (x, y, size) => [(x + size / 2) * S, (y + size / 2) * S];
     /* zicht en lopen apart: de kleur zegt of je erdoor kunt, de rand wat je erdoorheen ziet */
@@ -434,11 +576,16 @@
       if (pct != null) { o.bar.setAttribute("width", 42 * pct / 100); o.bar.setAttribute("fill", pct > 60 ? "#5aa86a" : pct > 25 ? "#c9a13b" : "#c0523a"); }
       o.glow.style.display = view.current.indexOf(t.name) >= 0 && !t.out ? "" : "none";
       /* tekentjes voor condities, concentratie en 0 HP, rechtsboven op het token */
-      const all = view.marks ? view.marks(t.name) : [], mk = all.slice(0, 4), sig = JSON.stringify(mk);
+      /* een mark met een beeld (te paard) staat altijd rechtsboven */
+      const all = view.marks ? view.marks(t.name) : [], horse = all.find(x => x.art), mk = (horse ? [horse] : []).concat(all.filter(x => x !== horse).slice(0, horse ? 3 : 4)), sig = JSON.stringify(mk);
       const unseen = !t.out && all.some(x => x.unseen);
       if (unseen) { o.g.style.opacity = .55; o.ring.setAttribute("stroke-dasharray", "7 6"); } else o.ring.removeAttribute("stroke-dasharray");
       if (o.mk !== sig) { o.mk = sig; if (o.mg) o.mg.remove(); o.mg = el("g", {}, o.g);
-        mk.forEach((x, i) => { const cx = d - 8 - i * 15, g = el("g", {}, o.mg); el("title", {}, g).textContent = x.label; el("circle", { cx, cy: 8, r: 8.5, fill: x.color, stroke: "#f2e4c0", "stroke-width": 1.2 }, g); el("text", { x: cx, y: 11.5, "text-anchor": "middle", "font-size": x.t.length > 1 ? 9 : 12, fill: "#fff" }, g).textContent = x.t; }); }
+        mk.forEach((x, i) => { const g = el("g", {}, o.mg); el("title", {}, g).textContent = x.label;
+          if (x.art) { const c = { cx: d - 15, cy: 15, r: 15 }; el("circle", Object.assign({ fill: "#3a1812" }, c), g); el("image", { href: art(x.art), x: d - 30, y: 0, width: 30, height: 30, "clip-path": "url(#bmrond)", preserveAspectRatio: "xMidYMid slice" }, g); el("circle", Object.assign({ fill: "none", stroke: "#f2e4c0", "stroke-width": 1.5 }, c), g); return; }
+          /* naast het paardje; op een klein token is daar geen plek, dan links onder elkaar */
+          const n = horse ? i - 1 : i, klein = horse && t.size < 2, cx = klein ? 8 : d - (horse ? 39 : 8) - n * 15, cy = klein ? 8 + n * 15 : 8;
+          el("circle", { cx, cy, r: 8.5, fill: x.color, stroke: "#f2e4c0", "stroke-width": 1.2 }, g); el("text", { x: cx, y: cy + 3.5, "text-anchor": "middle", "font-size": x.t.length > 1 ? 9 : 12, fill: "#fff" }, g).textContent = x.t; }); }
     });
     Object.keys(svg._tok).forEach(n => { if (!seen[n]) { svg._tok[n].g.remove(); delete svg._tok[n]; } });
     (view.areas || []).forEach(a => a.cells.forEach(([x, y]) => el("rect", { x: x * S + 1, y: y * S + 1, width: S - 2, height: S - 2, rx: 5, fill: a.color, "fill-opacity": .28, stroke: a.color, "stroke-opacity": .9, "stroke-width": 2 }, over)));
@@ -520,5 +667,5 @@
   /* vakje onder de muis of vinger */
   function cellAt(svg, ev) { const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); return [Math.floor(q.x / S), Math.floor(q.y / S)]; }
 
-  return { AREAS, feet, fromToken, areaCells, areaTokens, areaTag, replay, BLOCK, HARD, OPEN, SIGHT, COVER, ROOFS, door, coverInfo, sameMap, legend, FLOORS, PROPS, S, prop, art, foeArt, ground, things, col, sq, parse, order, hasGrid, active, model, terrain, wall, cells, occ, foes, dist, routes, canStop, pathOf, opportunity, cover, moveTag, parseMoves, check, advance, ascii, render, cellAt };
+  return { heightText, feetText, contours, walk, heightAreas, AREAS, feet, fromToken, areaCells, areaTokens, areaTag, replay, BLOCK, HARD, OPEN, SIGHT, COVER, ROOFS, door, coverInfo, sameMap, legend, FLOORS, PROPS, S, prop, art, foeArt, ground, things, col, sq, parse, order, hasGrid, active, model, terrain, wall, cells, occ, foes, dist, routes, canStop, pathOf, opportunity, cover, moveTag, parseMoves, check, advance, ascii, render, cellAt };
 });
