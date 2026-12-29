@@ -594,7 +594,7 @@ function rebindTables(){
   [['npcs',v=>{npcs=v}],['locations',v=>{locs=v}]].forEach(([kind,set])=>{
     const p=tblPath(kind); if(tblBound[kind]&&tblBound[kind].p===p) return;
     if(tblBound[kind]) tblBound[kind].r.off('value',tblBound[kind].f);
-    const ref=db.ref(p), f=s=>{set(s.val()||{});renderNpcs();if(screen==='camp')renderGame()};
+    const ref=db.ref(p), f=s=>{set(s.val()||{});renderNpcs();if(screen==='camp')later(renderGame)};
     set({}); tblBound[kind]={p:p,r:ref,f:f}; ref.on('value',f);
   });
 }
@@ -676,6 +676,31 @@ function deepMerge(t,p){
 }
 function sysMsg(text){return {type:'system',author:'systeem',text,t:Date.now()}}
 function on(ref,ev,fn){ref.on(ev,fn);listeners.push([ref,ev,fn])}
+/* Eén beurt wijzigt veel paden tegelijk. Luisteraars tekenen daarom niet zelf, maar zetten het tekenen in de rij: elk onderdeel
+   wordt dan één keer getekend. De timer vangt een verborgen tabblad op, waar geen beeldframes komen. */
+const drawQueue=new Set(); let drawTimer=0, drawFrame=0;
+function later(f){ drawQueue.add(f); if(drawTimer) return; drawTimer=setTimeout(flushDraws,100); drawFrame=requestAnimationFrame(flushDraws); }
+function cancelDraws(){ clearTimeout(drawTimer); cancelAnimationFrame(drawFrame); drawTimer=0; drawQueue.clear(); }
+function flushDraws(){ const q=[...drawQueue]; cancelDraws(); q.forEach(f=>{ try{ f(); }catch(e){ console.error('tekenen mislukt',e); } }); }
+const draw={
+  stand:()=>{if(tab==='stand')renderStand()}, diary:()=>{if(tab==='diary')renderDiary()}, stats:()=>{if(tab==='stats')renderStats()},
+  map:()=>{if(tab==='map')renderMap(true)}, canon:()=>{if(tab==='canon')renderCanon(); else if(tab==='game')renderParty()},
+  table:()=>{if(tab==='table')renderTable()}, more:()=>{if(tab==='more')renderMore()}, grens:()=>{if(tab==='grens')renderBounds()},
+  moreNaBeurt:()=>{if(tab==='more'&&!(document.activeElement&&document.activeElement.id==='dmsel'))renderMore()},
+  ooc:()=>renderOoc(), nav:()=>markNav(),
+  geheugen:()=>{if(tab==='diary'&&diaryTab==='weet')loadMemories(cid)}
+};
+/* Terug kan alleen de laatste beurt: de versie van de huidige ronde. Daarom volgt de app alleen het kleine veld undo/msgs, niet de hele versie (honderden KB). */
+let undoWatch=null;
+function stopUndoWatch(){ if(undoWatch) undoWatch.ref.off('value',undoWatch.fn); undoWatch=null; undoRound=null; }
+function watchUndo(round){
+  if(undoWatch&&undoWatch.round===round) return;
+  stopUndoWatch();
+  if(!(round>0)) return;
+  const ref=db.ref(cp('stands/'+String(round).padStart(5,'0')+'/undo/msgs'));
+  const fn=s=>{undoRound=s.exists()?round:null; later(renderGame)};
+  undoWatch={round,ref,fn}; ref.on('value',fn);
+}
 function copyText(t,btn){
   const done=()=>{if(btn){const o=btn.innerHTML;btn.textContent='Gekopieerd ✓';setTimeout(()=>btn.innerHTML=o,1500)}};
   if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done,()=>fallback());
@@ -749,7 +774,7 @@ function startApp(){
     if(menuView==='settings'&&screen==='menu') renderSettingsMenu(); ctxChanged() });
   rebindTables();
   db.ref('dnd/config').on('value',s=>{cfg=s.val()||{};if(screen==='menu'||tab==='set')renderSet()});
-  db.ref('dnd/characters').on('value',s=>{chars=s.val()||{};markNav(); if(!sheetEdit){ if(screen==='menu'&&menuView==='chars') renderSheet($('#sheetbox')); else if(screen==='camp'&&tab==='sheet') renderSheetTab(); } if(screen==='camp') renderGame();});
+  db.ref('dnd/characters').on('value',s=>{chars=s.val()||{};markNav(); if(!sheetEdit){ if(screen==='menu'&&menuView==='chars') renderSheet($('#sheetbox')); else if(screen==='camp'&&tab==='sheet') renderSheetTab(); } if(screen==='camp') later(renderGame);});
   db.ref('dnd/campaignIndex').on('value',s=>{index=s.val()||{};renderIndex();rebindTables(); if(screen==='camp'){ if(tab==='gasten') renderGasten(); else if(tab==='more') renderMore(); }});
   $('#topback').onclick=()=>showMenu('home');
   // browser-/telefoon-terugknop: blijf binnen de app (nooit terug naar de website)
@@ -765,7 +790,7 @@ function latestId(){
   return ids.sort((a,b)=>(index[b].lastPlayed||0)-(index[a].lastPlayed||0))[0];
 }
 function leaveCampaign(){DNDGemak.stop(); closeNameCard(); DNDHulp.close(); moreOpen=null; campSet=null; libCid=null; composeRound=null; standShown=''; undoRound=null; retold=''; setTimeout(ctxChanged,0); /* na de wissel van cid: titel, kop en footer volgen de setting van de campagne */
-  listeners.forEach(([r,e,f])=>r.off(e,f));listeners=[];
+  listeners.forEach(([r,e,f])=>r.off(e,f));listeners=[]; stopUndoWatch(); cancelDraws();
   cid=null;turn=null;memData={};canon={};mapData=null;mapSel=null;mapView={s:1,x:0,y:0,init:false,map:null};sceneKey='';editKey=null;threadShow=10;seenNarr=null;msgs=[];oocs=[];pending={};stateStr="{}";draft="";rollDraft="";
 }
 let menuView='home';
@@ -1130,25 +1155,24 @@ function enterCampaign(id){
   $('#oocsend').onclick=sendOoc;
   $('#thread').addEventListener('click',threadClick);
   $('#oocin').onkeydown=e=>{if(e.key==='Enter')sendOoc()};
-  on(db.ref(cp('stands')).limitToLast(1),'value',s=>{undoRound=null; s.forEach(c=>{const v=c.val(); if(v&&v.undo) undoRound=v.round}); renderGame()});
-  on(db.ref(cp('turn')),'value',s=>{const old=turn; turn=s.val(); if(turnSeen) maybePing(old,turn); turnSeen=true; renderGame(); if(tab==='more'&&!(document.activeElement&&document.activeElement.id==='dmsel')) renderMore()});
-  on(db.ref(cp('state')),'value',s=>{stateStr=s.val()||"{}";if(tab==='stand')renderStand();if(tab==='diary')renderDiary();if(tab==='stats')renderStats();renderGame();if(tab==='map')renderMap(true)});
-  on(db.ref(cp('world/quests')),'value',s=>{wQuests=s.val()||{};if(tab==='diary')renderDiary()});
-  on(db.ref(cp('world/backstories')),'value',s=>{wBack=s.val()||{};if(tab==='diary')renderDiary()});
-  on(db.ref(cp('setting')),'value',s=>{ try{campSet=s.exists()?JSON.parse(s.val()):null}catch(e){campSet=null} ctxChanged(); if(screen==='camp') renderGame() });
-  on(db.ref(cp('map')),'value',s=>{mapData=s.val()||null;if(tab==='map')renderMap(true);if(tab==='stats')renderStats()});
-  on(db.ref(cp('world/npcs')),'value',s=>{wNpcs=s.val()||{};if(tab==='map')renderMap(true)});
-  on(db.ref(cp('world/locations')),'value',s=>{wLocs=s.val()||{};if(tab==='map')renderMap(true)});
-  on(db.ref(cp('world/calendar')),'value',s=>{wCal=s.val()||null;if(tab==='diary')renderDiary();if(tab==='stats')renderStats()});
-  on(db.ref(cp('canon')),'value',s=>{canon=s.val()||{};if(tab==='canon')renderCanon();else if(tab==='game')renderParty()});
-  on(db.ref(cp('pending')),'value',s=>{pending=s.val()||{};renderGame()});
-  on(db.ref(cp('scene')),'value',s=>{sceneKey=s.val()||'';renderGame()});
-  on(db.ref(cp('partyTable')),'value',s=>{ptData=s.val()||null;if(tab==='table')renderTable();if(tab==='more')renderMore();markNav()});
+  on(db.ref(cp('turn')),'value',s=>{const old=turn; turn=s.val(); if(turnSeen) maybePing(old,turn); turnSeen=true; watchUndo(turn&&turn.round); later(renderGame); later(draw.moreNaBeurt)});
+  on(db.ref(cp('state')),'value',s=>{stateStr=s.val()||"{}";later(draw.stand);later(draw.diary);later(draw.stats);later(renderGame);later(draw.map)});
+  on(db.ref(cp('world/quests')),'value',s=>{wQuests=s.val()||{};later(draw.diary)});
+  on(db.ref(cp('world/backstories')),'value',s=>{wBack=s.val()||{};later(draw.diary)});
+  on(db.ref(cp('setting')),'value',s=>{ try{campSet=s.exists()?JSON.parse(s.val()):null}catch(e){campSet=null} ctxChanged(); if(screen==='camp') later(renderGame) });
+  on(db.ref(cp('map')),'value',s=>{mapData=s.val()||null;later(draw.map);later(draw.stats)});
+  on(db.ref(cp('world/npcs')),'value',s=>{wNpcs=s.val()||{};later(draw.map)});
+  on(db.ref(cp('world/locations')),'value',s=>{wLocs=s.val()||{};later(draw.map)});
+  on(db.ref(cp('world/calendar')),'value',s=>{wCal=s.val()||null;later(draw.diary);later(draw.stats)});
+  on(db.ref(cp('canon')),'value',s=>{canon=s.val()||{};later(draw.canon)});
+  on(db.ref(cp('pending')),'value',s=>{pending=s.val()||{};later(renderGame)});
+  on(db.ref(cp('scene')),'value',s=>{sceneKey=s.val()||'';later(renderGame)});
+  on(db.ref(cp('partyTable')),'value',s=>{ptData=s.val()||null;later(draw.table);later(draw.more);later(draw.nav)});
   const mq=db.ref(cp('messages')).limitToLast(300);
-  on(mq,'value',s=>{msgs=[];s.forEach(c=>{msgs.push({...c.val(),_k:c.key})});renderGame()});
+  on(mq,'value',s=>{msgs=[];s.forEach(c=>{msgs.push({...c.val(),_k:c.key})});later(renderGame)});
   const oq=db.ref(cp('ooc')).limitToLast(200);
-  on(oq,'value',s=>{oocs=[];s.forEach(c=>{oocs.push(c.val())});renderOoc()});
-  on(db.ref(cp('memories')),'value',s=>{memData=s.val()||{}; if(tab==='grens')renderBounds(); if(tab==='more')renderMore(); if(tab==='diary'&&diaryTab==='weet')loadMemories(cid); renderGame()});
+  on(oq,'value',s=>{oocs=[];s.forEach(c=>{oocs.push(c.val())});later(draw.ooc)});
+  on(db.ref(cp('memories')),'value',s=>{memData=s.val()||{}; later(draw.grens); later(draw.more); later(draw.geheugen); later(renderGame)});
   setTab('game');
   if(!DNDHulp.seen()) DNDHulp.showHelp(true,helpOpts());
 }
@@ -4333,13 +4357,16 @@ async function renderStand(){
       const waar=Undo.merge(nu,nu,o).kept;
       await db.ref(cp('messages',C)).push(sysMsg(me.name+' heeft de Stand handmatig aangepast (ronde '+(turn?turn.round:'?')+')'+(waar.length?': '+waar.slice(0,6).join(', ')+(waar.length>6?' en meer':''):'')+'.'));alert('Opgeslagen.')}catch(e){alert('Ongeldige JSON: '+e.message)}
   };
-  const vs=await db.ref(cp('stands',C)).orderByKey().limitToLast(15).get();
-  const arr=[];vs.forEach(c=>{arr.push({k:c.key,...c.val()})});arr.reverse();
+  /* de versies zijn genummerd op ronde; per versie alleen ronde en tijd ophalen, de Stand zelf pas bij Herstel */
+  const nu=turn&&turn.round||0, keys=[];
+  for(let r=nu;r>0&&r>nu-15;r--) keys.push(String(r).padStart(5,'0'));
+  const arr=(await Promise.all(keys.map(async k=>{const p=cp('stands/'+k,C), [rn,t]=await Promise.all([db.ref(p+'/round').get(),db.ref(p+'/t').get()]); return rn.exists()?{k,round:rn.val(),t:t.val()}:null}))).filter(Boolean);
   if(screen!=='camp'||cid!==C||!$('#vers')) return;
   $('#vers').innerHTML=arr.map(v=>'<div class="card"><b>Na ronde '+v.round+'</b> · '+new Date(v.t).toLocaleString('nl-NL')+' <button class="b alt sm" data-k="'+v.k+'" style="margin-left:6px">Herstel</button></div>').join('')||'—';
   $('#vers').querySelectorAll('button').forEach(b=>b.onclick=async()=>{
     const v=arr.find(x=>x.k===b.dataset.k); if(!confirm('Stand terugzetten naar na ronde '+v.round+'?'))return;
-    await db.ref(cp('state',C)).set(v.json);
+    const json=(await db.ref(cp('stands/'+v.k+'/json',C)).get()).val(); if(!json){alert('Deze versie is niet meer te lezen; er is niets gewijzigd.');return}
+    await db.ref(cp('state',C)).set(json);
     await db.ref(cp('messages',C)).push(sysMsg(me.name+' zette in ronde '+(turn?turn.round:'?')+' de Stand terug naar na ronde '+v.round+'.'));
   });
 }
