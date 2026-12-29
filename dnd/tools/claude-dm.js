@@ -3,7 +3,9 @@
    Lokaal hulpmiddel voor een Claude Code-sessie; draait via de Firebase CLI (al ingelogd).
    Opdrachten:
      status                              welke verhalen wachten op een beurt
-     context <cid> [--canon[=id,id]] [--stil]  alles wat de DM moet weten (canon alleen als index, tenzij --canon); wacht het verhaal op Claude,
+     canon <cid> <id,id>                  enkele canon-documenten lezen
+     context <cid> [--canon[=alles|id,id]] [--delta] [--stil]  alles wat de DM moet weten (canon alleen als index, tenzij --canon: regels en
+                                          verhaal plus wat in beeld is; --canon=alles is alles); wacht het verhaal op Claude,
                                         dan zien de spelers "De DM is bezig" (niet bij --stil: alleen meekijken)
      prompt <cid>                        de volledige DM-systeemprompt van dit verhaal (spelregels, Stand-schema, uitvoerformaat) voor de setting en het spelsysteem van het verhaal
      apply <cid> <bestand.json> [--force] [--buiten-beurt]  schrijf de beurt terug naar de database (--force: meldingen over de inhoud negeren)
@@ -46,6 +48,7 @@ const Sprekers = require("../sprekers.js"); /* {{Naam}}-markeringen aan het begi
 const Continu = require("../continu.js"); /* vaste feiten en continuïteitscontroles (gevangenen, plekken, datum, voorwerpen) */
 const Taal = require("../taal.js"); /* goedkope taalcontrole op de vertelling (vertaalfouten, leestekens) */
 const Delta = require("../ctxdelta.js"); /* context --delta: alleen wat veranderd is sinds de vorige lezing */
+const Keuze = require("../canonkeuze.js"); /* welke canon-documenten vanzelf meekomen */
 const Notities = require("../notities.js"); /* DM-notities in lagen voor de context (archief, ingekort, volledig) */
 
 /* ---------- Firebase CLI ---------- */
@@ -336,24 +339,35 @@ function cmdContext(cid, flags) {
   if (turn.handoff && turn.handoff.to === "claude") out.push("# OVERDRACHT (dit is een groot moment)\n" + turn.handoff.reason + ". Neem de tijd voor een thematisch sterke, rijke scène (mag langer dan 180 woorden), gebruik alle canon en de wereldstatus, en zet daarna nextTurn.handoff op null, tenzij het grote moment meerdere beurten duurt.");
   out.push("# TURN\nronde " + turn.round + ", status " + turn.status + (turn.prompt ? ", laatste vraag: " + turn.prompt : "") + (turn.checks ? ", gevraagde checks: " + JSON.stringify(turn.checks) : "") + (first ? "\n(LET OP: Stand is leeg: dit is de openingsbeurt; neem de beginsituatie uit D1/Stand #1 over)" : ""));
   out.push("# SPELERS (nextTurn.awaiting bevat altijd de SPELERNAAM, nooit de naam van het personage; de vraag in nextTurn.prompt richt je aan dezelfde speler)\n" + (party ? Object.entries(party).map(([n, k]) => n + (k && allChars[k] ? " (speelt " + allChars[k].name + ")" : " (heeft nog geen personage)") + Gasten.dmNote(presence, n, turn.round, !!(k && allChars[k]))) : [...new Set([...vals(get("/dnd/" + cp(cid, "players"))), ...vals(chars).map(c => c.player).filter(Boolean)])].map(n => { const c = vals(chars).find(x => x.player === n); return n + (c ? " (speelt " + c.name + ")" : ""); })).join(", ") + (wacht.length ? "\n(LET OP: " + wacht.join(", ") + " heeft nog geen personage; speel de opening pas als alle spelers een personage hebben, en zeg dat tegen Gerben)" : ""));
+  /* wat er nu speelt: de laatste berichten, de acties, wie in de scène staat en de plek (niet de hele Stand en niet de notities) */
+  const hereNames = Object.entries(state.npcs || {}).filter(([k, v]) => v && Continu.inScene(v.location, state) === true).map(([k, v]) => String(v.name || k)).join(" ");
+  const sceneText = n => sortedVals(msgs).slice(-n).map(m => m.text).join(" ") + " " + pend.map(p => p.text).join(" ") + " " + hereNames + " " + JSON.stringify(state.inGame || {}) + " " + String(turn.prompt || "");
+  const hayV = sceneText(4).toLowerCase();
+  /* voor de canon ruimer: ook de recente rondenotities (daar staan de plannen), actieve companions en een open Tafel */
+  const canonHay = [sceneText(10), state.initiative ? "initiative combat" : "",
+    Object.entries(notes).filter(([k]) => { const r = Notities.roundOf(k); return r !== null && r > turn.round - 3; }).map(([k, v]) => v).join(" "),
+    Object.values((world0 && world0.companions) || {}).filter(r => r && r.stage === "active").map(r => (((world0.npcs || {})[r.id] || {}).name || "") + " " + r.id).join(" "),
+    (() => { const pt = get("/dnd/" + cp(cid, "partyTable")); return pt && pt.open ? Object.keys(pt.cands || {}).join(" ") : ""; })()].join(" ");
   const want = typeof flags.canon === "string" && flags.canon !== "true" ? flags.canon.split(",") : null;
-  out.push("# CANON" + (flags.canon ? "" : " (alleen index; gebruik --canon of --canon=id,id om de tekst te lezen)"));
-  const cparts = [];
-  for (const [id, d] of Object.entries(canon)) {
-    const meta = "[" + id + (d.off ? ", UIT" : "") + (d.opening ? ", alleen opening" : "") + (d.keywords ? ", trefwoorden" : "") + "]";
-    if (flags.canon && (!want || want.includes(id))) cparts.push("### " + d.title + " " + meta + "\n" + d.text);
-    else cparts.push("- " + d.title + " " + meta + ", " + d.text.length + " tekens");
+  const alles = !!want && want[0] === "alles";
+  const chosen = !flags.canon ? [] : alles ? Object.keys(canon) : want || Keuze.select(canon, canonHay);
+  const meta = (id, d) => "[" + id + (d.off ? ", UIT" : "") + (d.opening ? ", alleen opening" : "") + (d.keywords ? ", trefwoorden" : "") + "]";
+  const indexLine = (id, d) => "- " + d.title + " " + meta(id, d) + ", " + d.text.length + " tekens";
+  const fullDoc = (id, d) => "### " + d.title + " " + meta(id, d) + "\n" + d.text;
+  const indexPart = ["# CANON (alleen index; een document lezen: `node dnd/tools/claude-dm.js canon <cid> id,id`)\n" + Object.entries(canon).map(([id, d]) => indexLine(id, d)).join("\n")];
+  if (!flags.canon) out.push(...indexPart);
+  else {
+    const set = new Set(chosen), rest = Object.entries(canon).filter(([id]) => !set.has(id));
+    out.push(alles ? "# CANON (alles)" : want ? "# CANON (gevraagde documenten; de rest als index)" : "# CANON (regels en verhaal volledig, plus de figuren en lijnen die nu in beeld zijn)");
+    out.push(Object.entries(canon).filter(([id]) => set.has(id)).map(([id, d]) => fullDoc(id, d)).join("\n\n"));
+    if (rest.length) out.push("# CANON NIET IN BEELD (nog niet gelezen; lees vóór je erover vertelt met `canon <cid> id,id`, alles met `--canon=alles`)\n" + rest.map(([id, d]) => indexLine(id, d)).join("\n"));
   }
-  out.push(cparts.join(flags.canon ? "\n\n" : "\n"));
   const sw = vals(chars).some(c => c.player && isGen(c) && Rulesets.get(c.ruleset).sheet.picks) ? get("/dnd/rules/sw") : null;
   const genText = c => { const R = Rulesets.get(c.ruleset), uit = R.sheet.picks && Sw.ok(sw) ? Sw.talentText(sw, c) : ""; return GenSheet.sheetText(R, c) + (uit ? "\nTalents:\n" + uit : ""); };
   out.push("# KARAKTERBLADEN\n" + vals(chars).filter(c => c.player).map(c => isGen(c) ? genText(c) : sheetText(c)).join("\n") || "(geen)");
   out.push("# SAMENVATTINGEN\n" + (sortedVals(sums).map(s => "(ronde " + s.fromRound + "-" + s.toRound + ") " + s.text).join("\n") || "(geen)"));
   Sturing.dmBlocks(mem).forEach(b => out.push(b)); /* herinneringen, grenzen en feedback van de spelers */
   out.push("# BEKENDE NPC'S (exacte namen voor speakers en voor de {{Naam}}-markering aan het begin van elke alinea met directe rede; {{-}} = bewust geen portret)\n" + (vals(npcs).filter(n => !n.forPlayer).map(n => n.name).join(", ") || "(geen)"));
-  /* wat er nu speelt: de laatste berichten, de acties, wie in de scène staat en de plek (niet de hele Stand en niet de notities) */
-  const hereNames = Object.entries(state.npcs || {}).filter(([k, v]) => v && Continu.inScene(v.location, state) === true).map(([k, v]) => String(v.name || k)).join(" ");
-  const hayV = (sortedVals(msgs).slice(-4).map(m => m.text).join(" ") + " " + pend.map(p => p.text).join(" ") + " " + hereNames + " " + JSON.stringify(state.inGame || {}) + " " + String(turn.prompt || "")).toLowerCase();
   const visN = vals(npcs).filter(n => !n.forPlayer && n.visual && n.name && hayV.includes(String(n.name).toLowerCase()));
   out.push("# UITERLIJK VAN NPC'S IN BEELD (veld visual; beschrijf uiterlijk altijd hiernaar, verzin geen kleur, leeftijd of kleding die ermee botst; bij twijfel niets noemen; wie hier niet staat maar opduikt: `node dnd/tools/claude-dm.js npc <cid> <naam>`)\n" + (visN.map(n => "- " + n.name + ": " + String(n.visual).replace(/\n+/g, " ").slice(0, 320)).join("\n") || "(geen)"));
   out.push("# LOGBOEK (laatste 40)\n" + (sortedVals(logs).map(l => "- [" + (l.inGameDate || "") + "] " + l.fact).join("\n") || "(leeg)"));
@@ -376,8 +390,12 @@ function cmdContext(cid, flags) {
   { const pt = get("/dnd/" + cp(cid, "partyTable")); if (pt && pt.open) out.push(tableBlock(pt, party ? Object.keys(party) : ["Gerben", "Maurits"])); }
   out.push("# VOORGEGOOIDE DOBBELSTENEN VOOR NPC/VIJAND (in volgorde gebruiken)\n" + JSON.stringify(rollDice()));
   out.push("# ACTIES DEZE RONDE\n" + (pend.length ? pend.map(p => p.name + ": " + p.text).join("\n") : "(geen: open het verhaal)"));
-  const full = out.join("\n\n"), cur = Delta.sections(out), snapFile = localFile(cid, "");
-  let snap = null; try { snap = JSON.parse(fs.readFileSync(snapFile, "utf8")); } catch (e) { /* geen momentopname */ }
+  const full = out.join("\n\n"), snapFile = localFile(cid, "");
+  /* de momentopname bewaart altijd de index van de canon: een volgende delta somt dan niet de hele canontekst als "verdwenen" op */
+  const canonAt = out.findIndex(x => x.startsWith("# CANON")), forSnap = out.slice();
+  if (flags.canon) { const eind = out.findIndex((x, i) => i > canonAt && x.startsWith("# KARAKTERBLADEN")); forSnap.splice(canonAt, eind - canonAt, ...indexPart); }
+  const cur = Delta.sections(forSnap);
+  let snap = readSnap(cid);
   let text = full, mode = "volledig";
   if (flags.delta) {
     const why = Delta.mustBeFull(snap, { cid, round: turn.round, canon: !!flags.canon, handoff: !!(turn.handoff && turn.handoff.to === "claude") });
@@ -385,8 +403,17 @@ function cmdContext(cid, flags) {
     else { mode = "delta"; text = "# DELTA-CONTEXT (ronde " + turn.round + "; vorige lezing ronde " + snap.round + "). Alles hieronder is nieuw of gewijzigd; de rest staat al in dit gesprek. Twijfel je, of is dit gesprek samengevat of opnieuw begonnen: gebruik `context <cid>` zonder --delta.\n\n" + Delta.delta(snap.sections, cur); }
   }
   console.log(text);
+  /* gelezen canon bijhouden; bij --delta komt wat nieuw in beeld is er vanzelf bij */
+  const before = snap && snap.cid === cid ? snap.canon : null;
+  let kept = before || null;
+  if (flags.canon) kept = Keuze.record(canon, chosen, want && !alles && before ? before.read : {});
+  else if (before) {
+    const nieuw = flags.delta ? Keuze.fresh(canon, canonHay, before.read) : [];
+    if (nieuw.length) console.log("\n# CANON NIEUW IN BEELD (in dit gesprek nog niet gelezen)\n" + nieuw.map(id => fullDoc(id, canon[id])).join("\n\n"));
+    kept = Keuze.record(canon, nieuw, before.read);
+  }
   const reads = mode === "delta" ? (snap.reads || 1) + 1 : 1;
-  if (!flags.stil) { try { fs.mkdirSync(path.dirname(snapFile), { recursive: true }); fs.writeFileSync(snapFile, JSON.stringify({ v: Delta.VERSION, cid, round: turn.round, fullRound: mode === "delta" ? snap.fullRound : turn.round, reads, t: Date.now(), sections: cur })); } catch (e) { console.error("let op: momentopname niet bewaard (" + e.message + "); --delta werkt de volgende keer niet."); } }
+  if (!flags.stil) { try { fs.mkdirSync(path.dirname(snapFile), { recursive: true }); fs.writeFileSync(snapFile, JSON.stringify({ v: Delta.VERSION, cid, round: turn.round, fullRound: mode === "delta" ? snap.fullRound : turn.round, reads, t: Date.now(), sections: cur, canon: kept || undefined })); } catch (e) { console.error("let op: momentopname niet bewaard (" + e.message + "); --delta werkt de volgende keer niet."); } }
   if (flags.delta && reads >= 12) console.log("\n# ADVIES\nDit DM-gesprek heeft nu " + reads + " beurten gelezen. Het gesprek loopt vol en wordt straks samengevat, waarbij details verloren gaan. Rond deze beurt af (`node dnd/tools/prive-sync.js push` als `_prive/` of het geheugen veranderd is) en zeg Gerben in één regel dat een vers DM-gesprek de kwaliteit hoog houdt (startprompt: dnd/tools/CLOUD_DM.md).");
   if (flags.maten) { const rows = out.map(x => [x.length, x.split("\n")[0].slice(0, 60)]).sort((a, b) => b[0] - a[0]); console.error("CONTEXT-GROOTTE (" + mode + "): " + text.length + " tekens (±" + Math.round(text.length / 3.6) + " tokens); volledig zou " + full.length + " zijn\n" + rows.slice(0, 8).map(r => String(r[0]).padStart(7) + "  " + r[1]).join("\n")); }
 }
@@ -402,6 +429,16 @@ async function cmdTaalcheck(file, flags) {
 }
 /* DM-notities lezen: zonder zoekwoord een index, met zoekwoord de volledige notities waarvan sleutel of tekst het bevat */
 function cmdNotes(cid, term) { useSetting(cid); console.log(Notities.search(get("/dnd/" + cp(cid, "dmnotes")) || {}, term || "")); }
+/* enkele canon-documenten lezen zonder de hele context opnieuw; ze tellen daarna als gelezen */
+function cmdCanon(cid, ids) {
+  useSetting(cid);
+  const canon = get("/dnd/" + cp(cid, "canon")) || {}, list = String(ids || "").split(",").map(s => s.trim()).filter(Boolean);
+  if (!list.length) throw new Error("gebruik: canon <cid> <id,id>");
+  const onbekend = list.filter(id => !canon[id]); if (onbekend.length) throw new Error("onbekend canon-document: " + onbekend.join(", "));
+  console.log(list.map(id => "### " + canon[id].title + " [" + id + "]\n" + canon[id].text).join("\n\n"));
+  const snap = readSnap(cid);
+  if (snap && snap.cid === cid && snap.canon) { snap.canon = Keuze.record(canon, list, snap.canon.read); try { fs.writeFileSync(localFile(cid, ""), JSON.stringify(snap)); } catch (e) { console.error("let op: niet als gelezen bewaard (" + e.message + ")"); } }
+}
 /* uiterlijk (visual) van een NPC uit de bibliotheek */
 function cmdNpc(cid, name) {
   useSetting(cid); const q = String(name || "").toLowerCase().trim(); if (!q) throw new Error("gebruik: npc <cid> <naam>");
@@ -418,6 +455,7 @@ function cleanNotes(dn) {
 /* lokaal (niet in git): momentopname voor context --delta en de al toegepaste +/- patches */
 const SNAPDIR = process.env.DND_SNAPDIR || path.join(__dirname, "..", "_prive", "dm-snap");
 const localFile = (cid, suffix) => path.join(SNAPDIR, String(cid).replace(/[^A-Za-z0-9_-]/g, "_") + suffix + ".json");
+const readSnap = cid => { try { return JSON.parse(fs.readFileSync(localFile(cid, ""), "utf8")); } catch (e) { return null; } };
 function parseDM(o, names, chars, presence, round) {
   if (typeof o.narration !== "string" || !o.narration) throw new Error("narration ontbreekt");
   o.statePatch = o.statePatch && typeof o.statePatch === "object" ? o.statePatch : {};
@@ -469,6 +507,8 @@ function cmdApply(cid, file, flags) {
   const names = party ? Object.keys(party) : [...new Set([...vals(get("/dnd/" + cp(cid, "players"))), ...vals(chars).map(c => c.player).filter(Boolean)])];
   const out = parseDM(JSON.parse(fs.readFileSync(file, "utf8")), names, chars, (get("/dnd/campaignIndex/" + cid + "/presence")) || null, round);
   const markNames = checkMarkers(cid, out.narration, chars, out.newNpcs.map(n => n.name), flags);
+  { const snap = readSnap(cid), ongelezen = snap && snap.cid === cid && snap.canon ? Keuze.mentioned(snap.canon.unread, out.narration + " " + markNames.join(" ")) : [];
+    if (ongelezen.length && !flags.force) throw new Error("de vertelling noemt figuren van wie je het document in dit gesprek nog niet las (niets is opgeslagen). Lees: node dnd/tools/claude-dm.js canon " + cid + " " + ongelezen.join(",") + " — controleer daarna de tekst en draai apply opnieuw."); }
   const pendE = Object.entries(get("/dnd/" + cp(cid, "pending")) || {}).filter(([k, p]) => p.round === round);
   const pend = pendE.map(e => e[1]).sort((a, b) => a.t - b.t);
   { const ec = World.echoCheck(out.narration, pend.map(p => p.text)); if (ec && !flags.force) throw new Error("De vertelling herhaalt letterlijk wat een speler zei of deed (\"" + ec + "\"). Laat de wereld reageren met nieuwe informatie; niets is opgeslagen."); }
@@ -729,6 +769,7 @@ function main() { try {
   else if (cmd === "taalcheck") cmdTaalcheck(pos[1], flags).catch(e => { console.error("FOUT:", e.message); process.exit(1); });
   else if (cmd === "notes") cmdNotes(pos[1], pos.slice(2).join(" "));
   else if (cmd === "npc") cmdNpc(pos[1], pos.slice(2).join(" "));
+  else if (cmd === "canon") cmdCanon(pos[1], pos.slice(2).join(","));
   else if (cmd === "apply") cmdApply(pos[1], pos[2], flags);
   else if (cmd === "summary") cmdSummary(pos[1], pos[2], pos[3]);
   else if (cmd === "summary-todo") cmdSummaryTodo(pos[1], flags);
@@ -747,6 +788,6 @@ function main() { try {
   else if (cmd === "table-show") cmdTableShow(pos[1]);
   else if (cmd === "new") cmdNew(pos[1], flags);
   else if (cmd === "sw") cmdSw(pos.slice(1).join(" "));
-  else console.log("Gebruik: status | context <cid> [--canon] | apply <cid> <json> [--force] [--buiten-beurt] | state-patch <cid> <json> [--nogmaals] | summary <cid> <totRonde> <bestand> | canon-put <cid> <id> <titel> <bestand> | memory-add <cid> <tekst>");
+  else console.log("Gebruik: status | context <cid> [--canon] | canon <cid> <id,id> | apply <cid> <json> [--force] [--buiten-beurt] | state-patch <cid> <json> [--nogmaals] | summary <cid> <totRonde> <bestand> | canon-put <cid> <id> <titel> <bestand> | memory-add <cid> <tekst>");
 } catch (e) { console.error("FOUT:", e.message); process.exit(1); } }
 { const pf = prefetchFor(pos[0], pos[1], flags); if (pf) pf.then(main, main); else main(); }

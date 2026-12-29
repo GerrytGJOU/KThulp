@@ -23,7 +23,7 @@ node dnd/tools/claude-dm.js new "<titel>"   (titel: vraag mij als ik er geen opg
 Het verhaal krijgt de canon, het wereldsjabloon en de DM-notities; de openingsbeurt staat op "claude".
 
 STAP 3: SPEEL DE OPENING zelf, met deze eisen:
-- Lees alle canon (--canon) en de wereldstatus, de Bible-delen M0 (proloog-agenda), M1a (Act I), de karakterbladen en achtergronden van Wulfgrim en Tharon, en de verhaallagen.
+- Lees alle canon (--canon=alles) en de wereldstatus, de Bible-delen M0 (proloog-agenda), M1a (Act I), de karakterbladen en achtergronden van Wulfgrim en Tharon, en de verhaallagen.
 - Datum 24 oktober 3018, Rivendell. Beide PC's zijn er; begin met een thematisch sterke, sfeervolle scène (200-300 woorden als richtlijn, langer mag als de scène erom vraagt, bijvoorbeeld bij gesprekken tussen NPC's of een belangrijke cutscene; vertel in de stijl van Matt Mercer en Brennan Lee Mulligan van Critical Role: levendig, zintuiglijk, met eigen stem per NPC) met de wereld, het huis van Elrond, het weer en een eerste ontmoeting of gebeurtenis die de Act I-lijn (twee tegenstrijdige berichten) voorbereidt zonder die te verklappen.
 - Houd je aan de proloog-agenda: de acht kandidaat-companions worden in de loop van de proloog voorgesteld (minstens drie afzonderlijke gelegenheden); in de opening hooguit één of twee, nooit in een rij.
 - Gebruik worldDelta voor wat de scène vastlegt (npcs introduced:true bij een echte ontmoeting, tijd, regio); gebruik de vrije ID's uit de wereldstatus; verzin geen NPC die al bestaat. Schrijf nooit wat een PC denkt of doet; speel geen PC. Gebruik overal de Engelse Tolkien-namen (the Shire, niet de Gouw).

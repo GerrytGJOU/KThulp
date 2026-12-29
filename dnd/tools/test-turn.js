@@ -66,11 +66,11 @@ function checkTurn(c) {
   assert(!undo.turn.claim && !undo.turn.writing && !c.turn.claim && !c.turn.writing, "claim blijft achter in de beurt");
 }
 
-function runApply(data, race, turn, args, fail) {
+function runApply(data, race, turn, args, fail, snapDir) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dnd-turn-")), db = path.join(dir, "db.json"), dm = path.join(dir, "dm.json");
   fs.writeFileSync(db, JSON.stringify(data)); fs.writeFileSync(dm, JSON.stringify(turn || dmTurn));
   try {
-    const r = spawnSync(process.execPath, ["-r", __filename, path.join(__dirname, "claude-dm.js"), "apply", "T1", dm].concat(args || []), { encoding: "utf8", env: Object.assign({}, process.env, { DND_FAKEDB: db, DND_RACE: race || "", DND_FAIL: fail || "", DND_SNAPDIR: dir }) });
+    const r = spawnSync(process.execPath, ["-r", __filename, path.join(__dirname, "claude-dm.js"), "apply", "T1", dm].concat(args || []), { encoding: "utf8", env: Object.assign({}, process.env, { DND_FAKEDB: db, DND_RACE: race || "", DND_FAIL: fail || "", DND_SNAPDIR: snapDir || dir }) });
     const all = JSON.parse(fs.readFileSync(db, "utf8")).dnd;
     return { code: r.status, out: (r.stderr || r.stdout || "").trim(), camp: all.campaigns.T1, npcs: all.npcs, locations: all.locations };
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
@@ -361,6 +361,16 @@ function checkLists(c) { const p = JSON.parse(c.state).pcs.Aria; assert.deepStri
 function addClaude() { const r = runApply(withLists("claude"), null, addTurn); assert.strictEqual(r.code, 0, r.out); checkLists(r.camp); }
 async function addApp() { const data = withLists("resolving"); await device(data, async () => ({ txt: JSON.stringify(addTurn), usage: {} })).resolve(false); checkLists(camp(data)); }
 
+/* ---------- canon: niet over een figuur vertellen zonder zijn document ---------- */
+function canonGate() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "canon-")), turnFile = { narration: "Brandt de smid knikt.", nextTurn: { awaiting: ["Anna"] } };
+  const snap = unread => fs.writeFileSync(path.join(dir, "T1.json"), JSON.stringify({ v: 1, cid: "T1", round: 1, sections: {}, canon: { read: {}, unread: unread } }));
+  snap({ s_brandt: ["brandt"] });
+  let r = runApply(seed("claude"), null, turnFile, [], null, dir);
+  assert.notStrictEqual(r.code, 0, r.out); assert(/canon T1 s_brandt/.test(r.out), r.out);
+  snap({}); r = runApply(seed("claude"), null, turnFile, [], null, dir); assert.strictEqual(r.code, 0, r.out);
+}
+
 (async () => {
   let pass = 0, fail = 0;
   for (const [name, fn] of [["claude-dm.js apply schrijft de beurt weg", viaClaudeDm], ["apply wijkt als de app de beurt intussen overneemt", claudeDmYields], ["resolve() in de app schrijft de beurt en de kaart weg", viaApp],
@@ -373,7 +383,7 @@ async function addApp() { const data = withLists("resolving"); await device(data
     ["apply meldt een levende dode", deadClaude], ["de app meldt een levende dode", deadApp],
     ["apply schrijft een verwerkte beurt niet nog eens, ook niet met --force", applyTwice], ["apply buiten een beurt kan alleen bewust", applyOutsideTurn],
     ["een geweigerde aanmelding wordt een keer herhaald", authRetry], ["state-patch trekt niet twee keer af", patchTwice], ["state-patch zet DM-notities niet in de Stand", patchNotes],
-    ["apply vult lijsten aan", addClaude], ["de app vult lijsten aan", addApp]]) {
+    ["apply vult lijsten aan", addClaude], ["de app vult lijsten aan", addApp], ["apply eist het canon-document van een genoemde figuur", canonGate]]) {
     try { await fn(); pass++; } catch (e) { fail++; console.log("FAIL:", name, "\n   ", e.message.split("\n").slice(0, 4).join(" ")); }
   }
   console.log(pass + " geslaagd, " + fail + " mislukt");
