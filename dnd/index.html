@@ -73,7 +73,7 @@ textarea{resize:vertical;min-height:70px}
 .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .rollbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.rollbar>.row{flex-basis:100%}.rollbar>.rmain,.rollbar>.rxadds{display:contents}
 .rollbar #rsel{flex:0 1 250px;width:250px;min-width:150px}.rollbar #rnat,.rollbar #rnat2{width:70px;flex:none}.rollbar #radv{width:auto;flex:none}
-.rollbar #rfree{flex:1 1 150px;width:auto;min-width:150px}.rollbar>#rtgtrow,.rollbar>#rdmgrow{flex:0 1 auto;order:1}.rollbar #rtgt{flex:0 1 220px;width:220px;min-width:150px}.rollbar>#rrrow{order:2}.rollbar>.rxlist{order:2}
+.rollbar #rfree{flex:1 1 150px;width:auto;min-width:150px}.rollbar>#rtgtrow,.rollbar>#rdmgrow{flex:0 1 auto;order:1}.rollbar #rtgt{flex:0 1 220px;width:220px;min-width:150px}.rollbar>#rrrow,.rollbar>#rhrow{order:2}.rollbar>.rxlist{order:2}
 .rollbar select,.rollbar input[type=text],.rollbar input[type=number]{padding:5px 8px}.rollbar .b{padding:5px 10px}
 #rolltgl{display:none}
 .mineline{flex-wrap:nowrap;align-items:baseline;gap:10px}.mineline .otheract{margin-top:0;min-width:0;flex:0 1 auto}
@@ -469,6 +469,13 @@ header>span{display:flex;align-items:center}
 .mineline a{color:var(--gold)}
 @media(min-width:1000px){.rollbar #rsel{flex:0 1 180px;width:180px}}
 @media(max-width:600px){.rxadds .lang{display:none}.rollbar .rxadds .b{min-width:40px}.status{max-height:40vh}}
+/* korte telefoon (bv. 360 x 630): het verhaal houdt ruimte; de vraag van de DM kan scrollen en bijzaken klappen weg zolang het worpblok open is */
+@media(max-width:600px) and (max-height:660px){
+#thread{min-height:96px}.status{max-height:27vh}
+#gamemain:has(.rollbar.open) .status .otheract,#gamemain:has(.rollbar.open) .stmeta>small{display:none}
+.compose{padding:4px 8px;gap:4px}.compose .b{padding:5px 9px}.rollbar{gap:4px}.rollbar #rout.kaal{display:none}
+.compose textarea:not(:placeholder-shown):not(:focus){height:58px;min-height:58px}
+}
 .tiles.menutiles{margin-top:14px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}@media(max-width:600px){.menutiles .tile:last-child:nth-child(odd){grid-column:1/-1;min-height:0}}
 /* omslagkaarten op het hoofdmenu */
 .cover{position:relative;display:block;width:100%;height:118px;padding:0;border:1px solid #5a4a36;border-radius:8px;overflow:hidden;background:radial-gradient(ellipse at 50% 20%,#34291f,#16110d);color:var(--text);font:inherit;text-align:left;cursor:pointer}
@@ -554,7 +561,7 @@ header>span{display:flex;align-items:center}
 <script src="tracker-ui.js?v=4"></script>
 <script src="undo.js?v=1"></script>
 <script src="hulp-regels.js?v=2"></script>
-<script src="hulp.js?v=13"></script>
+<script src="hulp.js?v=14"></script>
 <script src="sturing.js?v=1"></script>
 <script src="stats.js?v=4"></script>
 <script src="icons.js?v=6"></script>
@@ -2683,6 +2690,7 @@ let rollOpen=null; /* telefoon: worpblok open of dicht (null = automatisch) */
 let rollHew=false; /* Great Weapon Master: voorwaardelijke bijaanval */
 let rollSent=false, rollCond=''; /* deze melee-aanval is een klaargezette Reaction (Opportunity Attack of Sentinel), met een vrije voorwaarde */
 let rreact={open:false,id:'',die:'',cond:''}; /* overige reacties van het blad (Parry, Deflect Attacks, ...) */
+let rheal={open:false,die:'',who:'',flurry:false}; /* Hand of Healing: zelf te gooien genezing */
 let rollTgt='', rollCleave=false; /* doelwit uit de initiatieflijst en of dit de Cleave-aanval is */
 let rollMonk='', rollHarm=false, rollStun=false, rollDmgH='';
 let rollAddOn=[], rollAddV={}, rollReck=false, rollSav=false, rollDmg2=''; /* extra schade-vinkjes (Hunter's Mark, Dreadful Strike), Reckless Attack, Savage Attacker (+ tweede schadeworp) */
@@ -2779,6 +2787,17 @@ function reactionList(c){
   if(/Hellish Rebuke/i.test(all)){ const slot=c.class==='Warlock'?Math.min(5,Math.ceil(L/2)):1, dice=(1+slot)+'d10', st=spellStats(c);
     out.push({id:'rebuke',name:'Hellish Rebuke',dice,sub:'Iemand binnen 60 ft verwondt je. Kost een spell slot.',text:n=>'Hellish Rebuke (Reaction, spell slot level '+slot+'): '+n+' fire ('+dice+') op wie mij verwondt, Dexterity save'+(st?' DC '+st.dc:'')+' voor de helft'}); }
   return out;
+}
+/* genezing die je zelf gooit (Warrior of Mercy, Hand of Healing) */
+function healInfo(c){
+  if(!c||isGen(c)||c.class!=='Monk'||!/mercy/i.test(c.subclass||'')) return null;
+  const L=Number(c.level)||1; return L>=3?{die:monkDie(L),mod:amod(c,'wis'),flurryN:L>=10?3:2}:null;
+}
+/* n = uitslag van de dobbel; slag = 0, of de hoeveelste slag van Flurry of Blows de genezing vervangt ("Flurry of Blows" in de tekst telt als gebruikte slag) */
+function healText(h,n,who,slag){
+  const t=String(who||'').replace(/[\[\]()]+/g,' ').trim();
+  return 'Hand of Healing'+(t?' op '+t:'')+': '+Math.max(0,n+h.mod)+' HP ('+h.die+' '+n+' '+sgn(h.mod)+' WIS'+
+    (slag?', vervangt slag '+slag+'/'+h.flurryN+' van Flurry of Blows'+(slag===1?', 1 Focus Point voor de Flurry':', geen extra Focus Point'):', Magic action, 1 Focus Point')+')';
 }
 /* de eerdere worpen van de eigen beurt: een klaargezette reactie telt daar niet bij */
 function ownRolls(){return rollExtras.filter(x=>!/\bReaction[),]/.test(x)).join(' | ')}
@@ -2881,20 +2900,26 @@ function rollAll(){return rollExtras.concat([rollDraft,rollFree]).map(x=>String(
 function rollTags(list){return list.map(x=>'  [worp: '+x+']').join('')}
 function rollSplit(t){const rolls=[]; const text=String(t||'').replace(/\s*\[worp:([^\]]*)\]/gi,(m,x)=>{rolls.push(x.trim()); return ''}); return {text,rolls};}
 function monkReset(){rollMonk='';rollHarm=false;rollStun=false;rollDmgH='';rollMan='';rollSup='';rollAddOn=[];rollAddV={};rollReck=false;rollSav=false;rollDmg2='';rollSent=false;rollCond=''}
-function rollReset(){rreact={open:false,id:'',die:'',cond:''};rollOpen=null;rollTgt='';rollCleave=false;rollHew=false;monkReset();rollDmg='';rollDmgX='';rollAdv='';rollNat2='';rollExtras=[];rollFree=''}
+function rollReset(){rreact={open:false,id:'',die:'',cond:''};rheal={open:false,die:'',who:'',flurry:false};rollOpen=null;rollTgt='';rollCleave=false;rollHew=false;monkReset();rollDmg='';rollDmgX='';rollAdv='';rollNat2='';rollExtras=[];rollFree=''}
 function rollExtraHtml(){
   if(!myChar()&&!rollExtras.length) return '';
-  const rl=reactionList(myChar()), rc=rl.find(x=>x.id===rreact.id)||rl[0];
+  const rl=reactionList(myChar()), rc=rl.find(x=>x.id===rreact.id)||rl[0], hi=healInfo(myChar());
   return (rollExtras.length?'<div class="row rxlist">'+rollExtras.map((x,i)=>'<span class="chip">🎲 '+esc(x)+' <button type="button" class="rxdel" data-rxdel="'+i+'" aria-label="Worp verwijderen">✕</button></span>').join('')+'</div>':'')+
     '<div class="row rxadds"><button type="button" class="b alt sm" id="rxadd" aria-label="Nog een worp" title="Nog een worp">➕<span class="lang"> Nog een worp</span></button>'+
     (rollFree?'':'<button type="button" class="b alt sm" id="rfreebtn" aria-label="Eigen dobbels" title="Zelf dobbels of een uitslag typen">✎<span class="lang"> Eigen dobbels</span></button>')+
     (rc?'<button type="button" class="b alt sm" id="rrbtn" aria-label="Reactie klaarzetten" title="Zet een reactie klaar: '+esc(rl.map(x=>x.name).join(', '))+'">⚡<span class="lang"> Reactie</span></button>':'')+
+    (hi?'<button type="button" class="b alt sm" id="rhbtn" aria-label="Hand of Healing" title="Gooi de genezing van Hand of Healing">✚<span class="lang"> Healing</span></button>':'')+
     '<input type="text" id="rfree" aria-label="Eigen dobbels" placeholder="Andere dobbels (bv. Cleave 4+3 = 7)" value="'+esc(rollFree)+'"'+(rollFree?'':' hidden')+'></div>'+
     (rc?'<div class="row" id="rrrow" style="display:'+(rreact.open?'flex':'none')+'"><select id="rrsel" aria-label="Welke reactie" style="width:auto;max-width:100%">'+rl.map(x=>'<option value="'+x.id+'"'+(x.id===rc.id?' selected':'')+'>⚡ '+esc(x.name)+'</option>').join('')+'</select>'+
       '<input type="text" id="rrdie" inputmode="tel" aria-label="Uitslag van de dobbels van de reactie" placeholder="uitslag '+rc.dice+'" value="'+esc(rreact.die)+'" style="width:110px'+(rc.dice?'':';display:none')+'">'+
       '<button type="button" class="b alt sm" id="rrdig" aria-label="Gooi de dobbels voor mij" title="De app gooit deze dobbels voor je"'+(rc.dice?'':' style="display:none"')+'>🎲</button>'+
       '<input type="text" id="rrcond" aria-label="Voorwaarde voor de reactie" placeholder="Voorwaarde (mag leeg)" maxlength="160" value="'+esc(rreact.cond)+'" style="flex:1 1 200px">'+
-      '<button type="button" class="b alt sm" id="rradd">Zet klaar</button><small id="rrsub" style="flex-basis:100%;color:var(--mute)">'+esc(rc.sub)+'</small></div>':'');
+      '<button type="button" class="b alt sm" id="rradd">Zet klaar</button><small id="rrsub" style="flex-basis:100%;color:var(--mute)">'+esc(rc.sub)+'</small></div>':'')+
+    (hi?'<div class="row" id="rhrow" style="display:'+(rheal.open?'flex':'none')+'"><input type="text" id="rhdie" inputmode="numeric" aria-label="Uitslag van de dobbel van Hand of Healing" placeholder="uitslag '+hi.die+'" value="'+esc(rheal.die)+'" style="width:110px">'+
+      '<button type="button" class="b alt sm" id="rhdig" aria-label="Gooi de genezing voor mij" title="De app gooit deze dobbel voor je">🎲</button>'+
+      '<input type="text" id="rhwho" aria-label="Wie genees je" placeholder="Op wie?" maxlength="40" value="'+esc(rheal.who)+'" style="flex:1 1 140px">'+
+      '<label style="font-size:13px"><input type="checkbox" id="rhflurry"'+(rheal.flurry?' checked':'')+'> in plaats van een Flurry-slag</label>'+
+      '<button type="button" class="b alt sm" id="rhadd">Voeg toe</button><small style="flex-basis:100%;color:var(--mute)">Hand of Healing: '+hi.die+' '+sgn(hi.mod)+' HP. Vul alleen de dobbel in; de rest rekent de app erbij.</small></div>':'');
 }
 function wireRollExtra(){
   const redraw=()=>{ if(document.activeElement) document.activeElement.blur(); renderGame(); };
@@ -2910,6 +2935,17 @@ function wireRollExtra(){
     $('#rradd').onclick=()=>{ const it=cur(), v=it.dice?diceSum(rreact.die):{n:0}; if(!v){alert('Vul eerst de uitslag van '+it.dice+' in, of laat de app gooien.');return}
       rollExtras.push(it.text(v.n)+condText(rreact.cond)+(it.dice&&DNDGemak.isDamage(digiKey('react|'+it.id),it.dice,rreact.die)?' (digitaal)':''));
       rreact={open:false,id:'',die:'',cond:''}; redraw(); };
+  }
+  const hb=$('#rhbtn'), hrow=$('#rhrow');
+  if(hb&&hrow){
+    hb.onclick=()=>{ rheal.open=!rheal.open; hrow.style.display=rheal.open?'flex':'none'; };
+    $('#rhdie').oninput=e=>{rheal.die=e.target.value}; $('#rhwho').oninput=e=>{rheal.who=e.target.value}; $('#rhflurry').onchange=e=>{rheal.flurry=e.target.checked};
+    $('#rhdig').onclick=()=>{ const h=healInfo(myChar()); rheal.die=DNDGemak.damage(digiKey('heal'),h.die); $('#rhdie').value=rheal.die; };
+    $('#rhadd').onclick=()=>{ const h=healInfo(myChar()), v=diceSum(rheal.die), max=Number(h.die.split('d')[1]);
+      if(!v||v.n>max){alert('Vul de uitslag van '+h.die+' in (1 tot '+max+'), of laat de app gooien. De '+sgn(h.mod)+' komt er vanzelf bij.');return}
+      const slag=rheal.flurry?monkUsed().flurry+1:0; if(slag>h.flurryN){alert('Je hebt alle slagen van Flurry of Blows al gebruikt.');return}
+      rollExtras.push(healText(h,v.n,rheal.who,slag)+(DNDGemak.isDamage(digiKey('heal'),h.die,rheal.die)?' (digitaal)':''));
+      rheal={open:false,die:'',who:'',flurry:false}; redraw(); };
   }
   const add=$('#rxadd'); if(add) add.onclick=()=>{ const x=rollDraft.trim(); if(!x){alert('Vul eerst de worp hierboven in (kies de worp en je dobbel). Daarna kun je een volgende toevoegen.');return} rollExtras.push(x);
     const c0=myChar(), a0=c0&&String(rollKey).indexOf('atk:')===0?attacksOf(c0)[Number(String(rollKey).slice(4))]:null, mk0=monkInfo(c0,a0), keep=rollMonk==='flurry'&&mk0&&monkUsed().flurry<mk0.flurryN?{key:rollKey,tgt:rollTgt}:null;
@@ -3008,8 +3044,8 @@ function updateRoll(){
   if(r&&condTxt) r=Object.assign({},r,{label:r.label+condTxt});
   const needSup=!!(man&&(man.k==='atk'||man.k==='chk')&&!sup);
   const nat2=Number(rollNat2), ok1=nat>=1&&nat<=20&&!needSup, ok2=!rollAdv||(nat2>=1&&nat2<=20);
-  if(r&&ok1&&ok2){ const use=!rollAdv?nat:(rollAdv==='dis'?Math.min(nat,nat2):Math.max(nat,nat2)); rollDraft=rollAdv?rollTextAdv(r,nat,nat2,rollAdv):rollText(r,nat); out.textContent='= '+(use+r.bonus)+(use===20?' ✨':use===1?' 💥':''); }
-  else { rollDraft=''; out.textContent=needSup&&nat>=1?'vul de '+man.name+'-dobbel in':r?('bonus '+sgn(r.bonus)):(String(rollNat).trim()?'kies eerst welke worp →':'—'); }
+  if(r&&ok1&&ok2){ out.classList.remove('kaal'); const use=!rollAdv?nat:(rollAdv==='dis'?Math.min(nat,nat2):Math.max(nat,nat2)); rollDraft=rollAdv?rollTextAdv(r,nat,nat2,rollAdv):rollText(r,nat); out.textContent='= '+(use+r.bonus)+(use===20?' ✨':use===1?' 💥':''); }
+  else { rollDraft=''; out.classList.toggle('kaal',!String(rollNat).trim()); /* nog niets ingevuld: alleen de bonus, die staat ook al in de keuzelijst */ out.textContent=needSup&&nat>=1?'vul de '+man.name+'-dobbel in':r?('bonus '+sgn(r.bonus)):(String(rollNat).trim()?'kies eerst welke worp →':'—'); }
   if(rollDraft&&DNDGemak.isD20(digiKey(rollKey),nat,rollAdv?nat2:null)) rollDraft+=' (digitaal)';
   const row=$('#rdmgrow'); if(!row) return;
   const d=info; row.style.display=d?'':'none'; if(!d) return;
@@ -3178,8 +3214,8 @@ function monkActions(c){
     out.push({section:'Bonus Action',name:'Step of the Wind',sub:'gratis: Dash · 1 Focus Point: ook Disengage',say:'Ik gebruik Step of the Wind.',text:'Bonus Action: Dash. Besteed je 1 Focus Point, dan doe je Dash én Disengage, en je sprongafstand verdubbelt deze beurt.'+(L>=10?' Met Heightened Focus neem je een bondgenoot mee.':'')});
   }
   if(mercy){
-    out.push({section:'Action',name:'Hand of Healing',sub:'1 Focus Point · '+die+(wis?' '+sgn(wis):'')+' HP',say:'Ik gebruik Hand of Healing (1 Focus Point) op ',
-      text:'Magic action: besteed 1 Focus Point, raak een wezen aan en genees '+die+' + Wisdom ('+sgn(wis)+') HP. Bij Flurry of Blows mag je een slag vervangen door Hand of Healing, zonder Focus Point voor de genezing.'+(L>=6?' Physician\'s Touch: je beëindigt ook Blinded, Deafened, Paralyzed, Poisoned of Stunned.':'')});
+    out.push({section:'Action',name:'Hand of Healing',heal:true,sub:'1 Focus Point · '+die+(wis?' '+sgn(wis):'')+' HP',say:'Ik gebruik Hand of Healing (1 Focus Point) op ',
+      text:'Magic action: besteed 1 Focus Point, raak een wezen aan en genees '+die+' + Wisdom ('+sgn(wis)+') HP. Bij Flurry of Blows mag je een slag vervangen door Hand of Healing, zonder Focus Point voor de genezing. In het worpblok gooi je de genezing met de knop ✚ (Healing).'+(L>=6?' Physician\'s Touch: je beëindigt ook Blinded, Deafened, Paralyzed, Poisoned of Stunned.':'')});
     out.push({section:'Bij een treffer',name:'Hand of Harm',sub:'1 Focus Point · +'+die+(wis?' '+sgn(wis):'')+' necrotic',say:'Als ik raak met mijn Unarmed Strike, gebruik ik Hand of Harm (1 Focus Point).',
       text:'Eén keer per beurt, als je raakt met een Unarmed Strike: besteed 1 Focus Point voor '+die+' + Wisdom ('+sgn(wis)+') extra necrotic schade. In het worpblok vink je bij Unarmed Strike "Hand of Harm" aan.'+(L>=6?' Physician\'s Touch: het doelwit is ook Poisoned tot het einde van je volgende beurt.':'')});
   }
@@ -3191,6 +3227,7 @@ function monkActions(c){
 function useAction(it){
   if(!$('#act')) return;
   draft=(draft.trim()?draft.trim()+' ':'')+it.say;
+  if(it.heal){ rheal.open=true; rollOpen=true; }
   if(it.man){ rollMan=it.man; rollSup=''; rollOpen=true; }
   if(it.key&&!rollNat){ rollKey=it.key; rollDmg=''; rollDmgX=''; monkReset(); if(it.monk) rollMonk=it.monk; if(it.man) rollMan=it.man; rollCleave=false; rollHew=false; rollOpen=true; }
   if(document.activeElement) document.activeElement.blur();

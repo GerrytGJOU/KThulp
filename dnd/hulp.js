@@ -94,7 +94,7 @@
     const withTime = t => spells.filter(s => s.time === t).map(s => ({ name: s.name, sub: (s.level ? "level " + s.level : "cantrip") + " · " + s.range + (s.conc ? " · concentratie" : ""), rule: "spell:" + s.name, say: "Ik cast " + s.name + "." }));
     const basic = names => names.map(n => ({ name: n[0], sub: "", rule: "term:" + n[0], say: n[1] }));
     const extra = (o.extra || []).filter(x => x && x.section && x.name);
-    const extraIn = t => extra.filter(x => x.section === t).map(x => ({ name: x.name, sub: x.sub || "", text: x.text, say: x.say === null ? null : x.say || "Ik gebruik " + x.name + ".", key: x.key, monk: x.monk, man: x.man })); /* say null = iets passiefs, zonder Kies-knop */
+    const extraIn = t => extra.filter(x => x.section === t).map(x => ({ name: x.name, sub: x.sub || "", text: x.text, say: x.say === null ? null : x.say || "Ik gebruik " + x.name + ".", key: x.key, monk: x.monk, man: x.man, heal: x.heal })); /* say null = iets passiefs, zonder Kies-knop */
     const own = new Set(extra.flatMap(x => [low(x.name)].concat((x.covers || []).map(low)))); /* covers: features die door deze opties al uitgelegd zijn */
     const feat = re => [...feats.values()].filter(f => re.test(f.text) && !own.has(low(f.name))).map(f => ({ name: f.name, sub: "", text: f.text, say: "Ik gebruik " + f.name + "." }));
     const sections = [
