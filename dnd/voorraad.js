@@ -65,6 +65,44 @@
     return { inventory: inv, from, to, name: label(next) };
   }
 
+  /* de korte weg voor de DM om een lijst aan te vullen zonder hem te herschrijven: pcs.<naam>.inventoryRemove = ["naam"], inventoryAdd = [voorwerp],
+     knowledgeAdd = ["Onderwerp » regel"]. Verwerkt in die volgorde (weghalen en toevoegen samen = vervangen) en daarna weer weggehaald. */
+  const asList = v => v === undefined || v === null ? [] : Array.isArray(v) ? v : [v];
+  const arr = v => Array.isArray(v) ? v.slice() : isObj(v) ? Object.values(v) : v ? [v] : [];
+  const flat = s => low(s).replace(/\s+/g, " ").trim();
+  function lists(pc, p, errors) {
+    const gone = [];
+    if (p.inventoryRemove !== undefined) {
+      const inv = arr(p.inventory);
+      asList(p.inventoryRemove).forEach(x => {
+        const name = rawName(x), i = name ? find(inv, name) : -1;
+        if (i < 0) errors.push(pc + ": inventoryRemove \"" + name + "\" staat niet in de inventory"); else gone.push(inv.splice(i, 1)[0]);
+      });
+      p.inventory = inv; delete p.inventoryRemove;
+    }
+    if (p.inventoryAdd !== undefined) {
+      const inv = arr(p.inventory);
+      asList(p.inventoryAdd).forEach(x => {
+        const name = rawName(x);
+        if (!name) errors.push(pc + ": inventoryAdd bevat een voorwerp zonder naam");
+        else if (moneyText(x)) errors.push(pc + ": geld bijschrijven gaat met qty, niet met inventoryAdd (\"" + name + "\")");
+        else if (find(inv, name) >= 0 || (parts(name) && find(inv, parts(name).name) >= 0)) errors.push(pc + ": \"" + name + "\" staat al in de inventory (ander aantal: qty; vervangen: ook inventoryRemove)");
+        else inv.push(x);
+      });
+      p.inventory = inv; delete p.inventoryAdd;
+    }
+    /* wat echt weg is, is ook niet meer in gebruik */
+    if (gone.length && Array.isArray(p.equipped)) p.equipped = p.equipped.filter(e => !(gone.some(g => same(g, rawName(e))) && find(p.inventory, rawName(e)) < 0));
+    if (p.knowledgeAdd !== undefined) {
+      const known = arr(p.knowledge), have = new Set(known.map(flat));
+      asList(p.knowledgeAdd).forEach(s => {
+        if (typeof s !== "string" || !s.trim()) errors.push(pc + ": knowledgeAdd verwacht tekstregels");
+        else if (!have.has(flat(s))) { have.add(flat(s)); known.push(s.trim()); }
+      });
+      p.knowledge = known; delete p.knowledgeAdd;
+    }
+  }
+
   /* de korte weg voor de DM: pcs.<naam>.qty = {"Arrows": "-1", "Lembas": 8} wordt in de inventory verwerkt en weer weggehaald.
      usedOf(pc, naam) = wat er van een oude voorraadteller al af is. Geeft de meldingen over wat niet kon. */
   function apply(state, usedOf) {
@@ -72,6 +110,7 @@
     Object.entries((state && state.pcs) || {}).forEach(([pc, p]) => {
       if (!isObj(p)) return;
       if (Array.isArray(p.inventory) && p.inventory.some(x => moneyText(x))) p.inventory = split(p.inventory);
+      lists(pc, p, errors);
       if (p.qty === undefined) return;
       Object.entries(isObj(p.qty) ? p.qty : {}).forEach(([name, value]) => {
         const i = find(p.inventory || [], name), item = i >= 0 ? p.inventory[i] : null;

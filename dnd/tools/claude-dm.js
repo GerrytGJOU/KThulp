@@ -505,7 +505,7 @@ function cmdApply(cid, file, flags) {
     if (state.stats && Stats.needsEntry(pend.map(p => p.text)) && !(((out.statePatch.stats || {}).log || {})["r" + round])) console.log("let op (statistieken): er zijn aanvallen, schade of healing in deze ronde, maar statePatch.stats.log.r" + round + " ontbreekt (zie CLAUDE_DM.md, Statistieken)."); }
   const adv = BattleMap.advance(state, pend, out.statePatch, deepMerge), newState = adv.state;
   const qtyErr = Stock.apply(newState, usedOf(chars));
-  if (qtyErr.length && !flags.force) throw new Error("aantallen (pcs.<naam>.qty) kloppen niet:\n- " + qtyErr.join("\n- ") + "\nGebruik de naam zoals in de inventory (niets is opgeslagen).");
+  if (qtyErr.length && !flags.force) throw new Error("inventory of lijsten kloppen niet:\n- " + qtyErr.join("\n- ") + "\nGebruik de naam zoals in de inventory (niets is opgeslagen).");
   const guard = Tracker.guard(state, newState, vals(chars));
   if (guard.errors.length && !flags.force) throw new Error("onmogelijke waarden in statePatch:\n- " + guard.errors.map(e => e.replace(/ \([^()]*\)$/, "")).join("\n- ") + "\nCorrigeer het JSON-bestand en probeer opnieuw (niets is opgeslagen). Klopt het toch, gebruik --force.");
   if (world) guard.warnings.push(...World.deadCheck(Object.assign({}, world.npcs, wplan && wplan.npcs), state, newState));
@@ -658,7 +658,7 @@ function cmdStatePatch(cid, file, flags) {
   }
   const stateStr = get("/dnd/" + cp(cid, "state")) || "{}";
   const mergedState = deepMerge(JSON.parse(typeof stateStr === "string" ? stateStr : JSON.stringify(stateStr)), patch);
-  { const e = Stock.apply(mergedState, usedOf(get("/dnd/characters"))); if (e.length && !flags.force) throw new Error("aantallen kloppen niet:\n- " + e.join("\n- ") + "\nNiets is opgeslagen."); }
+  { const e = Stock.apply(mergedState, usedOf(get("/dnd/characters"))); if (e.length && !flags.force) throw new Error("inventory of lijsten kloppen niet:\n- " + e.join("\n- ") + "\nNiets is opgeslagen."); }
   Stats.updateLow(mergedState);
   const merged = JSON.stringify(mergedState);
   { const g = Tracker.guard(JSON.parse(typeof stateStr === "string" ? stateStr : JSON.stringify(stateStr)), mergedState, vals(get("/dnd/characters")));

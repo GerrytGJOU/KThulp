@@ -63,4 +63,23 @@ t("geld: onder de vertelling alleen wat er echt veranderde", () => {
   assert(/\+ 8 SP/.test(c) && !/66/.test(c), c);
   assert(/GP 66 → 60/.test(T.changes(a, { pcs: { B: { inventory: [{ name: "GP", qty: 60 }] } } }).join(" | ")));
 });
+t("aanvullen: kennis achteraan, niet dubbel; nieuw voorwerp erbij; lijst blijft verder gelijk", () => {
+  const s = { pcs: { A: { knowledge: ["Weg » oud"], inventory: ["Shortbow"], knowledgeAdd: ["Brug » nieuw", "weg »  oud", "Weg » later"], inventoryAdd: [{ name: "Ring", rules: "r" }, "3 Torches"] } } };
+  eq(V.apply(s), []);
+  eq(s.pcs.A.knowledge, ["Weg » oud", "Brug » nieuw", "Weg » later"]);
+  eq(s.pcs.A.inventory, ["Shortbow", { name: "Ring", rules: "r" }, "3 Torches"]);
+  eq(["knowledgeAdd", "inventoryAdd", "inventoryRemove"].filter(k => k in s.pcs.A), []);
+  const leeg = { pcs: { B: { knowledgeAdd: "Weg » een", inventoryAdd: "Touw" } } }; eq(V.apply(leeg), []); eq([leeg.pcs.B.knowledge, leeg.pcs.B.inventory], [["Weg » een"], ["Touw"]]);
+});
+t("weghalen: ook uit equipped; samen met toevoegen is vervangen; daarna werkt qty", () => {
+  const s = { pcs: { A: { inventory: ["Shortsword", "36 Arrows", { name: "Cloak", rules: "oud" }], equipped: ["Shortsword", "Cloak"], inventoryRemove: ["shortsword", "Cloak"], inventoryAdd: [{ name: "Cloak", rules: "nieuw" }, { name: "Lembas", qty: 2 }], qty: { Lembas: "+3", Arrows: "-1" } } } };
+  eq(V.apply(s), []);
+  eq(s.pcs.A.inventory, [{ name: "Arrows", qty: 35 }, { name: "Cloak", rules: "nieuw" }, { name: "Lembas", qty: 5 }]);
+  eq(s.pcs.A.equipped, ["Cloak"]);
+});
+t("aanvullen: fouten worden gemeld en niets verdwijnt stil", () => {
+  const s = { pcs: { A: { inventory: ["36 Arrows", "Dagger", "GP"], inventoryRemove: ["Niets"], inventoryAdd: ["Dagger", "3 Arrows", "5 GP", { rules: "x" }], knowledgeAdd: [{ a: 1 }] } } };
+  const e = V.apply(s); eq(e.length, 6);
+  eq(s.pcs.A.inventory, ["36 Arrows", "Dagger", "GP"]);
+});
 console.log(pass + " geslaagd, " + fail + " mislukt"); process.exit(fail ? 1 : 0);

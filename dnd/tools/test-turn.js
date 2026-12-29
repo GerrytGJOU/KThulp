@@ -354,6 +354,13 @@ async function deadApp() {
   assert(/Wim is overleden/.test(camp(data).dmnotes.standcontrole), "geen melding in de DM-notities");
 }
 
+/* ---------- aanvullen van lijsten ---------- */
+const addTurn = { narration: "Je vindt iets.", statePatch: { pcs: { Aria: { inventoryAdd: ["Sleutel"], inventoryRemove: ["Kaars"], knowledgeAdd: ["Poort » de sleutel past"] } } }, nextTurn: { awaiting: ["Anna"] } };
+const withLists = status => { const d = seed(status), st = JSON.parse(camp(d).state); Object.assign(st.pcs.Aria, { inventory: ["Touw", "Kaars"], knowledge: ["Weg » oud"] }); camp(d).state = JSON.stringify(st); return d; };
+function checkLists(c) { const p = JSON.parse(c.state).pcs.Aria; assert.deepStrictEqual([p.inventory, p.knowledge], [["Touw", "Sleutel"], ["Weg » oud", "Poort » de sleutel past"]]); assert(!("inventoryAdd" in p) && !("knowledgeAdd" in p) && !("inventoryRemove" in p), "hulpveld bleef in de Stand"); }
+function addClaude() { const r = runApply(withLists("claude"), null, addTurn); assert.strictEqual(r.code, 0, r.out); checkLists(r.camp); }
+async function addApp() { const data = withLists("resolving"); await device(data, async () => ({ txt: JSON.stringify(addTurn), usage: {} })).resolve(false); checkLists(camp(data)); }
+
 (async () => {
   let pass = 0, fail = 0;
   for (const [name, fn] of [["claude-dm.js apply schrijft de beurt weg", viaClaudeDm], ["apply wijkt als de app de beurt intussen overneemt", claudeDmYields], ["resolve() in de app schrijft de beurt en de kaart weg", viaApp],
@@ -365,7 +372,8 @@ async function deadApp() {
     ["Anders vertellen stelt alleen een tekst voor", retellProposesOnly], ["Anders vertellen waarschuwt bij verdwenen getallen", retellWarnsNumbers], ["Anders vertellen bij een fout verandert niets", retellFails], ["claude-dm retell wijzigt alleen de tekst", retellClaudeDm],
     ["apply meldt een levende dode", deadClaude], ["de app meldt een levende dode", deadApp],
     ["apply schrijft een verwerkte beurt niet nog eens, ook niet met --force", applyTwice], ["apply buiten een beurt kan alleen bewust", applyOutsideTurn],
-    ["een geweigerde aanmelding wordt een keer herhaald", authRetry], ["state-patch trekt niet twee keer af", patchTwice], ["state-patch zet DM-notities niet in de Stand", patchNotes]]) {
+    ["een geweigerde aanmelding wordt een keer herhaald", authRetry], ["state-patch trekt niet twee keer af", patchTwice], ["state-patch zet DM-notities niet in de Stand", patchNotes],
+    ["apply vult lijsten aan", addClaude], ["de app vult lijsten aan", addApp]]) {
     try { await fn(); pass++; } catch (e) { fail++; console.log("FAIL:", name, "\n   ", e.message.split("\n").slice(0, 4).join(" ")); }
   }
   console.log(pass + " geslaagd, " + fail + " mislukt");
