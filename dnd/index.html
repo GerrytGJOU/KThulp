@@ -1155,19 +1155,33 @@ const doneOpen={npc:false,loc:false};
    in een beurt door de DM toegevoegd (met rondenummer; portretten die zonder ronde zijn klaargezet tellen niet), of hier zelf toegevoegd. */
 let libSeen=null, libAll=false; /* libAll: ook de rest tonen, na bevestiging; geldt tot je het scherm of het verhaal wisselt */
 const libKey=()=>libCid||'-';
+/* De berichten blijven per verhaal onthouden (id → sprekers en tekst), zodat na de eerste keer alleen het staartje
+   opnieuw wordt opgehaald. Daarin vallen nieuwe beurten, herschreven tekst en wat "Terug" heeft weggehaald. */
+const seenCache={}, SEEN_STAART=30;
+async function seenMessages(C){
+  const old=seenCache[C]||{}, keys=Object.keys(old).sort(), from=keys.length>SEEN_STAART?keys[keys.length-SEEN_STAART]:null;
+  let q=db.ref(cp('messages',C)); if(from) q=q.orderByKey().startAt(from);
+  const ms=await q.get(), next={};
+  /* is ook het ankerbericht weg, dan is er verder teruggedraaid dan het staartje: alles opnieuw */
+  if(from&&!ms.child(from).exists()){ delete seenCache[C]; return seenMessages(C) }
+  if(from) keys.forEach(k=>{ if(k<from) next[k]=old[k] });
+  ms.forEach(c=>{
+    const m=c.val(), e=next[c.key]={v:[],t:''}; if(!m||m.type==='system') return;
+    e.t=DNDSprekers.strip(m.text).toLowerCase();
+    (m.speakers||[]).forEach(n=>e.v.push(n));
+    String(m.text||'').replace(/\{\{([^{}]*)\}\}/g,(a,n)=>{e.v.push(n.trim());return a});
+  });
+  return seenCache[C]=next;
+}
 async function loadSeen(){
   /* de gedeelde bibliotheek hoort bij alle verhalen samen */
-  const o=libSeen={key:libKey(),stories:libCid?[libCid]:Object.keys(index||{}),ready:false,failed:false,voices:new Set(),text:''};
+  const o=libSeen={key:libKey(),stories:libCid?[libCid]:Object.keys(index||{}),ready:false,failed:false,voices:new Set(),text:'',hits:new Map()};
   libAll=false;
   try{
     await Promise.all(o.stories.map(async C=>{
-      const [ms,ws]=await Promise.all([db.ref(cp('messages',C)).get(),db.ref(cp('world/npcs',C)).get()]), text=[];
-      ms.forEach(c=>{ const m=c.val(); if(!m||m.type==='system') return;
-        text.push(DNDSprekers.strip(m.text));
-        (m.speakers||[]).forEach(n=>o.voices.add(n));
-        String(m.text||'').replace(/\{\{([^{}]*)\}\}/g,(a,n)=>{o.voices.add(n.trim());return a});
-      });
-      o.text+=text.join('\n').toLowerCase()+'\n';
+      const [ms,ws]=await Promise.all([seenMessages(C),db.ref(cp('world/npcs',C)).get()]), text=[];
+      Object.values(ms).forEach(e=>{ if(e.t) text.push(e.t); e.v.forEach(n=>o.voices.add(n)) });
+      o.text+=text.join('\n')+'\n';
       Object.values(ws.val()||{}).forEach(n=>{ if(n&&n.name&&(n.introduced===true||n.status==='recruited')) o.voices.add(n.name) });
     }));
     o.ready=true;
@@ -1181,7 +1195,11 @@ function seenNpcs(){
   Object.entries(npcs).forEach(([k,n])=>{
     if(n.forPlayer||n.hand===libKey()||(n.round&&o&&o.stories.indexOf(n.from)>=0)){ok.add(k);return}
     const name=o&&o.ready?String(n.name||'').replace(/\s*\([^)]*\)/g,'').trim().toLowerCase():'';
-    if(name&&new RegExp('(^|[^\\p{L}\\p{N}])'+name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'($|[^\\p{L}\\p{N}])','u').test(o.text)) ok.add(k);
+    if(name){ /* elke naam één keer in het verhaal zoeken, niet bij elke hertekening */
+      let hit=o.hits.get(name);
+      if(hit===undefined) o.hits.set(name,hit=new RegExp('(^|[^\\p{L}\\p{N}])'+name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'($|[^\\p{L}\\p{N}])','u').test(o.text));
+      if(hit) ok.add(k);
+    }
   });
   return ok;
 }
