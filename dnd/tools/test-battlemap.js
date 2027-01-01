@@ -154,4 +154,32 @@ t("te paard: 2x2 en 60 ft; na afstijgen een eigen token met paardenportret", () 
   eq(af.errors, []); const n = B.model(af.state, { Tharon: 30 }); eq([at(n, "Tharon").size, at(n, "Tharon").speed, at(n, "Paard van Tharon").size], [1, 30, 2]);
   ["Paard van Tharon", "Paard van Orc 1", "Het paard van de Elf"].forEach(x => ok(/v-paard\./.test(B.foeArt(x)), x));
 });
+/* latere aanvullingen: ijs, diepe sneeuw, riet, spinrag, kantelen, kloof, zand en weergang */
+t("nieuw terrein: lopen en zicht", () => {
+  const k = ch => { const m = B.model(veld([".......", "..." + ch + "...", "......."])), w = at(m, "Wulfgrim"), r = B.routes(m, w, 100)["3,1"], c = B.coverInfo(m, w, at(m, "Orc 1")); return [r ? r.c : null, c ? c.level : 0]; };
+  eq(["i", "n", "z"].map(k), [[20, 0], [20, 0], [20, 0]]); eq(k("r"), [20, 1]); eq(k("K"), [20, 2]); eq(k("v"), [null, 0]); eq([k("a"), k("m")], [[15, 0], [15, 0]]);
+  eq(B.check(veld([".......", "inrzKam", "v......"])).errors.filter(e => /onbekende/.test(e)), []);
+  eq(B.legend(B.model(veld([".......", "..iv...", "......."]))).map(x => [x.name, x.moveText]), [["kloof", "niet"], ["glad ijs", "moeilijk (dubbel)"]]);
+  ok(/moeilijk/.test(B.ascii(veld([".......", "..i....", "......."]))) && /w b L i n r z K = moeilijk/.test(B.ascii(veld([".......", "......."]))));
+});
+t("nieuw terrein: ondergrond, standaardvoorwerp en draaien van kantelen", () => {
+  const s = veld([".......", ".invma.", ".rz....", "...K...", "...K...", ".KK...."]), m = B.model(s);
+  eq([1, 2, 3, 4, 5].map(x => B.ground(m, x, 1)), ["ijs", "diepsneeuw", "kloof", "weergang", "zand"]);
+  ["ijs", "diepsneeuw", "kloof", "weergang", "zand", "moeras"].forEach(n => ok(has(B.art("g-" + n)), n));
+  const th = B.things(m), op = (x, y) => th.find(o => o.x === x && o.y === y);
+  eq([op(1, 2).name, op(2, 2).name, op(3, 3).name, op(3, 3).rot, op(1, 5).rot, B.ground(m, 3, 3)], ["riet", "spinnenweb", "kantelen", 90, 0, "weergang"]);
+});
+t("nieuwe ondergronden en decorstukken bestaan en worden gecontroleerd", () => {
+  ["berghal", "as", "donkerwoud", "sneeuwkeien", "ruine"].forEach(f => { const s = stand(); s.battle.floor = f; eq(B.check(s).errors, []); ok(has(B.art("g-" + B.FLOORS[f])), f); });
+  const nieuw = "ijsschots wak sneeuwrots waterval dam stapstenen veerpont boot woudreus touwbrug kantelen muurtoren pijler ijzerendeur seinvuur vlammen".split(" ");
+  nieuw.forEach(n => ok(B.PROPS[n] && has(B.art("o-" + n)), n));
+  const s = stand(); s.battle.decor = Object.fromEntries(nieuw.map((n, i) => [B.sq(i % 10, i < 10 ? 4 : 5), n])); eq(B.check(s).errors, []);
+});
+t("ijzeren deur op een muurvak telt als dichte deur", () => { const s = veld(["...#...", "...#...", "...#..."]); s.battle.decor = { D2: "ijzerendeur:90" }; const m = B.model(s); ok(B.door(m, 3, 1) && !B.door(m, 3, 0)); });
+t("figuren van latere aanvulling: op naam, met bestand, zonder bestaande namen te kapen", () => {
+  const f = n => (/v-(\w+)/.exec(B.foeArt(n)) || [, ""])[1];
+  const paren = [["Beorning-krijger 1", "beorning"], ["Beorning-vrouw", "beorningvrouw"], ["Woudman 2", "woudman"], ["Woodman-jager", "woudman"], ["Woudvrouw", "woudvrouw"], ["Stadssoldaat 3", "stadssoldaat"], ["Stadswacht", "stadssoldaat"], ["Stadsschutter", "stadsschutter"], ["Veerman", "schipper"], ["Schipper 2", "schipper"], ["Elfenwachter 2", "elfwacht"], ["Dwergkrijger", "dwergkrijger"], ["Dwergvrouw", "dwergvrouw"], ["Half-ork", "halfork"], ["Half-orc wachter", "halfork"], ["Ork-verkenner", "orkverkenner"], ["Orc met fakkel", "orkfakkel"], ["Sluipmoordenaar", "moordenaar"], ["Vluchteling", "vluchteling"], ["Dunlending-krijger", "heuvelkrijger"]];
+  paren.forEach(([n, v]) => { eq(f(n), v); ok(has(B.foeArt(n)), n); });
+  eq(["Beorn", "Dunlending", "Heuvelman", "Dwerg", "Elf", "Wachter", "Soldaat", "Orc 1", "Orc-boogschutter", "Warg-ruiter"].map(f), ["", "heuvelman", "heuvelman", "dwerg", "elf", "wachter", "soldaat", "ork", "orkboog", "wargruiter"]);
+});
 console.log(pass + " geslaagd, " + fail + " mislukt"); process.exit(fail ? 1 : 0);

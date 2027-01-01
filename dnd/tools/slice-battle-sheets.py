@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Snijdt de kaartbladen (dnd/_prive/kaartbladen/, niet in git) tot losse webp's in dnd/assets/battle/.
-Bladen en prompt: dnd/tools/PROMPT_KAARTTOKENS.md. Verhoog na opnieuw snijden ARTV in battlemap.js. Gebruik: python dnd/tools/slice-battle-sheets.py"""
+Bladen en prompt: dnd/tools/PROMPT_KAARTTOKENS.md. Verhoog na opnieuw snijden ARTV in battlemap.js.
+Gebruik: python dnd/tools/slice-battle-sheets.py [bladnaam ...] (zonder naam: alle aanwezige bladen)
+De bladen extra-* schrijven over de voorlopige beelden van tools/make-extra-tiles.py heen."""
 import os
+import sys
 from PIL import Image, ImageChops
 
 DND = os.path.join(os.path.dirname(__file__), "..")
@@ -23,19 +26,25 @@ NAMES = {
     "correctie-1": "stoel boekenkast haard toonbank kandelaar aambeeld wapenrek zakken bijenkorf palissade stapelmuur hek poort opendeur wegwijzer standbeeld",
     # tafel t/m vuurkorf vervangen de schuine versies van blad 2 (volgorde hierboven: later wint)
     "correctie-2": "rondezuil stalagmieten grotopening afgrond staandesteen grafsteen els eik sneeuwden tafel kist ton kratten vuurkorf bank hooibaal",
+    # latere aanvullingen; extra-grond is een raster van 3 x 3
+    "extra-grond": "ijs diepsneeuw kloof weergang bergvloer as donkerwoud sneeuwkeien ruinevloer",
+    "extra-decor": "ijsschots wak sneeuwrots waterval dam stapstenen veerpont boot woudreus touwbrug kantelen muurtoren pijler ijzerendeur seinvuur vlammen",
+    "extra-figuren": "beorning beorningvrouw woudman woudvrouw stadssoldaat stadsschutter schipper elfwacht dwergkrijger dwergvrouw halfork orkverkenner orkfakkel moordenaar vluchteling heuvelkrijger",
 }
-PORTRAITS = {"vijanden", "figuren", "figuren-2"}
+PORTRAITS = {"vijanden", "figuren", "figuren-2", "extra-figuren"}
+TILE_SHEETS = {"grond", "extra-grond"}
+GRID = {"extra-grond": 3}  # cellen per rij; anders 4
 # stukken die van rand tot rand op elkaar aansluiten (op de kaart precies 1 vak breed)
-SEGMENTS = {"palissade", "stapelmuur", "hek", "haag", "poort", "opendeur"}
+SEGMENTS = {"palissade", "stapelmuur", "hek", "haag", "poort", "opendeur", "kantelen", "ijzerendeur", "dam"}
 # brugdekken vullen het hele vak, ook in de hoogte
-DECKS = {"brugsteen", "brughout", "brugkapot", "steiger"}
+DECKS = {"brugsteen", "brughout", "brugkapot", "steiger", "touwbrug"}
 # deze texturen hebben rechte voegen; overvloeien zou daar dubbele lijnen geven
-HARD_EDGES = {"plavuis", "planken", "muur"}
+HARD_EDGES = {"plavuis", "planken", "muur", "weergang", "bergvloer", "ruinevloer"}
 
 
-def cell(im, i, inset=0):
-    w = im.width / 4
-    x, y = i % 4, i // 4
+def cell(im, i, inset=0, n=4):
+    w = im.width / n
+    x, y = i % n, i // n
     return im.crop((round(x * w) + inset, round(y * w) + inset, round((x + 1) * w) - inset, round((y + 1) * w) - inset))
 
 
@@ -85,7 +94,12 @@ def seamless(im):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
+    onbekend = [a for a in sys.argv[1:] if a not in NAMES]
+    if onbekend:
+        sys.exit("onbekend blad: " + ", ".join(onbekend) + " (kies uit: " + ", ".join(NAMES) + ")")
     for sheet, names in NAMES.items():
+        if sys.argv[1:] and sheet not in sys.argv[1:]:
+            continue
         path = os.path.join(SRC, sheet + ".png")
         if not os.path.exists(path):
             print("blad ontbreekt, overgeslagen:", sheet)
@@ -94,8 +108,8 @@ def main():
         for i, name in enumerate(names.split()):
             if name == "-":
                 continue
-            if sheet == "grond":
-                tile = cell(im, i, 4)
+            if sheet in TILE_SHEETS:
+                tile = cell(im, i, 4, GRID.get(sheet, 4))
                 if name == "muur":  # het blad toont een muurstrook: alleen de bovenste stenen gebruiken
                     tile = cell(im, i).crop((70, 84, 182, 196))
                 tile = tile.resize((256, 256), Image.LANCZOS)

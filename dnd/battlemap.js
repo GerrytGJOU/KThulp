@@ -6,35 +6,40 @@
   if (typeof module === "object" && module.exports) module.exports = factory(); else root.BattleMap = factory();
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
-  const BLOCK = { T: "boom", R: "rots", "#": "muur", H: "dichte heg", D: "dichte deur", "^": "gebouw met strodak", "=": "gebouw met leistenen dak", "+": "gebouw met houten dak", C: "vuur", x: "obstakel", W: "diep water of afgrond" };
-  const HARD = { w: "ondiep water", b: "struiken of puin", L: "lage muur" };
-  const OPEN = { ".": "gras of grond", p: "pad", s: "stenen vloer", e: "kale aarde" };
+  const BLOCK = { T: "boom", R: "rots", "#": "muur", H: "dichte heg", D: "dichte deur", "^": "gebouw met strodak", "=": "gebouw met leistenen dak", "+": "gebouw met houten dak", C: "vuur", x: "obstakel", W: "diep water of afgrond", v: "kloof" };
+  const HARD = { w: "ondiep water", b: "struiken of puin", L: "lage muur", i: "glad ijs", n: "diepe sneeuw", r: "riet", z: "spinrag", K: "kantelen" };
+  const OPEN = { ".": "gras of grond", p: "pad", s: "stenen vloer", e: "kale aarde", a: "zand", m: "weergang" };
   /* zicht staat los van lopen: 3 = geen zichtlijn, 2 = driekwart dekking, 1 = halve dekking, niets = vrij zicht */
-  const SIGHT = { "#": 3, H: 3, D: 3, "^": 3, "=": 3, "+": 3, T: 2, R: 2, x: 1, L: 1, b: 1 };
+  const SIGHT = { "#": 3, H: 3, D: 3, "^": 3, "=": 3, "+": 3, T: 2, R: 2, K: 2, x: 1, L: 1, b: 1, r: 1 };
   const COVER = ["", "halve dekking", "driekwart dekking", "geen zichtlijn"];
   const ROOFS = { "^": "dak-stro", "=": "dak-leisteen", "+": "dak-hout" };
   const MAXW = 30, MAXH = 24;
 
   /* ---------- afbeeldingen (gesneden door tools/slice-battle-sheets.py) ---------- */
-  const ART = "assets/battle/", ARTV = "?v=3";
+  const ART = "assets/battle/", ARTV = "?v=4";
   const art = f => ART + f + ".webp" + ARTV;
   /* battle.floor = ondergrond onder "." en onder voorwerpen */
-  const FLOORS = { gras: "gras", bos: "bos", aarde: "aarde", keien: "keien", plavuis: "plavuis", grot: "grot", planken: "planken", sneeuw: "sneeuw", zand: "zand", moeras: "moeras", puin: "puingrond" };
+  const FLOORS = { gras: "gras", bos: "bos", aarde: "aarde", keien: "keien", plavuis: "plavuis", grot: "grot", planken: "planken", sneeuw: "sneeuw", zand: "zand", moeras: "moeras", puin: "puingrond", berghal: "bergvloer", as: "as", donkerwoud: "donkerwoud", sneeuwkeien: "sneeuwkeien", ruine: "ruinevloer" };
   /* battle.decor = {"C4":"tent"}; de waarde is de schaal ten opzichte van een vak */
   const PROPS = { loofboom: 1.5, den: 1.5, dodeboom: 1.5, stronk: 1.1, rots: 1.2, rotsblokken: 1.1, struik: 1.15, doornstruik: 1.15, boomstam: 1.5, riet: 1.1, waterlelies: 1, paddenstoelen: .9, varens: 1.15, wortels: 1.15, brandhout: 1, graspol: 1,
     kampvuur: 1.15, tent: 1.6, slaaprol: 1, kist: .95, ton: .95, kratten: 1.05, tafel: 1.15, kar: 1.5, zuil: 1.4, muurstuk: 1.3, puin: 1.15, sokkel: 1.05, put: 1.2, vuurkorf: 1, altaar: 1.2, deur: 1,
     bed: 1.5, stoel: .8, bank: 1.2, boekenkast: 1.15, haard: 1.4, toonbank: 1.6, kleed: 1.7, kandelaar: .7, aambeeld: .95, wapenrek: 1.1, zakken: 1, hooibaal: 1.1, drinkbak: 1.1, kaarttafel: 1.35, bijenkorf: .85, wenteltrap: 1.6,
     brugsteen: 1, brughout: 1, brugkapot: 1, steiger: 1, palissade: 1, stapelmuur: 1, hek: 1, haag: 1, poort: 1, opendeur: 1, trap: 1.4, vlot: 1.6, roeiboot: 1.8, wegwijzer: 1.1, rondezuil: 1, standbeeld: 1.2,
-    stalagmieten: 1.2, grotopening: 1.7, afgrond: 1.4, kei: 1.5, staandesteen: 1.1, steenkring: 1.8, grafsteen: 1.05, botten: 1, spinnenweb: 1.5, nest: 1.5, hulst: 1.15, els: 1.5, eik: 2, sneeuwden: 1.5, sneeuwhoop: 1.2, bron: 1.5 };
+    stalagmieten: 1.2, grotopening: 1.7, afgrond: 1.4, kei: 1.5, staandesteen: 1.1, steenkring: 1.8, grafsteen: 1.05, botten: 1, spinnenweb: 1.5, nest: 1.5, hulst: 1.15, els: 1.5, eik: 2, sneeuwden: 1.5, sneeuwhoop: 1.2, bron: 1.5,
+    ijsschots: 1.2, wak: 1.3, sneeuwrots: 1.25, waterval: 1.8, dam: 1, stapstenen: 1.1, veerpont: 2.2, boot: 1.8, woudreus: 2.8, touwbrug: 1, kantelen: 1, muurtoren: 2.6, pijler: 1.6, ijzerendeur: 1, seinvuur: 1.4, vlammen: 1.2 };
   /* plat op de grond: zonder slagschaduw */
-  const NOSHADOW = "waterlelies deur kleed brugsteen brughout brugkapot steiger palissade stapelmuur hek haag poort opendeur trap wenteltrap grotopening afgrond steenkring spinnenweb botten vlot roeiboot bron grafsteen".split(" ");
+  const NOSHADOW = "waterlelies deur kleed brugsteen brughout brugkapot steiger palissade stapelmuur hek haag poort opendeur trap wenteltrap grotopening afgrond steenkring spinnenweb botten vlot roeiboot bron grafsteen ijsschots wak waterval dam stapstenen veerpont boot touwbrug kantelen ijzerendeur vlammen".split(" ");
   /* "brughout" of gedraaid "brughout:90" */
   function prop(v) { const [name, a, more] = String(v).split(":"), rot = a === undefined ? 0 : Number(a); return !more && Object.prototype.hasOwnProperty.call(PROPS, name) && [0, 90, 180, 270].indexOf(rot) >= 0 ? { name, rot } : null; }
   /* standaardvoorwerp per terreinteken */
-  const THING = { T: ["loofboom", "den"], R: ["rots", "rots", "rotsblokken"], b: ["struik", "struik", "varens", "doornstruik"], x: ["kratten", "ton", "kist"], C: ["kampvuur"] };
+  const THING = { T: ["loofboom", "den"], R: ["rots", "rots", "rotsblokken"], b: ["struik", "struik", "varens", "doornstruik"], x: ["kratten", "ton", "kist"], C: ["kampvuur"], r: ["riet"], z: ["spinnenweb"] };
   /* portret voor een niet-speler zonder eigen portret, op naam; eerste treffer telt */
   const FOES = [[/^(het )?paard van\b/, "paard"], /* los paard: niet op de naam van de ruiter letten */
     [/nazg|ringwraith|ringgeest|\bschim\b|zwarte ruiter|black rider/, "schim"], [/balrog|vuurdemon/, "vuurdemon"], [/vliegbeest|fell beast|gevleugeld|\bdraak\b|wyvern/, "vliegbeest"], [/adelaar|eagle/, "adelaar"], [/warg.*(ruiter|rider|berijder)|(ruiter|rider).*warg/, "wargruiter"], [/\bwarg/, "warg"], [/\b(wolf|wolven)\b/, "wolf"], [/goblin|snaga/, "goblin"],
+    [/half-?or[ck]/, "halfork"], [/\bor[ck].*(verkenner|spoorzoeker)/, "orkverkenner"], [/\bor[ck].*fakkel/, "orkfakkel"],
+    [/beorning.*vrouw/, "beorningvrouw"], [/beorning/, "beorning"], [/woudvrouw|woodman.?vrouw/, "woudvrouw"], [/woudman|woodm[ae]n/, "woudman"],
+    [/stads-?(boog)?schutter/, "stadsschutter"], [/stads-?(soldaat|wacht)/, "stadssoldaat"], [/schipper|veerman|veerlui/, "schipper"],
+    [/elfenwacht|silvan-?wacht/, "elfwacht"], [/dwergvrouw|dwergin\b/, "dwergvrouw"], [/dwerg-?(krijger|strijder)/, "dwergkrijger"], [/dunlending.*(krijger|strijder)/, "heuvelkrijger"], [/sluipmoord|huurmoordenaar/, "moordenaar"], [/vluchteling/, "vluchteling"],
     [/\bor[ck].*(boog|schutter|archer)/, "orkboog"], [/\bor[ck].*(hoofd|aanvoerder|kapitein|captain|leider)/, "orkhoofd"], [/\buruk|\bor[ck].*(zwaar|grote?\b|gepantserd)|(zware|grote) or[ck]/, "orkzwaar"], [/\b(orcs?|ork(s|en)?)\b/, "ork"],
     [/\btroll?(en)?\b/, "trol"], [/\b(reuzen)?spin(nen)?\b|spider/, "spin"], [/grafgeest|wight|wraith/, "grafgeest"], [/skelet|skeleton/, "skelet"], [/rover|bandiet|bandit/, "rover"],
     [/oosterling|easterling|haradrim|southron/, "oosterling"], [/vleermui[sz]|\bbats\b/, "vleermuizen"], [/gestalte|onbekende/, "gestalte"],
@@ -77,7 +82,7 @@
     /* dichte deuren: het teken D, of een deur of poort op een geblokkeerd vak */
     const doors = new Set();
     grid.forEach((r, y) => r.split("").forEach((ch, x) => { if (ch === "D") doors.add(x + "," + y); }));
-    Object.entries(b.decor || {}).forEach(([at, v]) => { const p = parse(at), d = prop(v); if (p && d && (d.name === "deur" || d.name === "poort") && BLOCK[(grid[p[1]] || "")[p[0]]]) doors.add(p[0] + "," + p[1]); });
+    Object.entries(b.decor || {}).forEach(([at, v]) => { const p = parse(at), d = prop(v); if (p && d && ["deur", "poort", "ijzerendeur"].indexOf(d.name) >= 0 && BLOCK[(grid[p[1]] || "")[p[0]]]) doors.add(p[0] + "," + p[1]); });
     return { grid, W, H, tokens, doors, height: heights(b.height, W, H), title: String(b.title || ""), from: b.from || {}, floor: FLOORS[b.floor] ? b.floor : "gras", decor: b.decor || {} };
   }
   /* niveaus per vak als getallen; null als er geen hoogteverschil is opgegeven (dan verandert er niets) */
@@ -273,8 +278,8 @@
     m.tokens.forEach((t, i) => cells(t).forEach(([x, y]) => { if (g[y] && x < m.W) g[y][x] = mark[i] || "?"; }));
     const head = [...Array(m.W)].map((_, x) => col(x).slice(-1)).join("");
     const out = [(m.title ? m.title + " " : "") + "(" + m.W + "x" + m.H + ", 1 vak = 5 ft)", "    " + head].concat(g.map((r, y) => String(y + 1).padStart(3) + " " + r.join("")));
-    out.push("Lopen: . p s e = vrij; w b L = moeilijk; T R # H D ^ = + x C W = geblokkeerd.");
-    out.push("Zicht: # H D ^ = + = geen zichtlijn; T R = driekwart dekking; x L b = halve dekking; verder vrij.");
+    out.push("Lopen: . p s e a m = vrij; w b L i n r z K = moeilijk; T R # H D ^ = + x C W v = geblokkeerd.");
+    out.push("Zicht: # H D ^ = + = geen zichtlijn; T R K = driekwart dekking; x L b r = halve dekking; verder vrij.");
     if (m.height) out.push.apply(out, ["Hoogte (niveau per vak, 1 niveau = 10 ft; alleen beeld, telt niet voor lopen, afstand, zicht of dekking):", "    " + head].concat(m.height.map((r, y) => String(y + 1).padStart(3) + " " + r.join(""))));
     m.tokens.forEach((t, i) => {
       const near = m.tokens.filter(o => !o.out && foes(o, t)).map(o => o.name + " " + dist(t, o) * 5 + " ft" + (dist(t, o) > 1 && coverInfo(m, t, o) ? " (" + coverInfo(m, t, o).label + ")" : ""));
@@ -286,9 +291,10 @@
   /* ---------- tekenen (browser) ---------- */
   const S = 50;
   function el(tag, a, parent) { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in a) e.setAttribute(k, a[k]); if (parent) parent.appendChild(e); return e; }
+  const rocky = m => m.floor === "grot" || m.floor === "berghal";
   /* grondtegel: eigen tegel per teken; onder een voorwerp de meest voorkomende vrije grond ernaast */
   function ground(m, x, y) {
-    const own = { ".": FLOORS[m.floor], p: FLOORS[m.floor], s: "plavuis", e: "aarde", w: "water", W: "diepwater", "#": m.floor === "grot" ? "rotswand" : "muur" };
+    const own = { ".": FLOORS[m.floor], p: FLOORS[m.floor], s: "plavuis", e: "aarde", a: "zand", m: "weergang", K: "weergang", i: "ijs", n: "diepsneeuw", r: "moeras", v: "kloof", w: "water", W: "diepwater", "#": rocky(m) ? "rotswand" : "muur" };
     const ch = terrain(m, x, y) || ".";
     if (own[ch]) return own[ch];
     if (ROOFS[ch]) return ROOFS[ch];
@@ -301,8 +307,8 @@
   function things(m) {
     const at = {}, line = (x, y, set) => set.indexOf(terrain(m, x, y) || "?") >= 0;
     for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) { const c = terrain(m, x, y), l = THING[c]; if (l) at[x + "," + y] = { x, y, name: l[((((x + 1) * 73856093) ^ ((y + 1) * 19349663)) >>> 4) % l.length] };
-      /* een lage muur en een deur lopen mee met de muur waar ze in staan */
-      if (c === "L" || c === "D") { const set = "#LD^=+H", up = line(x, y - 1, set) || line(x, y + 1, set), side = line(x - 1, y, set) || line(x + 1, y, set); at[x + "," + y] = { x, y, name: c === "L" ? "stapelmuur" : "poort", rot: up && !side ? 90 : 0 }; } }
+      /* een lage muur, een deur en kantelen lopen mee met de muur waar ze in staan */
+      if (c === "L" || c === "D" || c === "K") { const set = "#LDK^=+H", up = line(x, y - 1, set) || line(x, y + 1, set), side = line(x - 1, y, set) || line(x + 1, y, set); at[x + "," + y] = { x, y, name: c === "L" ? "stapelmuur" : c === "K" ? "kantelen" : "poort", rot: up && !side ? 90 : 0 }; } }
     Object.entries(m.decor || {}).forEach(([k, v]) => { const p = parse(k), d = prop(v); if (p && d && p[0] < m.W && p[1] >= 0 && p[1] < m.H) at[p[0] + "," + p[1]] = { x: p[0], y: p[1], name: d.name, rot: d.rot }; });
     /* platte stukken eerst, zodat bomen en rotsen er overheen vallen */
     const flat = o => NOSHADOW.indexOf(o.name) >= 0 ? 0 : 1;
@@ -311,7 +317,7 @@
   /* tegel van het pad: kale aarde, of keien als de ondergrond zelf al aarde of zand is */
   const pathTile = m => ["aarde", "zand", "puin"].includes(m.floor) ? "keien" : "aarde";
   const TILE = { muur: 100, planken: 100 }; /* hoe groot een grondtegel herhaalt (1 vak = 50) */
-  const FLAT = { gras: "#8f9440", bos: "#555a2c", aarde: "#9a7248", karrenpad: "#71543a", keien: "#a2937b", plavuis: "#a89a80", grot: "#6f6558", planken: "#7a5230", water: "#587b6c", diepwater: "#143c3e", heg: "#2f4a20", "dak-stro": "#b08d46", "dak-leisteen": "#63707c", "dak-hout": "#8a5c32", sneeuw: "#dfe4ee", zand: "#cfa968", moeras: "#5b5a30", puingrond: "#8d7a64", muur: "#a89878", rotswand: "#6c675f" };
+  const FLAT = { gras: "#8f9440", bos: "#555a2c", aarde: "#9a7248", karrenpad: "#71543a", keien: "#a2937b", plavuis: "#a89a80", grot: "#6f6558", planken: "#7a5230", water: "#587b6c", diepwater: "#143c3e", heg: "#2f4a20", "dak-stro": "#b08d46", "dak-leisteen": "#63707c", "dak-hout": "#8a5c32", ijs: "#a9c6d6", diepsneeuw: "#e8edf5", kloof: "#17140f", weergang: "#9a9282", bergvloer: "#5f564b", as: "#7d766c", donkerwoud: "#2b3322", sneeuwkeien: "#c4c6c8", ruinevloer: "#85795f", sneeuw: "#dfe4ee", zand: "#cfa968", moeras: "#5b5a30", puingrond: "#8d7a64", muur: "#a89878", rotswand: "#6c675f" };
   /* het pad als doorlopende strook met zachte randen: een masker van rondjes en verbindingen, licht vervaagd */
   function drawPath(g, m, defs, pattern) {
     const is = (x, y) => terrain(m, x, y) === "p", cellsP = [];
@@ -348,15 +354,18 @@
     /* muren donkerder dan de vloer, met een slagschaduw eronder; gebouwmuren ook een lichte bovenkant, grotmuren blijven rots */
     for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) {
       if (terrain(m, x, y) !== "#") continue; const X = x * S, Y = y * S, below = terrain(m, x, y + 1);
-      const rock = m.floor === "grot";
+      const rock = rocky(m);
       el("rect", { x: X, y: Y, width: S + .5, height: S + .5, fill: "#14100b", "fill-opacity": rock ? .58 : .48 }, g);
       if (!rock) el("rect", { x: X + 6, y: Y + 5, width: S - 12, height: S - 15, rx: 4, fill: "#fff3d6", "fill-opacity": .16, stroke: "#fff3d6", "stroke-opacity": .35, "stroke-width": 1.5 }, g);
       if (below && below !== "#") el("rect", { x: X, y: Y + S, width: S + .5, height: 11, fill: "#000", "fill-opacity": .35 }, g);
     }
+    for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) {
+      const up = terrain(m, x, y - 1); if (terrain(m, x, y) === "v" && up && up !== "v") el("rect", { x: x * S, y: y * S, width: S + .5, height: 14, fill: "#000", "fill-opacity": .6 }, g);
+    }
     /* rand om muren en diep water, zodat blokkades goed te zien zijn */
     let edge = "";
     for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) {
-      const c = terrain(m, x, y); if (c !== "#" && c !== "W" && c !== "H" && !ROOFS[c]) continue;
+      const c = terrain(m, x, y); if (c !== "#" && c !== "W" && c !== "v" && c !== "H" && !ROOFS[c]) continue;
       const X = x * S, Y = y * S, open = (a, b) => { const o = terrain(m, a, b); return o && o !== c; };
       if (open(x, y - 1)) edge += "M" + X + " " + Y + "h" + S; if (open(x, y + 1)) edge += "M" + X + " " + (Y + S) + "h" + S;
       if (open(x - 1, y)) edge += "M" + X + " " + Y + "v" + S; if (open(x + 1, y)) edge += "M" + (X + S) + " " + Y + "v" + S;
