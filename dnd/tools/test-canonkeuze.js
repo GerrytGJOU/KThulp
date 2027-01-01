@@ -7,12 +7,12 @@ const t = (n, f) => { try { f(); pass++; } catch (e) { fail++; console.log("MISL
 const eq = (a, b) => assert.deepStrictEqual(a, b);
 const canon = {
   a1_regels: { text: "regels" }, m1_verloop: { text: "verloop", keywords: "winter" }, m13_overzicht: { text: "tempo", keywords: "carrock" },
-  m13t_lijn: { text: "lijn", keywords: "aswacht" }, s_figuur: { text: "blok", keywords: "Brandt, orc" }, cmp_r01: { text: "dossier", keywords: "cmp-r01, Liesje" },
+  m13t_lijn: { text: "lijn", keywords: "kopermolen" }, s_figuur: { text: "blok", keywords: "Brandt, orc" }, cmp_r01: { text: "dossier", keywords: "cmp-r01, Liesje" },
   bree_kaart: { text: "kaart", keywords: "bree" }, s_zonder: { text: "x" }, s_uit: { text: "y", keywords: "brandt", off: true },
 };
 t("regels en verhaal altijd; figuren, lijnen en kaart alleen in beeld", () => {
   eq(K.select(canon, "niets bijzonders"), ["a1_regels", "m1_verloop", "m13_overzicht", "s_zonder"]);
-  eq(K.select(canon, "Brandt wacht bij de Aswacht in Bree"), ["a1_regels", "m1_verloop", "m13_overzicht", "m13t_lijn", "s_figuur", "bree_kaart", "s_zonder"]);
+  eq(K.select(canon, "Brandt wacht bij de Kopermolen in Bree"), ["a1_regels", "m1_verloop", "m13_overzicht", "m13t_lijn", "s_figuur", "bree_kaart", "s_zonder"]);
 });
 t("canon van een andere setting (A1, R1, S1) komt altijd helemaal", () => {
   const c = { a1_spel: { text: "a" }, r1_regelreferentie: { text: "r", keywords: "vuur" }, s1_wereld: { text: "s", keywords: "niets" } };
@@ -28,7 +28,7 @@ t("genoemd maar niet gelezen: hele woorden van figuren, niet van lijnen of korte
   const r = K.record(canon, ["a1_regels"]);
   eq(Object.keys(r.unread), ["s_figuur", "cmp_r01"]);
   eq(K.mentioned(r.unread, "Brandt knikt naar Liesje."), ["s_figuur", "cmp_r01"]);
-  eq(K.mentioned(r.unread, "De brandtrap, een orc en de aswacht in Bree."), []);
+  eq(K.mentioned(r.unread, "De brandtrap, een orc en de kopermolen in Bree."), []);
   eq(K.mentioned(K.record(canon, ["s_figuur"], r.read).unread, "Brandt knikt."), []);
 });
 t("delta na een volledige canon-lezing somt de canontekst niet op", () => {
