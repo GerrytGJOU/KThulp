@@ -1,5 +1,5 @@
 /* Welke canon-documenten de DM (claude-dm.js) vanzelf leest. Alles over regels en verhaal komt altijd mee. Alleen statblocks (s_),
-   companion-dossiers (cmp_), persoonlijke lijnen (m13…) en de Bree-kaart wachten tot een van hun trefwoorden in de scène voorkomt.
+   companion-dossiers (cmp_), persoonlijke lijnen (m13…), plekdossiers (plek_) en de Bree-kaart wachten tot een van hun trefwoorden in de scène voorkomt.
    Documenten die in dit gesprek gelezen zijn, staan met hun lengte in de momentopname: een gewijzigd document komt opnieuw mee.
    Canon van andere settings heeft deze id's niet en wordt dus altijd helemaal gelezen. Eén bestand voor Node; geen geheimen. */
 (function (root, factory) {
@@ -8,7 +8,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const SCOPED = /^(s_|cmp_|m13[a-z]|bree_)/;
+  const SCOPED = /^(s_|cmp_|m13[a-z]|bree_|plek_)/;
   const GATED = /^(s_|cmp_)/; /* figuren: niet over ze vertellen zonder hun document gelezen te hebben */
   const keywords = d => String((d && d.keywords) || "").split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
