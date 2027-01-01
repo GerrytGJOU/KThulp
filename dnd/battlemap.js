@@ -16,7 +16,7 @@
   const MAXW = 30, MAXH = 24;
 
   /* ---------- afbeeldingen (gesneden door tools/slice-battle-sheets.py) ---------- */
-  const ART = "assets/battle/", ARTV = "?v=4";
+  const ART = "assets/battle/", ARTV = "?v=5";
   const art = f => ART + f + ".webp" + ARTV;
   /* battle.floor = ondergrond onder "." en onder voorwerpen */
   const FLOORS = { gras: "gras", bos: "bos", aarde: "aarde", keien: "keien", plavuis: "plavuis", grot: "grot", planken: "planken", sneeuw: "sneeuw", zand: "zand", moeras: "moeras", puin: "puingrond", berghal: "bergvloer", as: "as", donkerwoud: "donkerwoud", sneeuwkeien: "sneeuwkeien", ruine: "ruinevloer" };
