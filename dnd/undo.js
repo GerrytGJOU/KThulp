@@ -10,7 +10,7 @@
   /* vergelijken zonder op sleutelvolgorde te letten */
   const canon = v => Array.isArray(v) ? v.map(canon) : isObj(v) ? Object.keys(v).sort().reduce((o, k) => (o[k] = canon(v[k]), o), {}) : v;
   const same = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
-  const TOP = { pcs: "", npcs: "persoon", companions: "metgezel", quests: "opdrachten", inGame: "scène", factions: "partijen", initiative: "gevechtsvolgorde", battle: "gevechtskaart" };
+  const TOP = { pcs: "", npcs: "persoon", companions: "metgezel", quests: "opdrachten", inGame: "scène", factions: "partijen", initiative: "gevechtsvolgorde", battle: "gevechtskaart", missie: "missiekaart" };
   /* leesbare plek: "Aria › resources › Second Wind"; stukken zonder sleutel, want die kan iets verklappen */
   function label(path) {
     if (path[0] === "documents") return "een stuk";

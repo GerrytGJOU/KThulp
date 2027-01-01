@@ -139,6 +139,23 @@ De `context` is slanker gemaakt zonder iets uit de database te verwijderen; wat 
 ## Grenzen en feedback (alle settings)
 `context` toont, als ze er zijn, de blokken **GRENZEN VAN DE SPELERS** en **FEEDBACK VAN DE SPELERS**. Grenzen zijn bindend en gaan boven canon en setting ("nooit": komt niet voor; "alleen buiten beeld": aanduiden zonder beschrijven). Feedback is een voorkeur: stuur geleidelijk bij. Noem geen van beide in de vertelling. Ze staan in `memories` met een veld `kind`; neem ze ook mee bij `retell`.
 
+## Missiekaart (kaartlaag op de Kaart-tab, sinds 2027-01-01; alle settings)
+De spelers zien op de Kaart-tab de stand van de grote missie: pins per plek, "Wat we hebben" en het verloop. Jij vult dit via `statePatch.missie` in de beurt (`apply`) of met `state-patch`; er zijn geen losse handelingen nodig. Code: `dnd/missie.js`, test: `node dnd/tools/test-missie.js`.
+- **Alles in `statePatch.missie` zien de spelers** (ook in de ruwe Stand, ook zolang de kaart dicht is). Zet er alleen in wat ze in de vertelling hebben ontdekt. Nooit: agenda's, klokken, slapende of beschikbare opdrachten, prijzen of risico's die ze niet kennen. Geheimen blijven in `dmNotes` (bijvoorbeeld `tafel_stand` en `middelen_stand`).
+- **Pas zichtbaar als jij opent:** `"open": true`, in de beurt waarin de spelers de kaart in het verhaal krijgen. Zet plekken en middelen er pas in die beurt in. `"open": false` haalt de laag weer weg.
+```json
+"missie": {"open": true, "titel": "Naam van de kaart in het verhaal",
+  "plekken": {"haven": {"naam": "Noordhaven", "nr": 1, "stand": "betwist", "plaats": "<plaats-id>",
+    "weten": ["wat we weten"], "geeft": "wat ze geeft", "vraagt": "wat ze vraagt", "dreiging": "bekende dreiging", "gezicht": "Oda, havenmeester"}},
+  "middelen": {"loods": {"naam": "Loods Bren", "soort": "bondgenoot", "herkomst": "uit Noordhaven", "voorwaarde": "zijn broer vrij", "plek": "haven"}}}
+```
+- `stand`: `onbekend`, `betwist`, `ons` ("aan onze kant") of `verloren`. `plaats`: id uit KAARTPLAATSEN (anders `map` met `x` en `y` in kaartpixels; zonder positie staat de plek alleen in de lijst, ook in settings zonder kaart).
+- `gezicht`: begin met de naam uit de NPC-lijst, dan eventueel een komma en de rol; het portret komt vanzelf.
+- `soort`: `bondgenoot` of `middel`; `aantal` mag. Verloren: `"verloren": "korte reden"` (of `true`), niet verwijderen. Terug: `"verloren": false`.
+- Bijwerken is deep merge: geef alleen wat verandert, bv. `{"missie":{"plekken":{"haven":{"stand":"ons"}}}}`. **Lijsten worden vervangen** (`weten` dus volledig meegeven). `null` verwijdert een plek of middel (alleen bij een vergissing).
+- **Verloop gaat vanzelf:** verandert een stand, of win of verlies je een middel terwijl de kaart open is, dan schrijft de tool de regel met ronde en datum ("Noordhaven: van betwist naar aan onze kant"). Eigen regel alleen voor iets anders: `"log": {"dooi": {"tekst": "De pas is weer open"}}`.
+- Fouten (onbekend veld, onbekende stand, naam ontbreekt) weigeren de hele beurt; corrigeer het bestand. Meldingen "let op (missie)" zijn waarschuwingen. Vertel een verandering ook in het verhaal: de app geeft er geen melding van.
+
 ## Bijhouden
 - De spelers passen in de app zelf hulpbronnen, concentratie, condities, death saves en rusten aan (knop "Mijn status", alleen terwijl de beurt op hen wacht). `context` meldt dit onder BIJHOUDEN; `apply` wist het logje (`selfLog`). Zie de regel BIJHOUDEN in de systeemprompt.
 - Na een wijziging aan `dnd/tracker.js`: `node dnd/tools/test-tracker.js`.

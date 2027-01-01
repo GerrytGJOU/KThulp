@@ -29,6 +29,7 @@ Lees daarna, in deze volgorde:
 
 Precies zoals op de laptop (zie CLAUDE_DM.md). `MSYS_NO_PATHCONV` is in de cloud (Linux) niet nodig. Bijvoorbeeld:
 `git pull`, dan `node dnd/tools/claude-dm.js status`, dan `context <cid>`, de beurt-JSON schrijven, nalezen en `apply`.
+De missiekaart werkt daar hetzelfde: `statePatch.missie` in de beurt of `state-patch` (zie "Missiekaart" in CLAUDE_DM.md).
 Het chatantwoord blijft kort en spoilervrij: Gerben leest op zijn telefoon mee.
 
 Heb je iets in `dnd/_prive/` gewijzigd (overdracht, `KAARTPLAN.md`, `kaarten/`, een nieuwe of aangepaste afspraak in

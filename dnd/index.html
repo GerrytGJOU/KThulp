@@ -128,8 +128,34 @@ h2{color:var(--gold);font-size:17px;margin:14px 0 6px}
 @keyframes pinp{0%{box-shadow:0 0 0 0 rgba(168,67,47,.9)}100%{box-shadow:0 0 0 16px rgba(168,67,47,0)}}
 #mapinfo{width:340px;flex:none;overflow-y:auto;padding:10px 12px;border-left:1px solid rgba(200,162,74,.35);background:rgba(20,17,15,.92)}
 #mapinfo h3{color:var(--gold);margin:0 0 4px}
+/* missiekaart (missie.js): per stand een eigen vorm en kleur */
+.mvorm{width:18px;height:18px;flex:none;vertical-align:-3px}
+.mvorm .v{stroke:#fff3d6;stroke-width:2}.mvorm .t{fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.mvorm.s-ons .v{fill:#2f7d4f}.mvorm.s-betwist .v{fill:#b8700c}.mvorm.s-onbekend .v{fill:#6f6a62;stroke-dasharray:5 3}.mvorm.s-verloren .v{fill:#8e241a}
+.pin.mpin{transform:translate(-50%,-50%);width:44px;height:44px;display:flex;align-items:center;justify-content:center;z-index:3}
+.pin.mpin .mvorm{width:30px;height:30px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.75))}
+.pin.mpin b{top:6px}.pin.mpin.sel{z-index:4}.pin.mpin.sel .mvorm{width:38px;height:38px}
+.pin.mpin.hier::after{content:"";position:absolute;inset:0;border-radius:50%;border:3px solid var(--red);animation:pinp 1.8s ease-out infinite}
+.msom{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--mute)}.msom b{color:var(--text)}
+.mtabs{display:flex;gap:4px;margin:8px -2px;padding:4px 2px;position:sticky;top:-10px;background:#14110f;z-index:1}
+.mtabs button{flex:1;min-height:40px;padding:4px;border:1px solid rgba(200,162,74,.4);border-radius:6px;background:#2a231d;color:var(--text);font:inherit;font-size:14px;cursor:pointer}
+.mtabs button.on{background:var(--gold);color:#1a140c;font-weight:bold}
+.mlijst{display:flex;flex-direction:column;gap:4px}
+.mrij{display:flex;gap:10px;align-items:center;text-align:left;min-height:44px;padding:5px 8px;border:1px solid #4a3d30;border-radius:6px;background:rgba(32,27,23,.8);color:var(--text);font:inherit;cursor:pointer}
+.mrij.on{border-color:var(--gold);background:#3a3027}.mrij .mvorm{width:24px;height:24px}.mrij small{display:block;color:var(--mute);font-size:12px}
+.mstand{display:inline-block;font-size:13px;border-radius:10px;padding:1px 10px;border:1px solid}
+.mstand.s-ons{border-color:#2f7d4f;color:#8fd0a5}.mstand.s-betwist{border-color:#b8700c;color:#f0b75a}.mstand.s-onbekend{border-color:#8b857b;color:#cfc8bb;border-style:dashed}.mstand.s-verloren{border-color:#c0503f;color:#ee9a8c}
+.mhier{font-size:13px;color:var(--gold)}
+.mplek h4{margin:10px 0 2px;color:var(--gold);font-size:13px;font-weight:normal;text-transform:uppercase;letter-spacing:.06em}.mplek p{margin:0}.mplek ul{margin:0;padding-left:18px}.mgez{margin:2px 0 0}
+.mmid i{color:var(--mute)}.mmid.weg{opacity:.65}.mmid.weg>b{text-decoration:line-through}.mverlies{color:#ee9a8c}
+.mverloop{list-style:none;padding:0;margin:0}.mverloop li{border-left:3px solid var(--gold);padding:4px 10px;margin-bottom:6px}.mverloop small{display:block;color:var(--mute);font-size:12px}
+.mleeg{color:var(--mute);font-size:14px}
+.mapnav .msep{width:1px;flex:none;align-self:stretch;background:rgba(200,162,74,.6)}
+#mapwrap.missie .maphint{display:flex;flex-wrap:wrap;gap:4px 12px;right:auto;max-width:calc(100% - 20px);background:rgba(20,17,15,.85);border-radius:6px;padding:4px 8px;text-shadow:none}
+.maphint span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 #mapinfo .locimg{width:100%;border-radius:8px;margin:6px 0;cursor:zoom-in}
-@media(max-width:899px){#mapwrap{flex-direction:column}#mapview{flex:1}#mapinfo{width:auto;max-height:42%;border-left:0;border-top:1px solid rgba(200,162,74,.35)}}
+@media(max-width:899px){#mapwrap{flex-direction:column}#mapview{flex:1}#mapinfo{width:auto;max-height:42%;border-left:0;border-top:1px solid rgba(200,162,74,.35)}#mapwrap.missie #mapinfo{height:50%;max-height:50%}}
+#mapwrap #mapinfo.vol{width:auto;height:auto;flex:1;max-height:none;border:0}
 .pc{display:flex;gap:8px;align-items:center;flex:none;min-width:170px;max-width:240px;padding:5px 8px;border-radius:8px;background:rgba(42,35,29,.9);border:1px solid #4a3d30}
 .pc .av{width:44px;height:44px;border-radius:50%;flex:none;object-fit:cover;object-position:top;border:2px solid var(--gold);background:#0f0d0b;display:flex;align-items:center;justify-content:center;color:var(--gold);font-weight:bold}
 .pc .pi{min-width:0;flex:1}
@@ -545,6 +571,7 @@ header>span{display:flex;align-items:center}
 <script src="settings-avatar.js?v=3"></script>
 <script src="settings-harrypotter.js?v=1"></script>
 <script src="map-lib.js?v=4"></script>
+<script src="missie.js?v=1"></script>
 <script src="settings-maps.js?v=3"></script>
 <script src="settings-editor.js?v=2"></script>
 <script src="settings-icons.js?v=1"></script>
@@ -559,7 +586,7 @@ header>span{display:flex;align-items:center}
 <script src="archive.js?v=3"></script>
 <script src="tracker.js?v=12"></script>
 <script src="tracker-ui.js?v=4"></script>
-<script src="undo.js?v=1"></script>
+<script src="undo.js?v=2"></script>
 <script src="hulp-regels.js?v=2"></script>
 <script src="hulp.js?v=14"></script>
 <script src="sturing.js?v=1"></script>
@@ -610,8 +637,10 @@ function ctxChanged(){applyUi(); rebindTables(); if(window.DNDWorld&&DNDWorld.co
 const APPNAME='Verhalenvuur TTRPG';
 /* in een verhaal tonen titel en kop de setting, daarbuiten de naam van de app; de footer toont altijd de app */
 function uiName(){return cid?curSetting().ui.name:APPNAME}
-function applyUi(){const n=uiName(); titleBase=n; if(!pingTimer) document.title=n; const mb=document.querySelector('nav button[data-t="map"]'); if(mb) mb.style.display=mapOn()?'':'none'; const h=document.querySelector("header h1"); if(h) h.innerHTML=cid?"⚔ "+esc(n.split(' — ')[0])+(n.indexOf(' — ')>0?' <small class="hsub">'+esc(n.slice(n.indexOf(' — ')+1))+'</small>':''):"⚔ Verhalenvuur <small>TTRPG</small>"; const f=document.querySelector("footer"); if(f) f.innerHTML=APPNAME+" · &copy; Gerben de Jong · 2026"}
+function applyUi(){const n=uiName(); titleBase=n; if(!pingTimer) document.title=n; kaartKnop(); const h=document.querySelector("header h1"); if(h) h.innerHTML=cid?"⚔ "+esc(n.split(' — ')[0])+(n.indexOf(' — ')>0?' <small class="hsub">'+esc(n.slice(n.indexOf(' — ')+1))+'</small>':''):"⚔ Verhalenvuur <small>TTRPG</small>"; const f=document.querySelector("footer"); if(f) f.innerHTML=APPNAME+" · &copy; Gerben de Jong · 2026"}
 function mapOn(){return !!MapL()}
+/* de Kaart-knop: bij een setting met een kaart, of zodra de DM de missiekaart opent */
+function kaartKnop(){const mb=document.querySelector('nav button[data-t="map"]'); if(mb) mb.style.display=(mapOn()||missieAan())?'':'none'}
 let campSet=null; /* snapshot van de setting van de open campagne (campaigns/{cid}/setting), bij het aanmaken bewaard zodat latere aanpassingen haar niet raken */
 function curSetting(){ if(cid&&campSet) return DNDSettings.resolve(campSet); return DNDSettings.get((index&&(cid||libCid)&&index[cid||libCid]&&index[cid||libCid].settingId)||DNDSettings.DEFAULT_ID)}
 const cp=(p,C)=>'dnd/campaigns/'+(C||cid)+'/'+p;
@@ -1173,7 +1202,7 @@ function enterCampaign(id){
   $('#thread').addEventListener('click',threadClick);
   $('#oocin').onkeydown=e=>{if(e.key==='Enter')sendOoc()};
   on(db.ref(cp('turn')),'value',s=>{const old=turn; turn=s.val(); if(turnSeen) maybePing(old,turn); turnSeen=true; watchUndo(turn&&turn.round); later(renderGame); later(draw.moreNaBeurt)});
-  on(db.ref(cp('state')),'value',s=>{stateStr=s.val()||"{}";later(draw.stand);later(draw.diary);later(draw.stats);later(renderGame);later(draw.map)});
+  on(db.ref(cp('state')),'value',s=>{stateStr=s.val()||"{}";later(draw.stand);later(draw.diary);later(draw.stats);later(renderGame);later(draw.map);later(draw.nav)});
   on(db.ref(cp('world/quests')),'value',s=>{wQuests=s.val()||{};later(draw.diary)});
   on(db.ref(cp('world/backstories')),'value',s=>{wBack=s.val()||{};later(draw.diary)});
   on(db.ref(cp('setting')),'value',s=>{ try{campSet=s.exists()?JSON.parse(s.val()):null}catch(e){campSet=null} ctxChanged(); if(screen==='camp') later(renderGame) });
@@ -1203,7 +1232,7 @@ function setTab(t){
 document.addEventListener('click',e=>{const g=e.target.closest('[data-goto]'); if(g&&screen==='camp') setTab(g.dataset.goto)});
 const BACK='<button class="b alt sm" data-goto="more" style="margin-bottom:8px">‹ Meer</button>';
 function markNav(){ if(screen!=='camp'||!me) return; const dotM=tableDot(), dotK=!!(window.LevelUp&&allChars().some(c=>LevelUp.pending(c,me.name)));
-  const bm=document.querySelector('nav button[data-t="more"]'), bk=document.querySelector('nav button[data-t="sheet"]'); if(bm) bm.textContent='Meer'+(dotM?' ●':''); if(bk) bk.textContent='Karakter'+(dotK?' ●':''); }
+  const bm=document.querySelector('nav button[data-t="more"]'), bk=document.querySelector('nav button[data-t="sheet"]'); if(bm) bm.textContent='Meer'+(dotM?' ●':''); if(bk) bk.textContent='Karakter'+(dotK?' ●':''); kaartKnop(); }
 function renderTable(){
   if(screen!=='camp'||!window.PartyTable) return;
   PartyTable.render($('#tablebox'),{data:ptData,cid:cid,me:me,players:storyPlayers(),npcs:npcs,pic:beeld,esc:esc,db:db,base:cp('partyTable')});
@@ -1863,6 +1892,7 @@ ${compTxt?'# COMPANION-LEVEL (actieve companions zijn altijd van het level van d
       }
       out=parsed;break;
     }
+    if(window.DNDMissie) DNDMissie.normalize(out.statePatch);
     const adv=BattleMap.advance(state,pend,out.statePatch,deepMerge);
     const qtyErr=DNDStock.apply(adv.state,(pc,n)=>{const k=Object.values(campChars(C)||{}).find(x=>x&&x.name===pc); return k&&Number((k.itemUse||{})[slug(n)])||0});
     /* onmogelijke waarden (HP boven het maximum, negatieve hulpbronnen, ...) begrenzen; de DM krijgt er een notitie van */
@@ -1872,6 +1902,7 @@ ${compTxt?'# COMPANION-LEVEL (actieve companions zijn altijd van het level van d
     if(world&&window.DNDWorld) guard.warnings.push(...DNDWorld.deadCheck(Object.assign({},world.npcs,out._wp&&out._wp.plan.npcs),state,newState));
     if(window.DNDWorld) guard.warnings.push(...DNDWorld.questCheck(world&&Object.assign({},world.quests,out._wp&&out._wp.plan.quests),state,newState));
     Tracker.settle(newState);
+    if(window.DNDMissie) DNDMissie.stamp(state,newState,round+1,DNDMissie.dateOf(newState));
     const newDocs=Archive.stamp(state,newState,round+1);
     /* ongeldige plekken op de gevechtskaart terugzetten op de vorige */
     if(newState.battle&&adv.bad.length) adv.bad.forEach(n=>{const o=state.battle&&state.battle.pos&&state.battle.pos[n]; if(o) newState.battle.pos[n]=o; else delete newState.battle.pos[n];});
@@ -2335,9 +2366,72 @@ function mapOpen(id){
   const seen=Object.assign({},(mapData&&mapData.visited)||{}), c=mapData&&mapData.current&&mapData.current.id; if(c) seen[c]=true;
   return L.unlocked(id,seen,Object.values(getState().pcs||{}).map(p=>p&&p.location));
 }
+/* ---------- missiekaart (missie.js): een laag op de Kaart-tab, pas zichtbaar als de DM hem opent ---------- */
+let mapLaag=(function(){try{return localStorage.getItem('dnd_maplaag')||'missie'}catch(e){return 'missie'}})();
+let missieStr=null, missieSt={};
+function missieState(){ if(missieStr!==stateStr){missieStr=stateStr; missieSt=getState()} return missieSt } /* de kaart vraagt dit ook tijdens het slepen: één keer ontleden */
+function missieAan(){ return !!(window.DNDMissie&&DNDMissie.isOpen(missieState())) }
+function missieModus(){ return missieAan()&&mapLaag!=='reis' }
+/* de plek van de missie waar de groep nu is */
+function missieHier(){
+  const L=MapL(), c=mapData&&mapData.current&&mapData.current.id; if(!L||!c) return null;
+  const p=DNDMissie.places(missieState()).find(x=>DNDMissie.placeId(x,L)===c); return p?p.key:null;
+}
+/* wat er in het paneel gekozen is: 'ms:sleutel' (een plek van de missie) of de id van een gewone pin */
+function missieSel(){
+  const l=DNDMissie.places(missieState()), s=mapView.msel;
+  if(s&&(s.indexOf('ms:')!==0||l.some(p=>'ms:'+p.key===s))) return s;
+  const h=missieHier(); return h?'ms:'+h:(l[0]?'ms:'+l[0].key:null);
+}
+function missiePaneel(){
+  const inf=$('#mapinfo'); if(!inf) return; const sel=missieSel()||'', key=sel.indexOf('ms:')===0?sel.slice(3):null;
+  let extra=''; if(sel&&!key) extra=sel.indexOf('pc:')===0?mapPcHtml(sel.slice(3),mapPcSpots(mapCurId())):mapInfoHtml(sel);
+  inf.innerHTML=DNDMissie.panelHtml(missieState(),{tab:mapView.mtab,sel:key,here:missieHier(),esc:esc,avatar:avatar,extra:extra});
+}
+function missiePins(mid){
+  const L=MapL(), m=L.maps[mid], hier=missieHier(), sel=missieSel();
+  return DNDMissie.places(missieState()).map(p=>{
+    const q=DNDMissie.position(p,L,mid); if(!q) return '';
+    const label=esc(p.naam+': '+DNDMissie.STANDS[p.stand]+(p.key===hier?' (jullie zijn hier)':''));
+    return '<button type="button" class="pin mpin'+(p.key===hier?' hier':'')+(sel==='ms:'+p.key?' sel':'')+'" data-pid="ms:'+esc(p.key)+'" style="left:'+(q.x/m.w*100)+'%;top:'+(q.y/m.h*100)+'%" title="'+label+'" aria-label="'+label+'">'+DNDMissie.shape(p.stand)+'<b>'+esc(p.naam)+'</b></button>';
+  }).join('');
+}
+/* alle plekken van de missie op deze kaart in beeld */
+function missiePas(){
+  const L=MapL(), v=$('#mapview'); if(!L||!v||!v.clientWidth) return false; const mid=mapCurId(), m=L.maps[mid];
+  const q=DNDMissie.places(missieState()).map(p=>DNDMissie.position(p,L,mid)).filter(Boolean); if(!q.length) return false;
+  const xs=q.map(p=>p.x/m.w), ys=q.map(p=>p.y/m.h), cw=v.clientWidth, ch=v.clientHeight, ratio=m.h/m.w;
+  const x0=Math.min(...xs), x1=Math.max(...xs), y0=Math.min(...ys), y1=Math.max(...ys);
+  const links=46, rechts=90, boven=92, onder=58, aw=cw-links-rechts, ah=Math.max(80,ch-boven-onder); /* ruimte voor namen en de knoppen over de kaart */
+  mapView.s=Math.max(mapMin(),Math.min(4,aw/((x1-x0||0.01)*cw),ah/((y1-y0||0.01)*cw*ratio)));
+  mapView.x=links+aw/2-(x0+x1)/2*cw*mapView.s; mapView.y=boven+ah/2-(y0+y1)/2*cw*ratio*mapView.s; mapApply(); return true;
+}
+/* een plek kiezen in de lijst: paneel tonen en de kaart erheen schuiven */
+function missieKies(key){
+  mapView.msel='ms:'+key; mapView.mtab='plek';
+  const L=MapL(), p=DNDMissie.places(missieState()).find(x=>x.key===key);
+  if(L&&p&&$('#mapview')){
+    let mid=mapCurId(), q=DNDMissie.position(p,L,mid);
+    if(!q){ const other=[L.start].concat(L.mapIds).find(id=>mapOpen(id)&&DNDMissie.position(p,L,id)); if(other){ mapSwitch(other); mid=other; q=DNDMissie.position(p,L,mid) } }
+    if(q){ const v=$('#mapview'), m=L.maps[mid], w=v.clientWidth*mapView.s; mapView.x=v.clientWidth/2-(q.x/m.w)*w; mapView.y=v.clientHeight/2-(q.y/m.h)*w*(m.h/m.w); mapApply(); }
+    mapDrawPins();
+  } else missiePaneel();
+  const inf=$('#mapinfo'); if(inf) inf.scrollTop=0;
+}
+/* knoppen boven de kaart en in het paneel */
+function wireMapWrap(bw){
+  if(bw._mg) return; bw._mg=1;
+  bw.addEventListener('click',e=>{
+    const go=e.target.closest('[data-mapgo]'); if(go){ mapSwitch(go.dataset.mapgo,go.dataset.mapfocus||null); return }
+    const lg=e.target.closest('[data-laag]'); if(lg){ mapLaag=lg.dataset.laag; try{localStorage.setItem('dnd_maplaag',mapLaag)}catch(err){} renderMap(); return }
+    const mt=e.target.closest('[data-mtab]'); if(mt){ mapView.mtab=mt.dataset.mtab; missiePaneel(); const inf=$('#mapinfo'); if(inf) inf.scrollTop=0; return }
+    const ms=e.target.closest('[data-msel]'); if(ms) missieKies(ms.dataset.msel);
+  });
+}
 /* de kaart die nu getoond wordt (eigen keuze, anders die van de huidige plek, anders de beginkaart) */
 function mapCurId(){
   const L=MapL(); if(!L) return null; if(mapView.map&&L.maps[mapView.map]&&mapOpen(mapView.map)) return mapView.map;
+  if(missieModus()) return L.start; /* het overzicht van de missie staat op de beginkaart */
   const c=mapData&&mapData.current&&mapPlaceOf(mapData.current.id); return c?L.mapOf(c):L.start;
 }
 function mapInfoHtml(id){
@@ -2404,6 +2498,7 @@ function mapPartyId(){
 function mapStart(){
   const L=MapL(), v=$('#mapview'); if(!L||!v) return; const mid=mapCurId(), m=L.maps[mid], c=mapPartyId();
   mapView.s=mapMin(); mapView.x=0; mapView.y=0; mapApply();
+  if(missieModus()&&missiePas()) return;
   if(c&&L.pos(mapPlaceOf(c),mid)) mapCenter(c,mapPartyScale());
   else if(mapFill()>1){ const sw=v.clientWidth*mapFill(); mapView.s=mapFill(); mapView.x=(v.clientWidth-sw)/2; mapView.y=(v.clientHeight-v.clientWidth*(m.h/m.w)*mapView.s)/2; mapApply(); }
 }
@@ -2415,17 +2510,27 @@ function mapCenter(id,s){
 function mapDrawPins(){
   const L=MapL(), el=$('#mappins'); if(!el||!L) return; const mid=mapCurId(), m=L.maps[mid], vis=(mapData&&mapData.visited)||{}, cur=mapData&&mapData.current&&mapData.current.id;
   const ids=Object.keys(vis).concat(cur&&!vis[cur]?[cur]:[]).filter(id=>{const pl=mapPlaceOf(id); return pl&&L.pos(pl,mid)});
-  const pcs=mapPcSpots(mid), pcSel=String(mapSel||'').indexOf('pc:')===0;
+  const pcs=mapPcSpots(mid), pcSel=String(mapSel||'').indexOf('pc:')===0, missie=missieModus();
   if(pcSel){ if(!pcs.list.some(g=>'pc:'+g.spot.name===mapSel)) mapSel=cur||null; }
   else if(!mapSel||(!vis[mapSel]&&mapSel!==cur)) mapSel=cur||Object.keys(vis)[0]||null;
-  el.innerHTML=ids.map(id=>{
+  const chosen=missie?missieSel():mapSel;
+  const reisPin=id=>{
     const pl=mapPlaceOf(id), p=L.pos(pl,mid);
-    return '<button class="pin'+(id===cur?' cur':'')+(id===mapSel?' sel':'')+'" data-pid="'+esc(id)+'" style="left:'+(p.x/m.w*100)+'%;top:'+(p.y/m.h*100)+'%" title="'+esc(pl.name)+'"><i></i><b>'+esc(pl.name)+'</b></button>';
-  }).join('')+pcs.list.map(g=>{
+    return '<button class="pin'+(id===cur?' cur':'')+(id===chosen?' sel':'')+'" data-pid="'+esc(id)+'" style="left:'+(p.x/m.w*100)+'%;top:'+(p.y/m.h*100)+'%" title="'+esc(pl.name)+'"><i></i><b>'+esc(pl.name)+'</b></button>';
+  };
+  /* in de missielaag alleen de plek van de groep als gewone pin, tenzij die zelf een plek van de missie is */
+  el.innerHTML=(missie?(!missieHier()&&cur&&ids.indexOf(cur)>=0?reisPin(cur):'')+missiePins(mid):ids.map(reisPin).join(''))+pcs.list.map(g=>{
     const id='pc:'+g.spot.name, who=g.pcs.map(p=>firstName(p.name)).join(' · ');
-    return '<button class="pin pinpc'+(id===mapSel?' sel':'')+'" data-pid="'+esc(id)+'" style="left:'+(g.spot.x/m.w*100)+'%;top:'+(g.spot.y/m.h*100)+'%" title="'+esc(g.spot.name)+': '+esc(who)+'"><i></i><b>'+esc(who)+'</b></button>';
+    return '<button class="pin pinpc'+(id===chosen?' sel':'')+'" data-pid="'+esc(id)+'" style="left:'+(g.spot.x/m.w*100)+'%;top:'+(g.spot.y/m.h*100)+'%" title="'+esc(g.spot.name)+': '+esc(who)+'"><i></i><b>'+esc(who)+'</b></button>';
   }).join('');
-  const nav=$('#mapnav'), tabs=(L.mapIds.some(k=>L.maps[k].parent)?L.navFor(mid):L.mapIds).filter(mapOpen); if(nav) nav.innerHTML=tabs.length>1?tabs.map(k=>'<button class="b alt sm'+(k===mid?' on':'')+'" data-mapgo="'+esc(k)+'" type="button">'+esc(L.maps[k].name)+'</button>').join(''):'';
+  const nav=$('#mapnav'), tabs=(L.mapIds.some(k=>L.maps[k].parent)?L.navFor(mid):L.mapIds).filter(mapOpen);
+  if(nav){
+    const laag=missieAan()?[['reis','🧭 Reis'],['missie','⚑ Missie']].map(([k,t])=>'<button class="b alt sm'+((k==='missie')===missie?' on':'')+'" data-laag="'+k+'" aria-pressed="'+((k==='missie')===missie)+'" type="button">'+t+'</button>').join(''):'';
+    const kaarten=tabs.length>1?tabs.map(k=>'<button class="b alt sm'+(k===mid?' on':'')+'" data-mapgo="'+esc(k)+'" type="button">'+esc(L.maps[k].name)+'</button>').join(''):'';
+    nav.innerHTML=laag+(laag&&kaarten?'<span class="msep"></span>':'')+kaarten;
+  }
+  const hint=$('#maphint'), hintHtml=missie?DNDMissie.legendHtml():'Sleep om te verschuiven, knijp of scrol om te zoomen, tik op een pin.'; if(hint&&hint._h!==hintHtml){hint._h=hintHtml; hint.innerHTML=hintHtml}
+  if(missie){ missiePaneel(); return; }
   const inf=$('#mapinfo'); if(inf) inf.innerHTML=String(mapSel||'').indexOf('pc:')===0?mapPcHtml(mapSel.slice(3),pcs):mapInfoHtml(mapSel)+mapLooseHtml(pcs);
 }
 /* naar een andere kaart van de setting; eventueel gecentreerd op een plaats */
@@ -2451,7 +2556,7 @@ function wireMap(){
   });
   const up=e=>{
     if(!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId);
-    if(ptrs.size===0){v.classList.remove('drag'); if(e.type==='pointerup'&&downPin&&moved<=5){mapSel=downPin.dataset.pid; mapDrawPins()} drag=null; last=null; downPin=null}
+    if(ptrs.size===0){v.classList.remove('drag'); if(e.type==='pointerup'&&downPin&&moved<=5){ if(missieModus()){ mapView.msel=downPin.dataset.pid; mapView.mtab='plek'; const inf=$('#mapinfo'); if(inf) inf.scrollTop=0 } else mapSel=downPin.dataset.pid; mapDrawPins()} drag=null; last=null; downPin=null}
     else if(ptrs.size===1){const p=[...ptrs.values()][0]; drag={x:p.x,y:p.y,vx:mapView.x,vy:mapView.y}; last=null; moved=99}
   };
   v.addEventListener('pointerup',up); v.addEventListener('pointercancel',up);
@@ -2460,22 +2565,29 @@ function wireMap(){
   $('#mzout').onclick=()=>mapZoomAt(v.clientWidth/2,v.clientHeight/2,1/1.5);
   $('#mfit').onclick=()=>{mapView.s=mapMin(); mapApply()};
   $('#mhere').onclick=()=>{
+    if(missieModus()){ const h=missieHier(); if(h) mapView.msel='ms:'+h }
     const mid0=mapCurId(), g=mapPcSpots(mid0).list; if(g.length){ const sp=(g.find(x=>x.pcs.some(p=>p.name===(myChar()||{}).name))||g[0]).spot, m=MapL().maps[mid0]; mapView.s=Math.max(mapMin(),mapPartyScale()); const sw=v.clientWidth*mapView.s; mapView.x=v.clientWidth/2-(sp.x/m.w)*sw; mapView.y=v.clientHeight/2-(sp.y/m.h)*sw*(m.h/m.w); mapSel='pc:'+sp.name; mapApply(); mapDrawPins(); return; }
     const L=MapL(), c=mapData&&mapData.current&&mapData.current.id, pl=c&&mapPlaceOf(c);
     if(pl){ mapSel=c; const mid=L.mapOf(pl); if(L.pos(pl,mapCurId())) { mapDrawPins(); mapCenter(c,mapPartyScale()) } else mapSwitch(mid,c) } else mapStart()
   };
-  /* kaartknoppen (boven de kaart en in het infovenster) */
-  const bw=$('#mapwrap'); if(!bw._mg){ bw._mg=1; bw.addEventListener('click',e=>{ const b=e.target.closest('[data-mapgo]'); if(!b) return; mapSwitch(b.dataset.mapgo,b.dataset.mapfocus||null) }); }
+  wireMapWrap($('#mapwrap'));
   if(!mapWired){mapWired=true; window.addEventListener('resize',()=>{if(screen==='camp'&&tab==='map') mapApply()})}
 }
 function renderMap(soft){
-  if(screen!=='camp'||tab!=='map'||!mapOn()) return; const box=$('#mapwrap'), L=MapL(); if(!box) return;
+  if(screen!=='camp'||tab!=='map') return; const box=$('#mapwrap'), L=MapL(); if(!box) return;
+  const missie=L?missieModus():missieAan(); box.classList.toggle('missie',missie);
+  if(!L){ /* setting zonder kaart: alleen het paneel van de missie */
+    if(!missie){ box.innerHTML=''; return } wireMapWrap(box);
+    if($('#mapview')||!$('#mapinfo')) box.innerHTML='<aside id="mapinfo" class="vol"></aside>';
+    missiePaneel(); return;
+  }
+  if(mapView.modus!==missie){ mapView.modus=missie; mapView.map=null; mapView.init=false } /* andere laag: opnieuw in beeld zetten */
   if(!$('#mapview')){
     const mid=mapCurId();
     box.innerHTML='<div id="mapview"><div id="mapstage"><img id="mapimg" src="'+esc(mapSrc(mid))+'" alt="Kaart van '+esc(curSetting().ui.name)+'" draggable="false"><div id="mappins"></div></div>'+
       '<div class="mapnav" id="mapnav"></div>'+
       '<div class="mapctl"><button id="mzin" title="Inzoomen">＋</button><button id="mzout" title="Uitzoomen">−</button><button id="mfit" title="Hele kaart">⤢</button><button id="mhere" title="Naar de huidige plek">⌖</button></div>'+
-      '<div class="maphint">Sleep om te verschuiven, knijp of scrol om te zoomen, tik op een pin.</div></div><aside id="mapinfo"></aside>';
+      '<div class="maphint" id="maphint"></div></div><aside id="mapinfo"></aside>';
     wireMap(); mapView.init=false;
   }
   mapDrawPins();

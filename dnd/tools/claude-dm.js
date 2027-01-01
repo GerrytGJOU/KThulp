@@ -16,6 +16,7 @@
      log <cid> [--van=N] [--tot=M]       toon logboekregels met sleutel (voor opschonen)
      log-edit <cid> <bestand.json>        verwijder/vervang oude logregels: {"delete":[sleutels],"replace":[{"keys":[..],"fact":"..","inGameDate":".."}]}
      state-patch <cid> <bestand.json> [--nogmaals]  deep-merge in de Stand (lijsten vervangen, null verwijdert); "dmNotes" gaat naar de DM-notities
+                                          (de missiekaart gaat ook zo: "missie", zie CLAUDE_DM.md; apply werkt hetzelfde via statePatch.missie)
      memory-add <cid> <tekst>            voeg een Herinnering toe
      level-up <cid> <speler|personage> <naarLevel> [notitie]  kondig een level-up aan: de speler doet hem zelf op het karakterblad (knop + stip)
      level-up-ack <cid> <speler|personage>  na verwerking in de Stand: haal de level-up-melding van het blad (en laat actieve companions meestijgen)
@@ -37,6 +38,13 @@ const Tracker = require("../tracker.js"); /* hulpbronnen, concentratie, death sa
 const Sturing = require("../sturing.js"); /* grenzen en feedback van de spelers */
 const Stock = require("../voorraad.js"); /* aantallen in de inventory */
 const Stats = require("../stats.js"); /* statistieken en ranglijsten (statePatch.stats.log.r<ronde>) */
+const Missie = require("../missie.js"); /* missiekaart (statePatch.missie): controle en verloop */
+function missieControle(patch, state, lib, force) {
+  if (!patch || patch.missie === undefined) return;
+  const r = Missie.check(patch, state, lib);
+  r.warnings.forEach(w => console.log("let op (missie):", w));
+  if (r.errors.length && !force) throw new Error("missiekaart ongeldig:\n- " + r.errors.join("\n- ") + "\nCorrigeer statePatch.missie en probeer opnieuw (niets is opgeslagen).");
+}
 const usedOf = chars => (pc, name) => { const c = vals(chars).find(x => x && x.name === pc); return c && Number((c.itemUse || {})[slug(name)]) || 0; };
 const BattleMap = require("../battlemap.js"); /* gevechtskaart: controle en tekstweergave */
 const MapData = require("../map-data.js"), MapLib = require("../map-lib.js");
@@ -506,6 +514,7 @@ function cmdApply(cid, file, flags) {
   const chars = partyFilter(get("/dnd/characters") || {}, party);
   const names = party ? Object.keys(party) : [...new Set([...vals(get("/dnd/" + cp(cid, "players"))), ...vals(chars).map(c => c.player).filter(Boolean)])];
   const out = parseDM(JSON.parse(fs.readFileSync(file, "utf8")), names, chars, (get("/dnd/campaignIndex/" + cid + "/presence")) || null, round);
+  Missie.normalize(out.statePatch);
   const markNames = checkMarkers(cid, out.narration, chars, out.newNpcs.map(n => n.name), flags);
   { const snap = readSnap(cid), ongelezen = snap && snap.cid === cid && snap.canon ? Keuze.mentioned(snap.canon.unread, out.narration + " " + markNames.join(" ")) : [];
     if (ongelezen.length && !flags.force) throw new Error("de vertelling noemt figuren van wie je het document in dit gesprek nog niet las (niets is opgeslagen). Lees: node dnd/tools/claude-dm.js canon " + cid + " " + ongelezen.join(",") + " — controleer daarna de tekst en draai apply opnieuw."); }
@@ -544,6 +553,7 @@ function cmdApply(cid, file, flags) {
     Stats.check(out.statePatch.stats, own).forEach(w => console.log("let op (statistieken):", w));
     if (state.stats && Stats.needsEntry(pend.map(p => p.text)) && !(((out.statePatch.stats || {}).log || {})["r" + round])) console.log("let op (statistieken): er zijn aanvallen, schade of healing in deze ronde, maar statePatch.stats.log.r" + round + " ontbreekt (zie CLAUDE_DM.md, Statistieken)."); }
   const adv = BattleMap.advance(state, pend, out.statePatch, deepMerge), newState = adv.state;
+  missieControle(out.statePatch, newState, MAPL, flags.force);
   const qtyErr = Stock.apply(newState, usedOf(chars));
   if (qtyErr.length && !flags.force) throw new Error("inventory of lijsten kloppen niet:\n- " + qtyErr.join("\n- ") + "\nGebruik de naam zoals in de inventory (niets is opgeslagen).");
   const guard = Tracker.guard(state, newState, vals(chars));
@@ -557,6 +567,7 @@ function cmdApply(cid, file, flags) {
     if (co.errors.length && !flags.force) throw new Error("continuïteitsfout:\n- " + co.errors.join("\n- ") + "\nCorrigeer het JSON-bestand en probeer opnieuw (niets is opgeslagen). Klopt het toch, gebruik --force."); }
   Tracker.settle(newState);
   Stats.updateLow(newState);
+  Missie.stamp(state, newState, round + 1, Missie.dateOf(newState)).forEach(t => console.log("missiekaart:", t));
   const newDocs = Archive.stamp(state, newState, round + 1);
   if (newDocs.length) nm.docs = newDocs;
   if (adv.errors.length && !flags.force) throw new Error("gevechtskaart ongeldig:\n- " + adv.errors.join("\n- ") + "\nCorrigeer statePatch.battle en probeer opnieuw (niets is opgeslagen).");
@@ -697,7 +708,13 @@ function cmdStatePatch(cid, file, flags) {
     if (seen[seenKey] && !flags.nogmaals) throw new Error("Deze wijziging met +/- is in deze ronde al toegepast (" + new Date(seen[seenKey]).toLocaleTimeString("nl-NL") + "); niets is opgeslagen. Is het echt een tweede keer (bv. nog eens betaald), voeg dan --nogmaals toe.");
   }
   const stateStr = get("/dnd/" + cp(cid, "state")) || "{}";
+  Missie.normalize(patch);
   const mergedState = deepMerge(JSON.parse(typeof stateStr === "string" ? stateStr : JSON.stringify(stateStr)), patch);
+  if (patch.missie !== undefined) {
+    missieControle(patch, mergedState, buildMapLib(settingOf(cid)), flags.force);
+    const ronde = (get("/dnd/" + cp(cid, "turn")) || {}).round || 0;
+    Missie.stamp(JSON.parse(typeof stateStr === "string" ? stateStr : JSON.stringify(stateStr)), mergedState, ronde, Missie.dateOf(mergedState)).forEach(t => console.log("missiekaart:", t));
+  }
   { const e = Stock.apply(mergedState, usedOf(get("/dnd/characters"))); if (e.length && !flags.force) throw new Error("inventory of lijsten kloppen niet:\n- " + e.join("\n- ") + "\nNiets is opgeslagen."); }
   Stats.updateLow(mergedState);
   const merged = JSON.stringify(mergedState);
