@@ -85,7 +85,7 @@
     P("lorien", "Lothlórien", 1028, 490, "REG-ANDUIN", ["lorien", "lórien", "lothlorien", "lothlórien"], { also: { lorien: [640, 320] } }),
     P("mirkwood", "Mirkwood (Greenwood the Great)", 1180, 262, "REG-MIRKWOOD", ["mirkwood", "greenwood", "demsterwoud", "boswachters van", "woudland"], { also: { mirkwood: [520, 390] } }),
     P("dol_guldur", "Dol Guldur", 1152, 458, "REG-MIRKWOOD", ["dol guldur", "necromancer", "buitenpost"], { also: { mirkwood: [905, 415], dolguldur: [700, 345] } }),
-    P("eryn_thurin", "Eryn Thurin (Silvan-gemeenschap)", 1127, 236, "REG-MIRKWOOD", ["eryn thurin", "tawarwaith"], { fictional: true }),
+    P("eryn_thurin", "Eryn Thurin (Silvan-gemeenschap)", 1130, 305, "REG-MIRKWOOD", ["eryn thurin", "tawarwaith"], { fictional: true }),
     P("erebor", "Erebor (de Lonely Mountain)", 1257, 182, "REG-EREBOR", ["erebor", "lonely mountain", "eenzame berg", "dwergenrijk"]),
     P("dale", "Dale", 1250, 196, "REG-EREBOR", ["dale"]),
     P("thranduils_zalen", "Zalen van Thranduil", 1213, 201, "REG-MIRKWOOD", ["zalen van thranduil", "thranduils zalen", "zalen van de elvenkoning"]),
